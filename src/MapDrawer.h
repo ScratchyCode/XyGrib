@@ -81,6 +81,10 @@ friend class Terrain;	// TODO (or not) getters setters
                         const QList<POI*>& lspois );
 
         void	initGraphicsParameters  ();
+
+        // Device pixels per logical pixel of the map images (HiDPI screens).
+        double  getPixelRatio () const {return pixelRatio;}
+        void    setPixelRatio (double ratio) {pixelRatio = ratio;}
                     
         // Base layer (background + coastlines) as an image, for the GL
         // canvas composite.
@@ -108,6 +112,13 @@ friend class Terrain;	// TODO (or not) getters setters
         Altitude  temperatureLabelsAlt;
         bool  showTemperatureLabels;
         
+        // Step actually drawn between two isolines at the current zoom.
+        double visibleIsolineStep (double step, double worldStep,
+                                   const Projection *proj) const;
+        bool   adaptiveIsolines;
+        QPixmap *newMapPixmap (const Projection *proj) const;
+        double pixelRatio = 1.0;
+
         double isobarsStep;
         bool   showIsobars;
         bool   showIsobarsLabels;
@@ -171,6 +182,7 @@ friend class Terrain;	// TODO (or not) getters setters
         QPen    getRiversPen () const {return riversPen;}
         QColor  getSeaColor () const {return seaColor;}
         QColor  getLandColor () const {return landColor;}
+        QColor  getBackgroundColor () const {return backgroundColor;}
 
         void    draw_MeteoData_Gridded 
                         ( QPainter &pnt, Projection *proj,
@@ -181,7 +193,9 @@ friend class Terrain;	// TODO (or not) getters setters
                       bool skipLines = false,
                       bool skipGrid = false,
                       bool skipVectors = false,
-                      bool *rasterOut = nullptr );
+                      bool *rasterOut = nullptr,
+                      QPainter *labelPainter = nullptr,
+                      bool *labelsOut = nullptr );
 
         // GL geometry version of the meteo vectors: covered zone + wind/wave/
         // current arrows, in projection units (LineInstance segments + fill

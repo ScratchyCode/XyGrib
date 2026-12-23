@@ -38,6 +38,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 #include "Orthodromie.h"
 #include "Settings.h"
+#include "MapStyle.h"
 #include "Version.h"
 #include "AngleConverterDialog.h"
 #include "DialogDownloadMaps.h"
@@ -117,10 +118,10 @@ void MainWindow::InitActionsStatus ()
     menuBar->setWaveArrowsType (Util::getSetting("waveArrowsType", GRB_TYPE_NOT_DEFINED).toInt());
     terre->setWaveArrowsType (Util::getSetting("waveArrowsType", GRB_TYPE_NOT_DEFINED).toInt());
 
-    menuBar->setIsobarsStep(Util::getSetting("isobarsStep", 2).toInt());
-    terre->setIsobarsStep(Util::getSetting("isobarsStep", 2).toInt());
+    menuBar->setIsobarsStep(Util::getSetting("isobarsStep", MapStyle::isobarsStep).toInt());
+    terre->setIsobarsStep(Util::getSetting("isobarsStep", MapStyle::isobarsStep).toInt());
     menuBar->acView_Isobars->setChecked(Util::getSetting("showIsobars", true).toBool());
-    menuBar->acView_IsobarsLabels->setChecked(Util::getSetting("showIsobarsLabels", false).toBool());
+    menuBar->acView_IsobarsLabels->setChecked(Util::getSetting("showIsobarsLabels", MapStyle::isobarsLabels).toBool());
     menuBar->acView_PressureMinMax->setChecked(Util::getSetting("showPressureMinMax", false).toBool());
 
     menuBar->setIsotherms0Step (Util::getSetting("isotherms0Step", 100).toInt());

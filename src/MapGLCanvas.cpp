@@ -60,6 +60,7 @@ static const char *kLineVertSrc =
     "uniform vec2 uViewport;\n"
     "uniform vec2 uCenter;\n"
     "uniform vec2 uScale;\n"
+    "uniform float uPixelRatio;\n"           // device pixels per logical pixel
     "out float vDist;\n"
     "out float vHalf;\n"
     "out vec4 vColor;\n"
@@ -73,12 +74,15 @@ static const char *kLineVertSrc =
     "    dir = (len > 0.0) ? dir / len : vec2(1.0, 0.0);\n"
     "    vec2 perp = vec2(-dir.y, dir.x);\n"
     "    float hw = aWidth * 0.5;\n"
+    // One device pixel of room for the antialiasing ramp: without it a
+    // sub-pixel line falls between the pixel centres and breaks up.
+    "    float ext = hw + 1.0 / uPixelRatio;\n"
     "    vec2 pos = mix(s0, s1, aCorner.x)\n"
-    "             + perp * (aCorner.y * hw);\n"
+    "             + perp * (aCorner.y * ext);\n"
     "    vec2 ndc = vec2(pos.x / uViewport.x * 2.0 - 1.0,\n"
     "                    1.0 - pos.y / uViewport.y * 2.0);\n"
-    "    vDist = aCorner.y * hw;\n"
-    "    vHalf = hw;\n"
+    "    vDist = aCorner.y * ext * uPixelRatio;\n"
+    "    vHalf = hw * uPixelRatio;\n"
     "    vColor = aColor;\n"
     "    gl_Position = vec4(ndc, 0.0, 1.0);\n"
     "}\n";
@@ -91,14 +95,18 @@ static const char *kLineFragSrc =
     "out vec4 oColor;\n"
     "void main() {\n"
     "    float d = abs(vDist);\n"
-    "    float a = clamp(vHalf + 0.5 - d, 0.0, 1.0);\n"
-    "    oColor = vec4(vColor.rgb * a, vColor.a * a);\n"
+    "    float a = clamp(vHalf + 0.5 - d, 0.0, 1.0) * vColor.a;\n"
+    "    oColor = vec4(vColor.rgb * a, a);\n"
     "}\n";
 
 //-------------------------------------------------------------------------------
 // Scalar-field colormap: per display pixel, read the lon/lat from the mapping
-// texture, bilinear-sample the grid values, look the colour up in the LUT.
+// texture, interpolate the grid values, look the colour up in the LUT.
 // Undefined cells (NaN) stay transparent so the base map shows through.
+//
+// The interpolation is GriddedRecord::getInterpolatedValueUsingRegularGrid(),
+// step by step, so that both renderers show the same field: hermite weights,
+// and the three corners that are left where one is undefined (coasts).
 //-------------------------------------------------------------------------------
 static const char *kFieldVertSrc =
     "#version 330 core\n"
@@ -125,6 +133,46 @@ static const char *kFieldFragSrc =
     "uniform vec4 uGeo;\n"
     "uniform vec2 uVRange;\n"
     "out vec4 oColor;\n"
+    "uniform int uInterpolate;\n"
+    "const float kUndef = 1e30;\n"
+    "float cell(ivec2 c) {\n"
+    "    ivec2 n = textureSize(uGrid, 0);\n"
+    "    int turn = int(round(abs(360.0 / uGeo.z)));\n"
+    "    if (c.x >= n.x && turn <= n.x) c.x -= turn;\n"   // around the world
+    "    if (c.x < 0 || c.y < 0 || c.x >= n.x || c.y >= n.y) return kUndef;\n"
+    "    float v = texelFetch(uGrid, c, 0).r;\n"
+    "    return isnan(v) ? kUndef : v;\n"
+    "}\n"
+    // Triangle with the right angle at a, legs towards b and c.
+    "float corner3(float a, float b, float c, float kx, float ky) {\n"
+    "    float k = kx + ky;\n"
+    "    if (k > 1.0) return kUndef;\n"
+    "    if (k <= 0.0) return a;\n"
+    "    return mix(mix(a, c, k), mix(a, b, k), kx / k);\n"
+    "}\n"
+    "float fieldValue(vec2 g) {\n"
+    "    ivec2 i0 = ivec2(floor(g));\n"
+    "    vec2 d = g - vec2(i0);\n"
+    // A point on a grid line does not need the cells beyond it.
+    "    ivec2 st = ivec2(d.x > 1e-4 ? 1 : 0, d.y > 1e-4 ? 1 : 0);\n"
+    "    float v00 = cell(i0);\n"
+    "    float v10 = cell(i0 + ivec2(st.x, 0));\n"
+    "    float v01 = cell(i0 + ivec2(0, st.y));\n"
+    "    float v11 = cell(i0 + st);\n"
+    "    bvec4 bad = greaterThanEqual(vec4(v00, v10, v01, v11), vec4(kUndef));\n"
+    "    int nbad = int(bad.x) + int(bad.y) + int(bad.z) + int(bad.w);\n"
+    "    if (nbad > 1) return kUndef;\n"
+    "    if (uInterpolate == 0)\n"
+    "        return d.x < 0.5 ? (d.y < 0.5 ? v00 : v01)\n"
+    "                         : (d.y < 0.5 ? v10 : v11);\n"
+    "    d = d * d * (3.0 - 2.0 * d);\n"
+    "    if (nbad == 0)\n"
+    "        return mix(mix(v00, v10, d.x), mix(v01, v11, d.x), d.y);\n"
+    "    if (bad.x) return corner3(v11, v01, v10, 1.0 - d.x, 1.0 - d.y);\n"
+    "    if (bad.z) return corner3(v10, v11, v00, d.y, 1.0 - d.x);\n"
+    "    if (bad.y) return corner3(v01, v00, v11, 1.0 - d.y, d.x);\n"
+    "    return corner3(v00, v10, v01, d.x, d.y);\n"
+    "}\n"
     "void main() {\n"
     "    vec2 ll = (uSeparable != 0)\n"
     "            ? vec2(texture(uMapX, vec2(vUv.x, 0.5)).x,\n"
@@ -132,20 +180,20 @@ static const char *kFieldFragSrc =
     "            : texture(uMap, vUv).xy;\n"
     "    float gi = (ll.x - uGeo.x) / uGeo.z;\n"
     "    float gj = (ll.y - uGeo.y) / uGeo.w;\n"
-    "    if (gi < -0.5 || gi > uGridSize.x - 0.5\n"
-    "        || gj < -0.5 || gj > uGridSize.y - 0.5) {\n"
-    "        oColor = vec4(0.0);\n"
+    // The grid may start at 0 (global files) while the view is centred on
+    // negative longitudes, or the other way round: go around the world.
+    "    float turn = abs(360.0 / uGeo.z);\n"
+    "    gi -= turn * floor(gi / turn);\n"
+    "    oColor = vec4(0.0);\n"
+    "    if (gi > max(uGridSize.x - 1.0, turn * step(turn, uGridSize.x + 0.05))\n"
+    "        || gj < 0.0 || gj > uGridSize.y - 1.0)\n"
     "        return;\n"
-    "    }\n"
-    "    vec2 guv = vec2((gi + 0.5) / uGridSize.x,\n"
-    "                    (gj + 0.5) / uGridSize.y);\n"
-    "    float v = texture(uGrid, guv).r;\n"
-    "    if (isnan(v)) {\n"
-    "        oColor = vec4(0.0);\n"
+    "    float v = fieldValue(vec2(gi, gj));\n"
+    "    if (v >= kUndef)\n"
     "        return;\n"
-    "    }\n"
     "    float t = clamp((v - uVRange.x) / (uVRange.y - uVRange.x), 0.0, 1.0);\n"
-    "    oColor = texture(uLut, vec2(t, 0.5));\n"
+    "    float n = float(textureSize(uLut, 0).x);\n"
+    "    oColor = texture(uLut, vec2((t * (n - 1.0) + 0.5) / n, 0.5));\n"
     "}\n";
 
 //-------------------------------------------------------------------------------
@@ -278,6 +326,8 @@ void MapGLCanvas::initializeGL ()
     // texture: force a full reallocation on the next upload.
     m_layerW = m_layerH = 0;
     m_mapTexW = m_mapTexH = 0;
+    m_baseSize = m_meteoSize = m_foreSize = QSize ();
+    m_atlasSize = QSize ();
 
     // A core profile context refuses vertex attribute state with no VAO
     // bound (GL_INVALID_OPERATION, and nothing draws). One VAO for the
@@ -423,6 +473,7 @@ void MapGLCanvas::cacheUniforms ()
         m_u.lineViewport  = m_lineProg->uniformLocation ("uViewport");
         m_u.lineCentre    = m_lineProg->uniformLocation ("uCenter");
         m_u.lineScale     = m_lineProg->uniformLocation ("uScale");
+        m_u.linePixelRatio = m_lineProg->uniformLocation ("uPixelRatio");
     }
     if (m_labelProg != nullptr) {
         m_u.labelViewport = m_labelProg->uniformLocation ("uViewport");
@@ -442,6 +493,7 @@ void MapGLCanvas::cacheUniforms ()
         m_u.fieldMapY     = m_fieldProg->uniformLocation ("uMapY");
         m_u.fieldSeparable = m_fieldProg->uniformLocation ("uSeparable");
         m_u.fieldLut      = m_fieldProg->uniformLocation ("uLut");
+        m_u.fieldInterpolate = m_fieldProg->uniformLocation ("uInterpolate");
     }
 }
 
@@ -460,17 +512,23 @@ QOpenGLShaderProgram *MapGLCanvas::createShaderProgram (const char *vert, const 
 }
 
 //-------------------------------------------------------------------------------
-void MapGLCanvas::uploadLayer (unsigned int& tex, const QImage& img, bool realloc)
+void MapGLCanvas::uploadLayer (unsigned int tex, QSize& allocated,
+                               const QImage& img)
 {
+    if (img.isNull ())
+        return;
     // Premultiplied on input (the renderers allocate it that way); the
     // conversion is a no-op returning the same image if it already is.
     const QImage prem = img.convertToFormat (QImage::Format_ARGB32_Premultiplied);
     glBindTexture (GL_TEXTURE_2D, tex);
     glPixelStorei (GL_UNPACK_ALIGNMENT, 4);
-    if (realloc) {
+    // The storage is tracked per texture: a scene without this layer leaves
+    // its texture unallocated, whatever the size of the scene was.
+    if (allocated != prem.size ()) {
         glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA8,
                       prem.width (), prem.height (), 0,
                       GL_BGRA, GL_UNSIGNED_BYTE, prem.constBits ());
+        allocated = prem.size ();
     } else {
         // Same size as the existing allocation: overwrite the pixels instead
         // of re-specifying (and reallocating) the whole texture.
@@ -496,17 +554,16 @@ void MapGLCanvas::setScene (const Scene& scene)
         lw = sizeRef.width ();
         lh = sizeRef.height ();
     }
-    const bool realloc = (lw != m_layerW || lh != m_layerH);
     m_hasBase = !scene.base.isNull ();
     m_hasMeteo = !scene.meteo.isNull ();
     m_hasFore = !scene.fore.isNull ();
     makeCurrent ();
     if (m_hasBase)
-        uploadLayer (m_texBase, scene.base, realloc);
+        uploadLayer (m_texBase, m_baseSize, scene.base);
     if (scene.uploadMeteo)
-        uploadLayer (m_texMeteo, scene.meteo, realloc);
+        uploadLayer (m_texMeteo, m_meteoSize, scene.meteo);
     if (scene.uploadFore)
-        uploadLayer (m_texFore, scene.fore, realloc);
+        uploadLayer (m_texFore, m_foreSize, scene.fore);
     m_layerW = lw;
     m_layerH = lh;
     m_margin = scene.margin;
@@ -529,6 +586,16 @@ void MapGLCanvas::setGeomView (double sx, double sy, double cx, double cy)
 void MapGLCanvas::setSeaColor (const QColor& c)
 {
     m_sea = c;
+    update ();
+}
+
+//-------------------------------------------------------------------------------
+void MapGLCanvas::setWorldLimits (const QColor& background,
+                                  double vNorth, double vSouth)
+{
+    m_background = background;
+    m_vNorth = vNorth;
+    m_vSouth = vSouth;
     update ();
 }
 
@@ -665,6 +732,7 @@ void MapGLCanvas::setField (const FieldLayer& field)
         glBindTexture (GL_TEXTURE_2D, m_texGrid);
         glTexImage2D (GL_TEXTURE_2D, 0, GL_R32F, field.ni, field.nj, 0,
                       GL_RED, GL_FLOAT, field.values.data ());
+        m_fieldInterpolate = field.interpolate;
         if (field.separable) {
             // Cylindrical projection: longitude per column, latitude per row.
             glBindTexture (GL_TEXTURE_2D, m_texMapX);
@@ -690,7 +758,7 @@ void MapGLCanvas::setField (const FieldLayer& field)
             }
         }
         glBindTexture (GL_TEXTURE_2D, m_texLut);
-        glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA32F, 256, 1, 0,
+        glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA32F, FieldLayer::kLutSize, 1, 0,
                       GL_RGBA, GL_FLOAT, field.lut.data ());
         m_fieldNi = field.ni;
         m_fieldNj = field.nj;
@@ -794,6 +862,8 @@ void MapGLCanvas::drawSegments (QOpenGLBuffer& vbo, int count)
 {
     m_lineProg->bind ();
     applyGeomView (m_lineProg, m_u.lineViewport, m_u.lineCentre, m_u.lineScale);
+    m_lineProg->setUniformValue (m_u.linePixelRatio,
+                                 float (devicePixelRatioF ()));
 
     m_lineCornerVbo.bind ();
     glEnableVertexAttribArray (0);
@@ -851,15 +921,33 @@ void MapGLCanvas::paintGL ()
 
     m_vao.bind ();
 
-    // The framebuffer is devicePixelRatio times the widget size; the layers
-    // are logical-sized and get upscaled by the viewport.
-    glViewport (0, 0, int (width () * devicePixelRatioF ()),
-                int (height () * devicePixelRatioF ()));
-    // No base image on the GSHHS path: the sea colour is simply the clear
-    // colour, which saves allocating and uploading a whole layer per render.
-    glClearColor (float (m_sea.redF ()), float (m_sea.greenF ()),
-                  float (m_sea.blueF ()), 1.0f);
+    // The framebuffer is devicePixelRatio times the widget size.
+    const int fbW = int (width () * devicePixelRatioF ());
+    const int fbH = int (height () * devicePixelRatioF ());
+    glViewport (0, 0, fbW, fbH);
+    // No base image on the GSHHS path: the sea is a plain clear, limited to
+    // the band between the two poles; the background colour fills the rest,
+    // like GshhsReader::drawBackground() does on the raster path.
+    glDisable (GL_SCISSOR_TEST);
+    glClearColor (float (m_background.redF ()), float (m_background.greenF ()),
+                  float (m_background.blueF ()), 1.0f);
     glClear (GL_COLOR_BUFFER_BIT);
+    auto toFramebufferY = [&] (double v) {
+        // Distance from the bottom edge, as glScissor wants it.
+        const double y = (height () / 2.0 + m_sy * (v - m_cy))
+                         * devicePixelRatioF ();
+        return int (qBound (0.0, y, double (fbH)));
+    };
+    const int seaBottom = toFramebufferY (m_vSouth);
+    const int seaTop    = toFramebufferY (m_vNorth);
+    if (seaTop > seaBottom) {
+        glEnable (GL_SCISSOR_TEST);
+        glScissor (0, seaBottom, fbW, seaTop - seaBottom);
+        glClearColor (float (m_sea.redF ()), float (m_sea.greenF ()),
+                      float (m_sea.blueF ()), 1.0f);
+        glClear (GL_COLOR_BUFFER_BIT);
+        glDisable (GL_SCISSOR_TEST);
+    }
 
     // Widget window inside the margin-padded layer: uv*widget/layer plus
     // the margin and the pan shift, both in layer pixels.
@@ -942,6 +1030,8 @@ void MapGLCanvas::paintGL ()
             glBindTexture (GL_TEXTURE_2D, m_texLut);
             m_fieldProg->setUniformValue (m_u.fieldLut, 2);
         }
+        m_fieldProg->setUniformValue (m_u.fieldInterpolate,
+                                      m_fieldInterpolate ? 1 : 0);
         m_fieldProg->setUniformValue (m_u.fieldSeparable,
                                       m_fieldSeparable ? 1 : 0);
         glActiveTexture (GL_TEXTURE0);
@@ -952,18 +1042,19 @@ void MapGLCanvas::paintGL ()
         glDisableVertexAttribArray (0);
     }
 
-    // Isolines: GL line geometry (below the meteo layer, as in raster).
-    if (m_isolCount > 0 && m_lineProg != nullptr) {
-        glEnable (GL_BLEND);
-        glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        drawSegments (m_lineVbo, m_isolCount);
-    }
-
-    // Meteo raster layer (colormap fills, labels), when there is one.
+    // Meteo raster layer (colormap fills), when there is one. It is opaque
+    // wherever there is data, so everything else goes above it.
     if (m_hasMeteo) {
         glEnable (GL_BLEND);
         glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         drawTexLayer (m_texMeteo);
+    }
+
+    // Isolines: GL line geometry over the colormap, as in raster.
+    if (m_isolCount > 0 && m_lineProg != nullptr) {
+        glEnable (GL_BLEND);
+        glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        drawSegments (m_lineVbo, m_isolCount);
     }
 
     // Meteo vectors (arrows): instanced geometry on top of the raster layer,
@@ -974,22 +1065,25 @@ void MapGLCanvas::paintGL ()
         drawSegments (m_metVbo, m_metCount);
     }
 
-    // Strokes (coast outlines, borders, rivers) above the meteo layer, then
-    // the lon/lat grid on top of them (painter order from the raster path).
-    if (m_strokeCount > 0 && m_lineProg != nullptr)
-        drawSegments (m_strokeVbo, m_strokeCount);
-    if (m_gridCount > 0 && m_lineProg != nullptr)
-        drawSegments (m_gridVbo, m_gridCount);
-
-    glDisableVertexAttribArray (0);
-
-    // Foreground texture (place names), when the RANGS path still uses one.
+    // Meteo labels (isoline values, H/L marks, temperatures) stay readable
+    // only above the isolines and the arrows.
     if (m_hasFore) {
         glEnable (GL_BLEND);
         glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         drawTexLayer (m_texFore);
         glDisableVertexAttribArray (0);
     }
+
+    // Strokes (coast outlines, borders, rivers) above the meteo layer, then
+    // the lon/lat grid on top of them (painter order from the raster path).
+    glEnable (GL_BLEND);
+    glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    if (m_strokeCount > 0 && m_lineProg != nullptr)
+        drawSegments (m_strokeVbo, m_strokeCount);
+    if (m_gridCount > 0 && m_lineProg != nullptr)
+        drawSegments (m_gridVbo, m_gridCount);
+
+    glDisableVertexAttribArray (0);
 
     // Map labels (place names, city dots) as textured quads on top.
     if (m_labelCount > 0 && m_hasAtlas && m_labelProg != nullptr) {

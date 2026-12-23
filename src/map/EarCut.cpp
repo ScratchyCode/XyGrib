@@ -144,14 +144,31 @@ std::vector<uint32_t> clip (const std::vector<double>& ring)
         return true;
     };
 
+    // A vertex that adds no area: same place as a neighbour, or on the line
+    // between them. It can never be the tip of an ear, and it would keep the
+    // vertices around it from being one (the point is "inside" the triangle),
+    // so it leaves the ring without a triangle. The antarctic ring ends with
+    // three copies of its last point.
+    auto isFlat = [&] (int cur) {
+        const int a = prevI[size_t (cur)];
+        const int c = nextI[size_t (cur)];
+        const double ax = ring[2 * a],   ay = ring[2 * a + 1];
+        const double bx = ring[2 * cur], by = ring[2 * cur + 1];
+        const double cx = ring[2 * c],   cy = ring[2 * c + 1];
+        return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) == 0;
+    };
+
     int cur = 0;
     int remaining = n;
     int fails = 0;
     while (remaining > 3) {
-        if (isEar (cur)) {
-            tris.push_back (static_cast<uint32_t> (prevI[size_t (cur)]));
-            tris.push_back (static_cast<uint32_t> (cur));
-            tris.push_back (static_cast<uint32_t> (nextI[size_t (cur)]));
+        const bool flat = isFlat (cur);
+        if (flat || isEar (cur)) {
+            if (! flat) {
+                tris.push_back (static_cast<uint32_t> (prevI[size_t (cur)]));
+                tris.push_back (static_cast<uint32_t> (cur));
+                tris.push_back (static_cast<uint32_t> (nextI[size_t (cur)]));
+            }
             const int p = prevI[size_t (cur)];
             const int q = nextI[size_t (cur)];
             nextI[size_t (p)] = q;

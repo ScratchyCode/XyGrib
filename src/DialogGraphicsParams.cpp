@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "DialogGraphicsParams.h"
 #include "Util.h"
+#include "MapStyle.h"
 
 //===========================================================================
 // DialogGraphicsParams
@@ -187,47 +188,47 @@ void DialogGraphicsParams::slotBtCancel()
 //=============================================================================
 void DialogGraphicsParams::initInterface()
 {
-    inputBgColor->setColor(Util::getSetting("backgroundColor", QColor(0,0,45)).value<QColor>());
-    inputBgColor->setDefaultColor(QColor(0,0,45));
+    inputBgColor->setColor(Util::getSetting("backgroundColor", MapStyle::background ()).value<QColor>());
+    inputBgColor->setDefaultColor(MapStyle::background ());
 
-    inputSeaColor->setColor(Util::getSetting("seaColor", QColor(67,193,183)).value<QColor>());
-    inputSeaColor->setDefaultColor(QColor(67,193,183));
+    inputSeaColor->setColor(Util::getSetting("seaColor", MapStyle::sea ()).value<QColor>());
+    inputSeaColor->setDefaultColor(MapStyle::sea ());
     
-    inputLandColor->setColor(Util::getSetting("landColor", QColor(200,200,120)).value<QColor>());
-    inputLandColor->setDefaultColor(QColor(200,200,120));
+    inputLandColor->setColor(Util::getSetting("landColor", MapStyle::land ()).value<QColor>());
+    inputLandColor->setDefaultColor(MapStyle::land ());
     
     inputSeaBordersLine->setValues (
-                Util::getSetting("seaBordersLineWidth", 1.8).toDouble(),
-                Util::getSetting("seaBordersLineColor", QColor(40,45,30)).value<QColor>(),
-                1.6,  QColor(40,45,30) );
+                Util::getSetting("seaBordersLineWidth", MapStyle::seaBordersWidth).toDouble(),
+                Util::getSetting("seaBordersLineColor", MapStyle::seaBordersColor ()).value<QColor>(),
+                MapStyle::seaBordersWidth,  MapStyle::seaBordersColor () );
     inputBoundariesLine->setValues (
-                Util::getSetting("boundariesLineWidth", 1.4).toDouble(),
-                Util::getSetting("boundariesLineColor", QColor(40,40,40)).value<QColor>(),
-                1.4,  QColor(40,40,40) );
+                Util::getSetting("boundariesLineWidth", MapStyle::boundariesWidth).toDouble(),
+                Util::getSetting("boundariesLineColor", MapStyle::boundariesColor ()).value<QColor>(),
+                MapStyle::boundariesWidth,  MapStyle::boundariesColor () );
     inputRiversLine->setValues (
-                Util::getSetting("riversLineWidth", 1.0).toDouble(),
-                Util::getSetting("riversLineColor", QColor(50,50,150)).value<QColor>(),
-                1.0,  QColor(50,50,150) );
+                Util::getSetting("riversLineWidth", MapStyle::riversWidth).toDouble(),
+                Util::getSetting("riversLineColor", MapStyle::riversColor ()).value<QColor>(),
+                MapStyle::riversWidth,  MapStyle::riversColor () );
     inputIsobarsLine->setValues (
-                Util::getSetting("isobarsLineWidth", 2.0).toDouble(),
-                Util::getSetting("isobarsLineColor", QColor(80,80,80)).value<QColor>(),
-                2.0,  QColor(80,80,80) );
+                Util::getSetting("isobarsLineWidth", MapStyle::isobarsWidth).toDouble(),
+                Util::getSetting("isobarsLineColor", MapStyle::isobarsColor ()).value<QColor>(),
+                MapStyle::isobarsWidth,  MapStyle::isobarsColor () );
     inputIsotherms0Line->setValues (
-                Util::getSetting("isotherms0LineWidth", 1.6).toDouble(),
-                Util::getSetting("isotherms0LineColor", QColor(200,120,100)).value<QColor>(),
-                1.6,  QColor(200,120,100) );
+                Util::getSetting("isotherms0LineWidth", MapStyle::isotherms0Width).toDouble(),
+                Util::getSetting("isotherms0LineColor", MapStyle::isotherms0Color ()).value<QColor>(),
+                MapStyle::isotherms0Width,  MapStyle::isotherms0Color () );
     inputIsotherms_Line->setValues (
-                Util::getSetting("isotherms_LineWidth", 1.6).toDouble(),
-                Util::getSetting("isotherms_LineColor", QColor(40,40,150)).value<QColor>(),
-                1.6,  QColor(40,40,150) );
+                Util::getSetting("isotherms_LineWidth", MapStyle::isothermsWidth).toDouble(),
+                Util::getSetting("isotherms_LineColor", MapStyle::isothermsColor ()).value<QColor>(),
+                MapStyle::isothermsWidth,  MapStyle::isothermsColor () );
     inputThetaE_Line->setValues (
-                Util::getSetting("linesThetaE_LineWidth", 1.6).toDouble(),
-                Util::getSetting("linesThetaE_LineColor", QColor(40,140,40)).value<QColor>(),
-                1.6,  QColor(40,140,40) );
+                Util::getSetting("linesThetaE_LineWidth", MapStyle::thetaEWidth).toDouble(),
+                Util::getSetting("linesThetaE_LineColor", MapStyle::thetaEColor ()).value<QColor>(),
+                MapStyle::thetaEWidth,  MapStyle::thetaEColor () );
     inputGeopotentials_Line->setValues (
-                Util::getSetting("geopotentials_LineWidth", 1.6).toDouble(),
-                Util::getSetting("geopotentials_LineColor", QColor(0, 140,0)).value<QColor>(),
-                0.3,  QColor(0,140,0) );
+                Util::getSetting("geopotentials_LineWidth", MapStyle::geopotentialsWidth).toDouble(),
+                Util::getSetting("geopotentials_LineColor", MapStyle::geopotentialsColor ()).value<QColor>(),
+                MapStyle::geopotentialsWidth,  MapStyle::geopotentialsColor () );
 
     inputCloudsColorMode->addItem (tr("100 % -> white"), "white");
     inputCloudsColorMode->addItem (tr("100 % -> dark"), "black");

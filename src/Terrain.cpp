@@ -35,6 +35,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "LonLatGrid.h"
 #include "map/GshhsReader.h"
 #include <QHash>
+#include <QtMath>
 #include <QElapsedTimer>
 #include <QDateTime>
 #include <typeinfo>
@@ -680,7 +681,7 @@ void Terrain::setBarbules (bool b) {
 }
 //-------------------------------------------------------
 void Terrain::setThinArrows (bool b) {
-    bool actual = Util::getSetting("thinWindArrows", false).toBool();
+    bool actual = Util::getSetting("thinWindArrows", true).toBool();
     if (actual != b) {
         Util::setSetting("thinWindArrows", b);
         if (griddedPlot) {
@@ -1431,7 +1432,10 @@ bool Terrain::glGeomKeyMatches () const
         && c.land == drawer->getLandColor ()
         && c.coast == drawer->getSeaBordersPen ().color ()
         && c.bordersCol == drawer->getBoundariesPen ().color ()
-        && c.riversCol == drawer->getRiversPen ().color ();
+        && c.riversCol == drawer->getRiversPen ().color ()
+        && c.coastW == drawer->getSeaBordersPen ().widthF ()
+        && c.bordersW == drawer->getBoundariesPen ().widthF ()
+        && c.riversW == drawer->getRiversPen ().widthF ();
 }
 
 //-------------------------------------------------------------------------------
@@ -1460,8 +1464,8 @@ QRect Terrain::LabelAtlas::add (const QString& key, const QString& text,
 
     QFontMetrics fm (font);
     QRect br = dot ? QRect (0, 0, 5, 5) : fm.boundingRect (text);
-    const int w = qMax (1, br.width ());
-    const int h = qMax (1, br.height ());
+    const int w = qMax (1, qCeil (br.width () * ratio));
+    const int h = qMax (1, qCeil (br.height () * ratio));
     if (w + 2 > image.width ())
         return QRect ();            // wider than the atlas: skip
     if (penX + w + 1 > image.width ()) {
@@ -1491,14 +1495,16 @@ QRect Terrain::LabelAtlas::add (const QString& key, const QString& text,
         QPainter pa (&image);
         pa.setRenderHint (QPainter::TextAntialiasing, true);
         pa.setRenderHint (QPainter::Antialiasing, true);
+        pa.translate (penX, penY);
+        pa.scale (ratio, ratio);
         if (dot) {
             pa.setPen (Qt::NoPen);
             pa.setBrush (Qt::white);
-            pa.drawEllipse (px);
+            pa.drawEllipse (br);
         } else {
             pa.setFont (font);
             pa.setPen (Qt::white);
-            pa.drawText (penX - br.x (), penY - br.y (), text);
+            pa.drawText (-br.x (), -br.y (), text);
         }
     }
     entries.insert (key, px);
@@ -1550,6 +1556,9 @@ void Terrain::buildGLGeometry ()
     glGeom.coast = drawer->getSeaBordersPen ().color ();
     glGeom.bordersCol = drawer->getBoundariesPen ().color ();
     glGeom.riversCol = drawer->getRiversPen ().color ();
+    glGeom.coastW = drawer->getSeaBordersPen ().widthF ();
+    glGeom.bordersW = drawer->getBoundariesPen ().widthF ();
+    glGeom.riversW = drawer->getRiversPen ().widthF ();
     if (proj->isCylindrical ()) {
         // Longitude wrap of the projection space. Cylindrical projections move
         // by a constant amount per 360 degrees, so the same ring drawn at
@@ -1568,29 +1577,24 @@ void Terrain::buildGLGeometry ()
         for (GshhsPolygon* pol : lst) {
             if (pol == nullptr || !pol->isOk ())
                 continue;
-            bool nullPoint = false;
-            for (int i = 0; i < pol->n; i++) {
-                if (pol->lsPoints[size_t (i)] == nullptr) {
-                    nullPoint = true;
-                    break;
-                }
-            }
-            // Polar rings are completed with null points by the reader (the
-            // "rectangle through the pole" hack): nothing to tessellate here.
-            if (nullPoint)
+            // Not pol->n: the reader closes the antarctic ring through the
+            // pole with three more points than the file header announces.
+            const size_t count = pol->lsPoints.size ();
+            if (count == 0)
                 continue;
             GLGeomPoly gp;
             gp.src = pol;
             gp.fillCol = fillCol;
-            gp.ring.resize (2 * size_t (pol->n));
+            gp.antarctic = pol->isAntarctic ();
+            gp.ring.resize (2 * count);
             gp.umin = 1e30; gp.vmin = 1e30;
             gp.umax = -1e30; gp.vmax = -1e30;
-            for (int i = 0; i < pol->n; i++) {
+            for (size_t i = 0; i < count; i++) {
                 double u = 0, v = 0;
-                proj->projUnits (pol->lsPoints[size_t (i)]->lon,
-                                 pol->lsPoints[size_t (i)]->lat, &u, &v);
-                gp.ring[2 * size_t (i) + 0] = float (u);
-                gp.ring[2 * size_t (i) + 1] = float (v);
+                proj->projUnits (pol->lsPoints[i]->lon,
+                                 pol->lsPoints[i]->lat, &u, &v);
+                gp.ring[2 * i + 0] = float (u);
+                gp.ring[2 * i + 1] = float (v);
                 gp.umin = qMin (gp.umin, u);
                 gp.umax = qMax (gp.umax, u);
                 gp.vmin = qMin (gp.vmin, v);
@@ -1707,7 +1711,8 @@ void Terrain::uploadGLGeometry (Projection *view, bool full)
     // GSHHS stores the coast rings closed but the borders and rivers as open
     // polylines (often just two points per river); closing those drew every
     // river segment twice, once in each direction.
-    auto ensureStroke = [&] (GLGeomPoly& gp, const QColor& col, bool closed) {
+    auto ensureStroke = [&] (GLGeomPoly& gp, const QColor& col, double penW,
+                             bool closed) {
         if (gp.strokeDone)
             return;
         gp.strokeDone = true;
@@ -1715,8 +1720,15 @@ void Terrain::uploadGLGeometry (Projection *view, bool full)
         if (n < 2)
             return;
         gp.stroke.reserve (n);
-        const size_t last = closed ? n : n - 1;
-        for (size_t i = 0; i < last; i++) {
+        size_t first = 0;
+        size_t last = closed ? n : n - 1;
+        if (gp.antarctic && n > 3) {
+            // The edges through the pole only exist to fill the continent
+            // (two points added in front, one at the end): no coast there.
+            first = 1;
+            last = n - 2;
+        }
+        for (size_t i = first; i < last; i++) {
             const size_t j = (i + 1) % n;
             gp.stroke.push_back (LineInstance { gp.ring[2 * i + 0],
                                                 gp.ring[2 * i + 1],
@@ -1726,12 +1738,12 @@ void Terrain::uploadGLGeometry (Projection *view, bool full)
                                                 uint8_t (col.green ()),
                                                 uint8_t (col.blue ()),
                                                 uint8_t (col.alpha ()),
-                                                2.0f });
+                                                float (penW) });
         }
     };
 
     auto append = [&] (std::vector<GLGeomPoly>& polys, const QColor& strokeCol,
-                       bool withFill, bool closed, bool cull) {
+                       double strokeW, bool withFill, bool closed, bool cull) {
         for (GLGeomPoly& gp : polys) {
             if (!gp.built)
                 continue;
@@ -1752,7 +1764,7 @@ void Terrain::uploadGLGeometry (Projection *view, bool full)
                         fill.push_back (gp.fill[i + 5]);
                     }
                 }
-                ensureStroke (gp, strokeCol, closed);
+                ensureStroke (gp, strokeCol, strokeW, closed);
                 for (const LineInstance& s : gp.stroke) {
                     // Line segments (borders/rivers) off the padded view are
                     // dropped: unlike the fills, that test is exact and can
@@ -1773,9 +1785,12 @@ void Terrain::uploadGLGeometry (Projection *view, bool full)
 
     // Land: no culling at all (whole rings, GPU clips). Borders/rivers: a
     // per-segment cull, which is exact.
-    append (glGeom.landPoly,   glGeom.coast,      true,  true,  false);
-    append (glGeom.borderPoly, glGeom.bordersCol, false, false, true);
-    append (glGeom.riverPoly,  glGeom.riversCol,  false, false, true);
+    append (glGeom.landPoly,   glGeom.coast,      glGeom.coastW,
+            true,  true,  false);
+    append (glGeom.borderPoly, glGeom.bordersCol, glGeom.bordersW,
+            false, false, true);
+    append (glGeom.riverPoly,  glGeom.riversCol,  glGeom.riversW,
+            false, false, true);
 
     glCanvas->setCoastFill (fill);
     glCanvas->setStrokes (strokes);
@@ -1816,6 +1831,21 @@ void Terrain::renderLayersGL ()
     const int H = height () + 2 * M;
     if (W <= 0 || H <= 0 || !drawer)
         return;
+
+    // The painter layers and the label atlas are rasterized at the resolution
+    // of the screen, not at the logical one, or they look blurred on HiDPI.
+    const double dpr = devicePixelRatioF ();
+    if (labelAtlas.ratio != dpr) {
+        labelAtlas.ratio = dpr;
+        labelAtlas.reset ();
+    }
+    auto newLayer = [&] () {
+        QImage img (qCeil (W * dpr), qCeil (H * dpr),
+                    QImage::Format_ARGB32_Premultiplied);
+        img.setDevicePixelRatio (dpr);
+        img.fill (qRgba (0, 0, 0, 0));
+        return img;
+    };
 
     QElapsedTimer tm;
     if (glProfile ()) {
@@ -1864,8 +1894,10 @@ void Terrain::renderLayersGL ()
 
     lap ("background layer");
 
-    QImage overMeteo;
-    bool meteoRaster = false;      // the painter left something in it
+    QImage overMeteo;              // colormap
+    QImage overLabels;             // isoline values, H/L marks, temperatures
+    bool meteoRaster = false;      // the painter left something in overMeteo
+    bool labelRaster = false;      // ... and in overLabels
     std::vector<IsoLine*> isolines;
     FieldLayer field;
     bool useFieldShader = false;
@@ -1907,13 +1939,20 @@ void Terrain::renderLayersGL ()
                         }
                     }
                 }
+                // Also a constant field (e.g. no rain anywhere): the shader
+                // divides by the range.
                 if (vmin > vmax) { vmin = 0; vmax = 1; }
+                if (vmax - vmin < 1e-9)
+                    vmax = vmin + 1;
+                field.interpolate = interpolateValues;
                 field.vmin = vmin;
                 field.vmax = vmax;
-                field.lut.resize (256 * 4);
-                for (int i = 0; i < 256; i++) {
+                const int nlut = FieldLayer::kLutSize;
+                field.lut.resize (size_t (nlut) * 4);
+                for (int i = 0; i < nlut; i++) {
                     const QRgb c = griddedPlot->colorForValue (
-                            dtc, vmin + (vmax - vmin) * i / 255.0, true);
+                            dtc, vmin + (vmax - vmin) * i / (nlut - 1.0),
+                            drawer->colorMapSmooth);
                     field.lut[size_t (i) * 4 + 0] = qRed (c) / 255.0;
                     field.lut[size_t (i) * 4 + 1] = qGreen (c) / 255.0;
                     field.lut[size_t (i) * 4 + 2] = qBlue (c) / 255.0;
@@ -1931,12 +1970,12 @@ void Terrain::renderLayersGL ()
                     field.mapY.resize (size_t (field.mapH));
                     for (int x = 0; x < field.mapW; x++) {
                         double lon = 0, lat = 0;
-                        p->screen2map (x * 2, 0, &lon, &lat);
+                        p->screen2map (x * 2 + 1, 0, &lon, &lat);
                         field.mapX[size_t (x)] = float (lon);
                     }
                     for (int y = 0; y < field.mapH; y++) {
                         double lon = 0, lat = 0;
-                        p->screen2map (0, y * 2, &lon, &lat);
+                        p->screen2map (0, y * 2 + 1, &lon, &lat);
                         field.mapY[size_t (y)] = float (lat);
                     }
                 } else {
@@ -1944,7 +1983,7 @@ void Terrain::renderLayersGL ()
                     for (int y = 0; y < field.mapH; y++) {
                         for (int x = 0; x < field.mapW; x++) {
                             double lon = 0, lat = 0;
-                            p->screen2map (x * 2, y * 2, &lon, &lat);
+                            p->screen2map (x * 2 + 1, y * 2 + 1, &lon, &lat);
                             field.map[size_t (y) * field.mapW * 2
                                       + size_t (x) * 2 + 0] = float (lon);
                             field.map[size_t (y) * field.mapW * 2
@@ -1957,18 +1996,22 @@ void Terrain::renderLayersGL ()
         }
         lap ("scalar field layer");
         {
-            overMeteo = QImage (W, H, QImage::Format_ARGB32_Premultiplied);
-            overMeteo.fill (qRgba (0, 0, 0, 0));
+            overMeteo = newLayer ();
+            overLabels = newLayer ();
             QPainter po (&overMeteo);
+            QPainter pl (&overLabels);
             po.setRenderHint (QPainter::Antialiasing, true);
+            pl.setRenderHint (QPainter::Antialiasing, true);
             // Isolines are drawn as GL geometry, not painter strokes: collect
             // the marching-squares segments (ownership moves to us). The
             // arrows/covered zone are GL geometry too (collectMeteoVectors
-            // below); the painter only keeps the colormap fills and labels,
-            // and reports whether it drew anything (meteoRaster).
+            // below); the painter only keeps the colormap fills the shader
+            // cannot do and the labels, and reports whether it drew anything
+            // (meteoRaster, labelRaster).
             drawer->draw_MeteoData_Gridded (po, p, griddedPlot, &isolines,
-                                            true, !useFieldShader, false,
-                                            false, true, &meteoRaster);
+                                            true, useFieldShader, false,
+                                            false, true, &meteoRaster,
+                                            &pl, &labelRaster);
         }
         lap ("meteo layer (painter)");
     }
@@ -1982,23 +2025,29 @@ void Terrain::renderLayersGL ()
     // Isoline segments in projection units (so they move with the map on a
     // pan); off-screen ones are dropped, as before.
     std::vector<LineInstance> isolSegs;
+    const int viewW = width (), viewH = height ();
     for (IsoLine* iso : isolines) {
         const QColor col = iso->isoColor ();
         const uint8_t cr = uint8_t (col.red ()), cg = uint8_t (col.green ());
         const uint8_t cb = uint8_t (col.blue ()), ca = uint8_t (col.alpha ());
+        const float lineW = float (iso->isoWidth ());
         for (Segment* s : iso->segments ()) {
-            int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-            proj->map2screen (s->px1, s->py1, &x0, &y0);
-            proj->map2screen (s->px2, s->py2, &x1, &y1);
-            if (qMax (x0, x1) < 0 || qMin (x0, x1) > W
-                || qMax (y0, y1) < 0 || qMin (y0, y1) > H)
-                continue;
-            double u0 = 0, v0 = 0, u1 = 0, v1 = 0;
-            proj->projUnits (s->px1, s->py1, &u0, &v0);
-            proj->projUnits (s->px2, s->py2, &u1, &v1);
-            isolSegs.push_back (LineInstance { float (u0), float (v0),
-                                               float (u1), float (v1),
-                                               cr, cg, cb, ca });
+            // Global grids run from 0 to 360 degrees: the copy one turn to
+            // the west is what a view centred on Greenwich needs.
+            for (const double turn : { 0.0, -360.0 }) {
+                int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+                proj->map2screen (s->px1 + turn, s->py1, &x0, &y0);
+                proj->map2screen (s->px2 + turn, s->py2, &x1, &y1);
+                if (qMax (x0, x1) < -M || qMin (x0, x1) > viewW + M
+                    || qMax (y0, y1) < -M || qMin (y0, y1) > viewH + M)
+                    continue;
+                double u0 = 0, v0 = 0, u1 = 0, v1 = 0;
+                proj->projUnits (s->px1 + turn, s->py1, &u0, &v0);
+                proj->projUnits (s->px2 + turn, s->py2, &u1, &v1);
+                isolSegs.push_back (LineInstance { float (u0), float (v0),
+                                                   float (u1), float (v1),
+                                                   cr, cg, cb, ca, lineW });
+            }
         }
     }
     qDeleteAll (isolines);
@@ -2021,8 +2070,8 @@ void Terrain::renderLayersGL ()
         li.v = float (v);
         li.dx = float (lbl.dx);
         li.dy = float (lbl.dy);
-        li.w = float (px.width ());
-        li.h = float (px.height ());
+        li.w = float (px.width () / dpr);
+        li.h = float (px.height () / dpr);
         li.u0 = float (px.x () / aw);
         li.v0 = float (px.y () / ah);
         li.u1 = float ((px.x () + px.width ()) / aw);
@@ -2039,13 +2088,18 @@ void Terrain::renderLayersGL ()
         MapGLCanvas::Scene scene;
         scene.meteo = meteoRaster ? overMeteo : QImage ();
         scene.uploadMeteo = meteoRaster;
+        scene.fore = labelRaster ? overLabels : QImage ();
+        scene.uploadFore = labelRaster;
         scene.margin = M;
         scene.w = W;
         scene.h = H;
-        if (! scene.meteo.isNull ())
-            scene.uploadMeteo = true;
 
         glCanvas->setSeaColor (drawer->getSeaColor ());
+        double uPole = 0, vNorth = 0, vSouth = 0;
+        proj->projUnits (0.0, 90.0, &uPole, &vNorth);
+        proj->projUnits (0.0, -90.0, &uPole, &vSouth);
+        glCanvas->setWorldLimits (drawer->getBackgroundColor (),
+                                  vNorth, vSouth);
         glCanvas->setScene (scene);
         lap ("upload: scene textures");
         glSetView (proj);
@@ -2064,14 +2118,18 @@ void Terrain::renderLayersGL ()
         // The lon/lat grid depends on the visible area, so it is rebuilt (and
         // re-uploaded) with the view; it is a few dozen segments.
         std::vector<LineInstance> gridSegs;
-        LonLatGrid grid;
-        grid.segments (proj, gridSegs);
+        if (drawer->showLonLatGrid) {
+            LonLatGrid grid;
+            grid.segments (proj, gridSegs);
+        }
         glCanvas->setGrid (gridSegs);
         lap ("upload: grid");
     }
     lap ("upload (textures + VBOs)");
     delete p;
-}//---------------------------------------------------------
+}
+
+//---------------------------------------------------------
 // Map scene with load-state guards: during a file load (or without a
 // plotter) only the background/coast is drawn, never the meteo layer or
 // cartouche built from a half-initialized plotter.
@@ -2134,6 +2192,14 @@ void Terrain::paintEvent(QPaintEvent *)
             }
         }
         return;
+    }
+
+    // Render the map at the resolution of the screen it is on; moving the
+    // window to a screen with another scale factor needs a full redraw.
+    if (drawer->getPixelRatio () != devicePixelRatioF ()) {
+        drawer->setPixelRatio (devicePixelRatioF ());
+        isEarthMapValid = false;
+        mustRedraw = true;
     }
 
     QPainter pnt (this);

@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <algorithm>
 #include "IsoLine.h"
 #include "Font.h"
 
@@ -205,15 +206,29 @@ void IsoLine::extractIsoLine (GriddedRecord *rec, int deltaI, int deltaJ)
     double a,b,c,d;
     W = rec->getNi();
     H = rec->getNj();
+    if (W < 2 || H < 2 || deltaI < 1 || deltaJ < 1)
+        return;
+    const int stepI = deltaI, stepJ = deltaJ;
 
-    for (j=deltaI; j<H; j+=deltaJ)     // !!!! 1 to end
+    // A grid that goes around the world has one more cell, from its last
+    // column back to the first one.
+    const int lastJ = H-1;
+    const int lastI = (rec->isEntireWorldInLongitude ()
+                        && W*fabs(rec->getDeltaX ()) < 360.5) ? W : W-1;
+
+    // The last cells are smaller when the size is not a multiple of the step.
+    for (int j0=0; j0<lastJ; j0=j)
     {
-        a = rec->getValueOnRegularGrid (deltaI, j-deltaJ );
-        c = rec->getValueOnRegularGrid (deltaI, j  );
-        for (i=deltaI; i<W; i+=deltaI, a =b, c = d )
+        deltaJ = std::min (stepJ, lastJ-j0);
+        j = j0+deltaJ;
+        a = rec->getValueOnRegularGrid (0, j0);
+        c = rec->getValueOnRegularGrid (0, j );
+        for (int i0=0; i0<lastI; i0=i, a=b, c=d)
         {
-            b = rec->getValueOnRegularGrid (i,        j-deltaJ);
-            d = rec->getValueOnRegularGrid (i,        j  );
+            deltaI = std::min (stepI, lastI-i0);
+            i = i0+deltaI;
+            b = rec->getValueOnRegularGrid (i, j0);
+            d = rec->getValueOnRegularGrid (i, j );
 
             if( a == GRIB_NOTDEF || b == GRIB_NOTDEF || c == GRIB_NOTDEF || d == GRIB_NOTDEF ) continue;
 

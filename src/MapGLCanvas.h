@@ -51,8 +51,8 @@ bool mapGLContextAvailable ();
  * mouse events are transparent and child widgets (POIs) stack above.
  */
 // A scalar GRIB field ready for the fragment-shader colormap: the grid
-// values (NaN where undefined), the grid geometry, the value range, a 256
-// entry colormap LUT and a half-resolution per-pixel lon/lat mapping.
+// values (NaN where undefined), the grid geometry, the value range, a
+// colormap LUT and a half-resolution per-pixel lon/lat mapping.
 struct FieldLayer
 {
     std::vector<float> values;              // ni * nj, NaN = undefined
@@ -60,7 +60,11 @@ struct FieldLayer
     double lon0 = 0, lat0 = 0;
     double dlon = 0, dlat = 0;
     double vmin = 0, vmax = 0;
-    std::vector<float> lut;                // 256 * 4 floats (rgba 0..1)
+    // Fine enough for fields with a few very high values (rain): with 256
+    // entries, everything under 1/256 of the maximum had the same colour.
+    static constexpr int kLutSize = 4096;
+    std::vector<float> lut;                // kLutSize * 4 floats (rgba 0..1)
+    bool interpolate = true;               // false: show the raw grid cells
     // Per-pixel lon/lat mapping of the layer, at half resolution. On a
     // cylindrical projection the longitude depends only on the column and
     // the latitude only on the row, so it is stored as two 1-D tables
@@ -80,7 +84,8 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
     public:
         explicit MapGLCanvas (QWidget *parent = nullptr);
 
-        // The raster layers of one scene. meteo and fore share a size: the
+        // The raster layers of one scene. meteo (colormap) and fore (meteo
+        // labels) share a size: the
         // widget plus marginPx on every side (the margin is real map area
         // around the viewport, so pans are done on the GPU without
         // re-rendering). base is optional: an opaque background image (the
@@ -112,6 +117,11 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
 
         // Background colour, used where no base image is set (GSHHS path).
         void setSeaColor (const QColor& c);
+
+        // Colour outside the world and the projection-space ordinates of the
+        // two poles: the sea is only painted between them.
+        void setWorldLimits (const QColor& background,
+                             double vNorth, double vSouth);
 
         // Invoked once the GL context/shaders are ready, so the owner can
         // re-render layers that were refused before initialization.
@@ -167,7 +177,8 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
         void resizeGL (int w, int h) override;
 
     private:
-        void uploadLayer (unsigned int& tex, const QImage& img, bool realloc);
+        void uploadLayer (unsigned int tex, QSize& allocated,
+                          const QImage& img);
         void uploadSegments (QOpenGLBuffer& vbo, int& count,
                              const std::vector<LineInstance>& segs);
         void applyGeomView (QOpenGLShaderProgram *prog, int viewport,
@@ -186,13 +197,14 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
         struct Uniforms {
             int tex = -1, uvScale = -1, uvBias = -1;            // layer program
             int coastViewport = -1, coastCentre = -1, coastScale = -1;
-            int lineViewport = -1, lineCentre = -1, lineScale = -1;
+            int lineViewport = -1, lineCentre = -1, lineScale = -1,
+                linePixelRatio = -1;
             int labelViewport = -1, labelCentre = -1, labelScale = -1,
                 labelAtlas = -1;
             int fieldUvScale = -1, fieldUvBias = -1, fieldGridSize = -1,
                 fieldGeo = -1, fieldVRange = -1, fieldGrid = -1,
                 fieldMap = -1, fieldMapX = -1, fieldMapY = -1,
-                fieldSeparable = -1, fieldLut = -1;
+                fieldSeparable = -1, fieldLut = -1, fieldInterpolate = -1;
         } m_u;
 
         QOpenGLShaderProgram *m_progOwn = nullptr;
@@ -228,6 +240,7 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
         int          m_mapTexW = 0, m_mapTexH = 0;
         bool         m_hasField = false;
         bool         m_fieldSeparable = false;
+        bool         m_fieldInterpolate = true;
         QOpenGLShaderProgram *m_coastProg = nullptr;
         QOpenGLBuffer         m_coastVbo  { QOpenGLBuffer::VertexBuffer };
         int                  m_coastCount = 0;
@@ -239,10 +252,14 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
         unsigned int m_texBase   = 0;
         unsigned int m_texMeteo = 0;
         unsigned int m_texFore  = 0;
+        // Allocated storage of each layer texture (empty: none yet).
+        QSize        m_baseSize, m_meteoSize, m_foreSize;
         bool         m_hasBase = false;  // false: clear to the sea colour
         bool         m_hasMeteo = false; // false: no meteo raster texture
-        bool         m_hasFore = false;  // false: no place-name raster
+        bool         m_hasFore = false;  // false: no meteo label raster
         QColor       m_sea = Qt::darkCyan;
+        QColor       m_background = Qt::black;
+        double       m_vNorth = 1e6, m_vSouth = -1e6;
         // View transform of the geometry (Projection::projUnits).
         double       m_sx = 1.0, m_sy = 1.0;
         double       m_cx = 0.0, m_cy = 0.0;

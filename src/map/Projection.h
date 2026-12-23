@@ -65,7 +65,7 @@ Q_OBJECT
         // projection of size (W,H) centred at (CX,CY) with scales (sx,sy),
         // back to projection units. Exact for every projection in this tree
         // (map2screen is this affine map, up to a half-pixel rounding).
-        void screenToUnits (int i, int j, double *u, double *v) const
+        void screenToUnits (double i, double j, double *u, double *v) const
         {
             double sx = 0, sy = 0;
             screenScales (&sx, &sy);

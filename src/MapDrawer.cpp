@@ -23,9 +23,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QtMath>
 
 #include "MapDrawer.h"
 #include "LonLatGrid.h"
+#include "MapStyle.h"
 #include "Font.h"
 #include "DataQString.h"
 
@@ -84,8 +86,8 @@ void MapDrawer::initGraphicsParameters()
     showLonLatGrid   = Util::getSetting("showLonLatGrid", true).toBool();
 
     showIsobars  = Util::getSetting("showIsobars", true).toBool();
-    showIsobarsLabels = Util::getSetting("showIsobarsLabels", false).toBool();
-    isobarsStep = Util::getSetting("isobarsStep", 2).toDouble();
+    showIsobarsLabels = Util::getSetting("showIsobarsLabels", MapStyle::isobarsLabels).toBool();
+    isobarsStep = Util::getSetting("isobarsStep", MapStyle::isobarsStep).toDouble();
     showPressureMinMax = Util::getSetting("showPressureMinMax", false).toBool();
 
     showIsotherms0  = Util::getSetting("showIsotherms0", false).toBool();
@@ -124,38 +126,67 @@ void MapDrawer::initGraphicsParameters()
 
     showTemperatureLabels = Util::getSetting("showTemperatureLabels", false).toBool();
     showGribGrid = Util::getSetting("showGribGrid", false).toBool();
+    adaptiveIsolines = Util::getSetting("adaptiveIsolines", true).toBool();
+}
+
+//-------------------------------------------
+double MapDrawer::visibleIsolineStep (double step, double worldStep,
+                                      const Projection *proj) const
+{
+    if (!adaptiveIsolines || proj->getW () <= 0 || step <= 0)
+        return step;
+    // The step the user chose suits a regional map. Zoomed out, the same
+    // lines pile up on fewer pixels and hide the map. Keep one line every
+    // two, four... until they are worldStep apart on a map of the world, half
+    // of that on a map of a continent: the lines left are a subset.
+    const double degPerPixel = fabs (proj->getXmax () - proj->getXmin ())
+                               / proj->getW ();
+    const double minStep = degPerPixel > 0.2 ? worldStep
+                         : degPerPixel > 0.08 ? worldStep/2 : 0;
+    while (step < minStep)
+        step *= 2;
+    return step;
+}
+
+//-------------------------------------------
+QPixmap *MapDrawer::newMapPixmap (const Projection *proj) const
+{
+    QPixmap *pixmap = new QPixmap (qCeil (proj->getW () * pixelRatio),
+                                   qCeil (proj->getH () * pixelRatio));
+    pixmap->setDevicePixelRatio (pixelRatio);
+    return pixmap;
 }
 
 //-------------------------------------------
 void MapDrawer::updateGraphicsParameters()
 {
-    backgroundColor  = Util::getSetting("backgroundColor", QColor(0,0,45)).value<QColor>();
-    seaColor  = Util::getSetting("seaColor", QColor(67,193,183)).value<QColor>();
-    landColor = Util::getSetting("landColor", QColor(200,200,120)).value<QColor>();
+    backgroundColor  = Util::getSetting("backgroundColor", MapStyle::background ()).value<QColor>();
+    seaColor  = Util::getSetting("seaColor", MapStyle::sea ()).value<QColor>();
+    landColor = Util::getSetting("landColor", MapStyle::land ()).value<QColor>();
 
-    seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", QColor(40,45,30)).value<QColor>());
-    seaBordersPen.setWidthF(Util::getSetting("seaBordersLineWidth", 1.8).toDouble());
+    seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", MapStyle::seaBordersColor ()).value<QColor>());
+    seaBordersPen.setWidthF(Util::getSetting("seaBordersLineWidth", MapStyle::seaBordersWidth).toDouble());
 
-    boundariesPen.setColor(Util::getSetting("boundariesLineColor", QColor(40,40,40)).value<QColor>());
-    boundariesPen.setWidthF(Util::getSetting("boundariesLineWidth", 1.4).toDouble());
+    boundariesPen.setColor(Util::getSetting("boundariesLineColor", MapStyle::boundariesColor ()).value<QColor>());
+    boundariesPen.setWidthF(Util::getSetting("boundariesLineWidth", MapStyle::boundariesWidth).toDouble());
 
-    riversPen.setColor(Util::getSetting("riversLineColor", QColor(50,50,150)).value<QColor>());
-    riversPen.setWidthF(Util::getSetting("riversLineWidth", 1.0).toDouble());
+    riversPen.setColor(Util::getSetting("riversLineColor", MapStyle::riversColor ()).value<QColor>());
+    riversPen.setWidthF(Util::getSetting("riversLineWidth", MapStyle::riversWidth).toDouble());
 
-    isobarsPen.setColor(Util::getSetting("isobarsLineColor", QColor(80,80,80)).value<QColor>());
-    isobarsPen.setWidthF(Util::getSetting("isobarsLineWidth", 2.0).toDouble());
+    isobarsPen.setColor(Util::getSetting("isobarsLineColor", MapStyle::isobarsColor ()).value<QColor>());
+    isobarsPen.setWidthF(Util::getSetting("isobarsLineWidth", MapStyle::isobarsWidth).toDouble());
 
-    isotherms0Pen.setColor(Util::getSetting("isotherms0LineColor", QColor(200,120,100)).value<QColor>());
-    isotherms0Pen.setWidthF(Util::getSetting("isotherms0LineWidth", 1.6).toDouble());
+    isotherms0Pen.setColor(Util::getSetting("isotherms0LineColor", MapStyle::isotherms0Color ()).value<QColor>());
+    isotherms0Pen.setWidthF(Util::getSetting("isotherms0LineWidth", MapStyle::isotherms0Width).toDouble());
 
-    isotherms_Pen.setColor(Util::getSetting("isotherms_LineColor", QColor(40,40,150)).value<QColor>());
-    isotherms_Pen.setWidthF(Util::getSetting("isotherms_LineWidth", 1.6).toDouble());
+    isotherms_Pen.setColor(Util::getSetting("isotherms_LineColor", MapStyle::isothermsColor ()).value<QColor>());
+    isotherms_Pen.setWidthF(Util::getSetting("isotherms_LineWidth", MapStyle::isothermsWidth).toDouble());
 
-    linesThetaE_Pen.setColor(Util::getSetting("linesThetaE_LineColor", QColor(40,140,40)).value<QColor>());
-    linesThetaE_Pen.setWidthF(Util::getSetting("linesThetaE_LineWidth", 1.6).toDouble());
+    linesThetaE_Pen.setColor(Util::getSetting("linesThetaE_LineColor", MapStyle::thetaEColor ()).value<QColor>());
+    linesThetaE_Pen.setWidthF(Util::getSetting("linesThetaE_LineWidth", MapStyle::thetaEWidth).toDouble());
 
-    geopotentialsPen.setColor(Util::getSetting("geopotentials_LineColor", QColor(0, 140, 0)).value<QColor>());
-    geopotentialsPen.setWidthF(Util::getSetting("geopotentials_LineWidth", 0.3).toDouble());
+    geopotentialsPen.setColor(Util::getSetting("geopotentials_LineColor", MapStyle::geopotentialsColor ()).value<QColor>());
+    geopotentialsPen.setWidthF(Util::getSetting("geopotentials_LineWidth", MapStyle::geopotentialsWidth).toDouble());
 }
 
 //---------------------------------------------------------------------
@@ -211,7 +242,7 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 {
 
     delete imgAll;
-    imgAll = new QPixmap(proj->getW(), proj->getH());
+    imgAll = newMapPixmap (proj);
     assert(imgAll);
 
     QPainter pnt(imgAll);
@@ -221,7 +252,7 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
     {
 
         delete imgEarth;
-        imgEarth = new QPixmap(proj->getW(), proj->getH());
+        imgEarth = newMapPixmap (proj);
         assert(imgEarth);
 
         if (gshhsReader.get() != nullptr)
@@ -376,6 +407,12 @@ void MapDrawer::addUsedDataCenterModel (const DataCode &dtc, GriddedPlotter *plo
     }
 }
 //===================================================================
+// First multiple of step that is not under min.
+static double firstMultiple (double min, double step)
+{
+    return step > 0 ? ceil (min / step) * step : min;
+}
+//===================================================================
 // Draw gridded data
 //===================================================================
 void MapDrawer::draw_MeteoData_Gridded 
@@ -387,11 +424,18 @@ void MapDrawer::draw_MeteoData_Gridded
               bool skipLines,
               bool skipGrid,
               bool skipVectors,
-              bool *rasterOut )
+              bool *rasterOut,
+              QPainter *labelPainter,
+              bool *labelsOut )
 {
     // Defensive: the plotter is only created together with a loaded file.
     if (plotter == nullptr)
         return;
+    // Labels go to their own layer when the caller has one (the GL canvas
+    // draws the isolines and the arrows between the two).
+    QPainter &labelPnt = labelPainter != nullptr ? *labelPainter : pnt;
+    if (labelPainter == nullptr)
+        labelsOut = rasterOut;
     setUsedDataCenters.clear ();
     if (! skipVectors)
         plotter->draw_CoveredZone (pnt, proj);
@@ -555,11 +599,14 @@ void MapDrawer::draw_MeteoData_Gridded
         DataCode dtc (GRB_PRESSURE_MSL,LV_MSL,0);
         addUsedDataCenterModel (dtc, plotter);
         plotter->complete_listIsolines (&listIsobars, dtc,
-                           84000, 112000, isobarsStep*100, proj);
+                           84000, 112000,
+                           visibleIsolineStep (isobarsStep, 8, proj)*100, proj);
         if (skipIsolines && isolinesOut)
         {
             // GL mode: hand the marching-squares segments over
             // (caller owns and deletes them); no painter strokes.
+            for (IsoLine *iso : listIsobars)
+                iso->setPen (isobarsPen);
             isolinesOut->insert (isolinesOut->end (), listIsobars.begin (), listIsobars.end ());
         }
         else
@@ -573,11 +620,14 @@ void MapDrawer::draw_MeteoData_Gridded
         DataCode dtc (GRB_GEOPOT_HGT,LV_ISOTHERM0,0);
         addUsedDataCenterModel (dtc, plotter);
         plotter->complete_listIsolines (&listIsotherms0, dtc,
-                           0, 15000, isotherms0Step, proj);
+                           0, 15000,
+                           visibleIsolineStep (isotherms0Step, 400, proj), proj);
         if (skipIsolines && isolinesOut)
         {
             // GL mode: hand the marching-squares segments over
             // (caller owns and deletes them); no painter strokes.
+            for (IsoLine *iso : listIsotherms0)
+                iso->setPen (isotherms0Pen);
             isolinesOut->insert (isolinesOut->end (), listIsotherms0.begin (), listIsotherms0.end ());
         }
         else
@@ -591,11 +641,14 @@ void MapDrawer::draw_MeteoData_Gridded
         addUsedDataCenterModel(geopotentialData, plotter);
         plotter->complete_listIsolines (&listGeopotential,
                            geopotentialData,
-                           geopotentialMin, geopotentialMax, geopotentialStep, proj);
+                           geopotentialMin, geopotentialMax,
+                           visibleIsolineStep (geopotentialStep, 80, proj), proj);
         if (skipIsolines && isolinesOut)
         {
             // GL mode: hand the marching-squares segments over
             // (caller owns and deletes them); no painter strokes.
+            for (IsoLine *iso : listGeopotential)
+                iso->setPen (geopotentialsPen);
             isolinesOut->insert (isolinesOut->end (), listGeopotential.begin (), listGeopotential.end ());
         }
         else
@@ -608,12 +661,16 @@ void MapDrawer::draw_MeteoData_Gridded
         pnt.setPen (isotherms_Pen);
         DataCode dtc (GRB_TEMP,isothermsAltitude);
         addUsedDataCenterModel (dtc, plotter);
+        const double isothermsStep = visibleIsolineStep (isotherms_Step, 8, proj);
         plotter->complete_listIsolines (&listIsotherms, dtc,
-                           -140+273.15, 80+273.15, isotherms_Step, proj);
+                           firstMultiple (-140, isothermsStep)+273.15,
+                           80+273.15, isothermsStep, proj);
         if (skipIsolines && isolinesOut)
         {
             // GL mode: hand the marching-squares segments over
             // (caller owns and deletes them); no painter strokes.
+            for (IsoLine *iso : listIsotherms)
+                iso->setPen (isotherms_Pen);
             isolinesOut->insert (isolinesOut->end (), listIsotherms.begin (), listIsotherms.end ());
         }
         else
@@ -626,12 +683,16 @@ void MapDrawer::draw_MeteoData_Gridded
         pnt.setPen (linesThetaE_Pen);
         DataCode dtc (GRB_PRV_THETA_E,linesThetaEAltitude);
         addUsedDataCenterModel (dtc, plotter);
+        const double thetaEStep = visibleIsolineStep (linesThetaE_Step, 8, proj);
         plotter->complete_listIsolines (&listLinesThetaE, dtc,
-                           -80+273.15, 140+273.15, linesThetaE_Step, proj);
+                           firstMultiple (-80, thetaEStep)+273.15,
+                           140+273.15, thetaEStep, proj);
         if (skipIsolines && isolinesOut)
         {
             // GL mode: hand the marching-squares segments over
             // (caller owns and deletes them); no painter strokes.
+            for (IsoLine *iso : listLinesThetaE)
+                iso->setPen (linesThetaE_Pen);
             isolinesOut->insert (isolinesOut->end (), listLinesThetaE.begin (), listLinesThetaE.end ());
         }
         else
@@ -654,39 +715,39 @@ void MapDrawer::draw_MeteoData_Gridded
 
     if (showIsobarsLabels && showIsobars) {
         QColor color (40,40,40);
-        plotter->draw_listIsolines_labels (listIsobars, 0.01,0, color, pnt,proj);
-        if (rasterOut != nullptr) *rasterOut = true;
+        plotter->draw_listIsolines_labels (listIsobars, 0.01,0, color, labelPnt,proj);
+        if (labelsOut != nullptr) *labelsOut = true;
     }
     if (showIsotherms0Labels && showIsotherms0) {
-        if (rasterOut != nullptr) *rasterOut = true;
+        if (labelsOut != nullptr) *labelsOut = true;
         QColor color(200,80,80);
         DataCode dtc (GRB_GEOPOT_HGT,LV_ISOTHERM0,0);
         addUsedDataCenterModel (dtc, plotter);
         double coef = Util::getDataCoef (dtc);
-        plotter->draw_listIsolines_labels (listIsotherms0, coef,0, color, pnt,proj);
+        plotter->draw_listIsolines_labels (listIsotherms0, coef,0, color, labelPnt,proj);
     }
     if (showGeopotentialLabels && showGeopotential) {
-        if (rasterOut != nullptr) *rasterOut = true;
+        if (labelsOut != nullptr) *labelsOut = true;
         QColor color(200,80,80);
         addUsedDataCenterModel (geopotentialData, plotter);
         double coef = Util::getDataCoef (geopotentialData);
-        plotter->draw_listIsolines_labels (listGeopotential, coef,0, color, pnt,proj);
+        plotter->draw_listIsolines_labels (listGeopotential, coef,0, color, labelPnt,proj);
     }
     if (showIsotherms_Labels && showIsotherms) {
-        if (rasterOut != nullptr) *rasterOut = true;
+        if (labelsOut != nullptr) *labelsOut = true;
         QColor color(40,40,150); 
         plotter->draw_listIsolines_labels (listIsotherms,
                                         1.,-273.15,
-                                        color, pnt,proj, 
+                                        color, labelPnt,proj, 
                                         16	// TODO: labels density
                                         );
     } 
     if (showLinesThetaE_Labels && showLinesThetaE) {
-        if (rasterOut != nullptr) *rasterOut = true;
+        if (labelsOut != nullptr) *labelsOut = true;
         QColor color(40,40,150); 
         plotter->draw_listIsolines_labels (listLinesThetaE,
                                         1.,-273.15,
-                                        color, pnt,proj, 
+                                        color, labelPnt,proj, 
                                         16	// TODO: labels density
                                         );
     } 
@@ -694,14 +755,14 @@ void MapDrawer::draw_MeteoData_Gridded
     if (showPressureMinMax) {
         DataCode dtc (GRB_PRESSURE_MSL,LV_MSL,0);
         addUsedDataCenterModel (dtc, plotter);
-        if (rasterOut != nullptr) *rasterOut = true;
+        if (labelsOut != nullptr) *labelsOut = true;
         plotter->draw_DATA_MinMax ( 
                         dtc, 101200, "L", "H",
                         Font::getFont(FONT_GRIB_PressHL),
-                        QColor(0,0,0), pnt, proj);
+                        QColor(0,0,0), labelPnt, proj);
     }
     if (showTemperatureLabels ) {
-        if (rasterOut != nullptr) *rasterOut = true;
+        if (labelsOut != nullptr) *labelsOut = true;
         auto dataType = colorMapData.dataType == GRB_WTMP?GRB_WTMP:GRB_TEMP;
 
         DataCode dtc (dataType, temperatureLabelsAlt);
@@ -710,7 +771,7 @@ void MapDrawer::draw_MeteoData_Gridded
             plotter->draw_DATA_Labels (
                     dtc, Font::getFont(FONT_GRIB_Temp),
                     QColor(0,0,0),
-                    Util::formatTemperature_short, pnt, proj);
+                    Util::formatTemperature_short, labelPnt, proj);
         }
     }
 
@@ -718,9 +779,9 @@ void MapDrawer::draw_MeteoData_Gridded
     // Grille
     //===================================================
     if (showGribGrid) {
-        if (rasterOut != nullptr) *rasterOut = true;
-        pnt.setPen(QColor (40,40,40));
-        plotter->draw_GridPoints (colorMapData, pnt, proj);
+        if (labelsOut != nullptr) *labelsOut = true;
+        labelPnt.setPen(QColor (40,40,40));
+        plotter->draw_GridPoints (colorMapData, labelPnt, proj);
     }
 
     // cleanup. When the isolines were handed over for the GL geometry pass the
@@ -784,7 +845,8 @@ void MapDrawer::draw_Cartouche_Gridded
             datalist.append (DataCodeStr::toString_levelShort (colorMapData));
         
         if (showIsobars)
-            datalist.append (tr("Isobars MSL (hPa)"));
+            datalist.append (tr("Isobars MSL (hPa)")
+                    +QString (" /%1").arg (visibleIsolineStep (isobarsStep, 8, proj)));
         if (showIsotherms0)
             datalist.append (tr("Isotherms 0°C") 
                 +" (" 
@@ -936,7 +998,7 @@ QPixmap * MapDrawer::createPixmap_GriddedData (
                         Projection *proj,
                         const QList<POI*>& lspois )
 {
-    QPixmap *pixmap = new QPixmap(proj->getW(), proj->getH());
+    QPixmap *pixmap = newMapPixmap (proj);
 
     QPainter pnt;
     pnt.begin (pixmap);

@@ -115,7 +115,13 @@ class GribRecord : public RegularGridRecord
 
         // Valeur pour un point de la grille
         data_t getValue (int i, int j) const 
-                            { return ok && i>=0 && i<Ni && j>=0 && j<Nj ? data.get()[j*Ni+i] : GRIB_NOTDEF;}
+                            {
+                                // No gap between the last column of a global
+                                // grid and the first one.
+                                if ((i < 0 || i >= Ni) && entireWorldInLongitude && Ni > 0)
+                                    i = ((i % Ni) + Ni) % Ni;
+                                return ok && i>=0 && i<Ni && j>=0 && j<Nj ? data.get()[j*Ni+i] : GRIB_NOTDEF;
+                            }
         
         // Valeur pour un point quelconque
         data_t  getInterpolatedValue (

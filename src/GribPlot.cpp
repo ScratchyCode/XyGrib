@@ -572,8 +572,8 @@ static void emitMeteoSeg (const Projection *proj,
                           const GriddedPlotter::MeteoSeg& sg)
 {
     double u0, v0, u1, v1;
-    proj->screenToUnits (i + int (sg.ox0), j + int (sg.oy0), &u0, &v0);
-    proj->screenToUnits (i + int (sg.ox1), j + int (sg.oy1), &u1, &v1);
+    proj->screenToUnits (i + sg.ox0, j + sg.oy0, &u0, &v0);
+    proj->screenToUnits (i + sg.ox1, j + sg.oy1, &u1, &v1);
     segs.push_back (LineInstance { float (u0), float (v0),
                                    float (u1), float (v1),
                                    uint8_t (sg.color.red ()),

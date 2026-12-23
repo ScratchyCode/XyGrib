@@ -215,6 +215,7 @@ private:
         GshhsPolygon* src = nullptr;          // source ring (lon/lat)
         QColor        fillCol;                // fill colour (level dependent)
         bool   built = false;                 // ring projected into proj units
+        bool   antarctic = false;             // ring closed through the pole
         double umin = 0, vmin = 0, umax = 0, vmax = 0;
         std::vector<float> ring;              // u,v pairs (2 per point)
         bool   fillDone = false;
@@ -229,6 +230,7 @@ private:
         bool     borders = false, rivers = false;
         QColor   sea, land, coast;
         QColor   bordersCol, riversCol;
+        double   coastW = 0, bordersW = 0, riversW = 0;   // stroke widths
         // Longitude wrap of the projection space: u(lon+360)-u(lon), 0 when
         // the projection does not wrap (each polygon then exists once).
         double   period = 0.0;
@@ -241,7 +243,8 @@ private:
     // view uniforms.
     struct LabelAtlas {
         QImage image;
-        QHash<QString, QRect> entries;
+        double ratio = 1.0;                   // device pixels per logical one
+        QHash<QString, QRect> entries;        // rects in atlas (device) pixels
         int  penX = 1, penY = 1, rowH = 0;
         bool dirty = true;
         void  reset ();

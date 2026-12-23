@@ -206,7 +206,7 @@ void LonLatGrid::segments (Projection *proj, std::vector<LineInstance>& segs)
         proj->projUnits (lon1, lat1, &u1, &v1);
         segs.push_back (LineInstance { float (u0), float (v0),
                                        float (u1), float (v1),
-                                       40, 40, 40, 255 });
+                                       40, 40, 40, 255, 0.8f });
     };
 
     {

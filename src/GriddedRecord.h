@@ -49,6 +49,10 @@ class GriddedRecord : public DataRecordAbstract
         virtual bool isXInMap(double x) const
                         { return entireWorldInLongitude 
                                     || (x>=xmin && x<=xmax); }
+        /** Does the grid go around the world? Its columns then wrap: the one
+        *   after the last is the first again.
+        */
+        bool isEntireWorldInLongitude () const {return entireWorldInLongitude;}
         virtual bool isYInMap(double y) const
                         { return y>=ymin && y<=ymax; }
         virtual bool isPointInMap(double x, double y) const

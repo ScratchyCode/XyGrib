@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "ColorScaleWidget.h" 
 #include "DataQString.h" 
 #include "Font.h" 
+#include "MapStyle.h"
 
 //================================================================
 ColorScaleGraph::ColorScaleGraph (QWidget *parent) : QWidget(parent)
@@ -48,7 +49,7 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
     QColor bgcolor, fgcolor;
     int dh = 16;
     pnt.fillRect (0,0,W,dh, QColor(210,210,255));
-    bgcolor = Util::getSetting("landColor", QColor(200,200,120)).value<QColor>();
+    bgcolor = Util::getSetting("landColor", MapStyle::land ()).value<QColor>();
     pnt.fillRect (0,dh,W,H-dh, bgcolor);
     int i;
     if (sc) {
