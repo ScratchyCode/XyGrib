@@ -253,6 +253,8 @@ install(DIRECTORY data DESTINATION ${PREFIX_PKGDATA}
 if(GNU_PACKAGE)
     install(FILES debian/xygrib.desktop
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/applications)
+    install(FILES debian/copyright
+            DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/doc/xygrib)
     install(FILES debian/xygrib.png
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/pixmaps)
     install(FILES data/img/xyGrib.svg RENAME xygrib.svg
@@ -271,10 +273,20 @@ set(CPACK_PACKAGE_VERSION_MAJOR ${VERSION_MAJOR})
 set(CPACK_PACKAGE_VERSION_MINOR ${VERSION_MINOR})
 set(CPACK_PACKAGE_VERSION_PATCH ${VERSION_PATCH})
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
-    "XyGrib, meteorological GRIB file viewer and forecaster")
+    "meteorological GRIB file viewer and forecaster")
+set(CPACK_PACKAGE_DESCRIPTION
+"XyGrib downloads weather and wave forecasts in the GRIB format from the
+public servers of the weather services and draws them on a map: wind,
+pressure, precipitation, temperature and more, with tables and Skew-T
+diagrams for any point.")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/tizbac/XyGrib")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Tiziano Bacocco <tizbac2@gmail.com>")
 set(CPACK_DEBIAN_PACKAGE_SECTION "science")
+set(CPACK_STRIP_FILES ON)
+# Whatever the umask of who builds it.
+set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+    WORLD_READ WORLD_EXECUTE)
 # Let dpkg-shlibdeps derive the Qt/libnova/proj/... dependencies itself.
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 # Plugins and files loaded at run time, that dpkg-shlibdeps cannot see: the

@@ -58,6 +58,9 @@ class DialogDownloadMaps : public QDialog
         // Emitted when every file is in place (the map should be refreshed).
         void downloadFinished ();
 
+    protected:
+        void showEvent (QShowEvent *event) override;
+
     private slots:
         void startNextFile ();
         void onFileFinished ();

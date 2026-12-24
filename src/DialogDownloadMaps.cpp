@@ -97,6 +97,15 @@ DialogDownloadMaps::DialogDownloadMaps (QWidget *parent)
 }
 
 //-------------------------------------------------------------------------------
+// The style sheet gives the buttons a minimum width that may be too small for
+// their texts, and applies only now.
+void DialogDownloadMaps::showEvent (QShowEvent *event)
+{
+    QDialog::showEvent (event);
+    resize (size ().expandedTo (sizeHint ()));
+}
+
+//-------------------------------------------------------------------------------
 // The first page: what can be downloaded, and what is there already.
 //-------------------------------------------------------------------------------
 void DialogDownloadMaps::showChoices ()
@@ -264,7 +273,8 @@ void DialogDownloadMaps::onFileFinished ()
         return;
     }
     doneBytes += file.packedSize;
-    bar->setValue (int (toMB (doneBytes)));
+    bar->setValue (index+1 == int (files.size ())
+                        ? bar->maximum () : int (toMB (doneBytes)));
     reply->deleteLater ();
     reply = nullptr;
     startNextFile ();

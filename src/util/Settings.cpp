@@ -493,6 +493,7 @@ void Settings::initializeGribFilesDir ()
 
 //---------------------------------------------------------------------
 // Priority for appDataLocation:
+// 0. next to the executable, or in <prefix>/share
 // 1. check ini file setting for appDataDir
 // 2. user app data location (OS specific) WRITABLE
 // 3. shared area i.e. /usr/shared....  or c:/ProgramData/
@@ -515,28 +516,9 @@ bool Settings::findAppDataDir ()
     bool retval = true;
 
     // ----------------------------------------------------
-    // before all let's check for valid appDataDir ini setting
-    // ----------------------------------------------------
-    appDataPathSetting = Settings::getUserSetting("appDataDir", "").toString();
-//    DBGQS ("Ini setting is: " + appDataPathSetting);
-    if (appDataPathSetting != ""){
-        // set dir to ini settings value
-        dir = QDir(appDataPathSetting);
-        QDir maps = QDir(dir.absolutePath() + "/data/maps");
-        QDir gis = QDir(dir.absolutePath() + "/data/gis");
-
-        if (maps.exists() && gis.exists()) { // we have the location
-            path = dir.absolutePath();
-//            DBGQS("Ini setting was good and is: " + path);
-        }
-    }
-
-
-    // ----------------------------------------------------
-    // no path to appDataDir - let's look for it
-    // ----------------------------------------------------
-    // ----------------------------------------------------
-    // next: next to the executable. System packages install data to
+    // First of all: next to the executable. These are the data this program
+    // was installed with; the ini setting may still name the directory of
+    // another copy (older icons and translations). System packages install data to
     // <prefix>/share/openGribs/XyGrib and AppImages mount theirs at
     // $APPDIR/usr/..., both reachable from the binary's own directory;
     // portable Windows installs keep data/ beside the exe.
@@ -547,7 +529,7 @@ bool Settings::findAppDataDir ()
         const QStringList candidates = QStringList ()
                 << exeDir + "/../share/openGribs/XyGrib"
                 << exeDir + "/../share/xygrib"
-                << exeDir + "/data";
+                << exeDir;
         foreach (const QString& cand, candidates)
         {
             QDir d (cand);
@@ -564,6 +546,27 @@ bool Settings::findAppDataDir ()
         }
     }
 
+    // ----------------------------------------------------
+    // then let's check for valid appDataDir ini setting
+    // ----------------------------------------------------
+    appDataPathSetting = Settings::getUserSetting("appDataDir", "").toString();
+//    DBGQS ("Ini setting is: " + appDataPathSetting);
+    if (path == "" && appDataPathSetting != ""){
+        // set dir to ini settings value
+        dir = QDir(appDataPathSetting);
+        QDir maps = QDir(dir.absolutePath() + "/data/maps");
+        QDir gis = QDir(dir.absolutePath() + "/data/gis");
+
+        if (maps.exists() && gis.exists()) { // we have the location
+            path = dir.absolutePath();
+//            DBGQS("Ini setting was good and is: " + path);
+        }
+    }
+
+
+    // ----------------------------------------------------
+    // no path to appDataDir - let's look for it
+    // ----------------------------------------------------
     if (path == "")
     {	// first search option is to locate setting files in user application data area
         // this should be OK for all systems
