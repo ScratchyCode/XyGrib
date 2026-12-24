@@ -19,7 +19,8 @@ XyGrib requires Qt 6.2 or newer (Qt 6.5+ recommended) and a C++17 compiler.
 
 - Install the required libraries
   - Arch Linux / Manjaro: `sudo pacman -S --needed base-devel git cmake qt6-base qt6-tools libpng openjpeg2 libnova proj zlib bzip2 libaec`
-  - Ubuntu (recent editions): `sudo apt-get install build-essential git cmake qt6-base-dev qt6-tools-dev qt6-tools-dev-tools libpng-dev libopenjp2-7-dev libnova-dev libproj-dev zlib1g-dev libbz2-dev libaec-dev`
+  - Ubuntu (recent editions): `sudo apt-get install build-essential git cmake qt6-base-dev qt6-tools-dev qt6-tools-dev-tools libpng-dev libopenjp2-7-dev libnova-dev libproj-dev zlib1g-dev libbz2-dev libaec-dev libqt6svg6`
+    - To install XyGrib as a system program (a .deb package) in one step: `./installa-ubuntu.sh` (see COMPILA-UBUNTU.md, in Italian)
   - Fedora:
      - Build: `sudo dnf install gcc-c++ cmake make qt6-qtbase-devel qt6-qttools-devel libpng-devel openjpeg2-devel libnova-devel proj-devel zlib-devel bzip2-devel libaec-devel`
     - Run: `libnova openjpeg2 qt6-qtbase proj libaec`
@@ -31,7 +32,7 @@ XyGrib requires Qt 6.2 or newer (Qt 6.5+ recommended) and a C++17 compiler.
 ## Build and package
 ### Options
 
-XyGrib has two CMake options
+XyGrib has three CMake options
 - GNU_PACKAGE (DEFAULT: OFF)
 ```
 Files will be installed in GNU standard installation directories such as prefix/bin and prefix/share.
@@ -41,6 +42,11 @@ Packagers are recommended to test this option.
 ```
 Create targets to generate translation files.
 Turning this off removes the need for qt6-linguist tools (lupdate/lrelease) during build.
+```
+- BUILD_TESTING (DEFAULT: OFF)
+```
+Build the automated tests. Run them from the build directory with
+xvfb-run -s "-screen 0 1600x1000x24" ctest --output-on-failure
 ```
 ### macOS
 

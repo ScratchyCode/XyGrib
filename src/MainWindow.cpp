@@ -1744,14 +1744,8 @@ void MainWindow::slotFile_Load_GRIB ()
 {
     double x0, y0, x1, y1;
     bool fromSel = terre->getSelectedRectangle (&x0,&y0, &x1,&y1);
-    if (fromSel) {
-        fprintf (stderr, "CROP src=sel rect=(%.2f,%.2f)-(%.2f,%.2f)\n",
-                 x0, y0, x1, y1);
-    } else if (terre->getGribFileRectangle (&x0,&y0, &x1,&y1)) {
-        fromSel = true;
-        fprintf (stderr, "CROP src=file rect=(%.2f,%.2f)-(%.2f,%.2f)\n",
-                 x0, y0, x1, y1);
-    }
+    if (! fromSel)
+        fromSel = terre->getGribFileRectangle (&x0,&y0, &x1,&y1);
     if (fromSel) {
 //        DBG("Rect is: %f, %f,   %f, %f", x0, y0, x1, y1);
 

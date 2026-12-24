@@ -432,8 +432,6 @@ void DialogLoadGRIB::updateParameters ()
         ymin = ym - 2*resolution;
         ymax = ym + 2*resolution;
     }
-    fprintf (stderr, "UPD final=(%.2f,%.2f,%.2f,%.2f) model=%s\n",
-             xmin, ymin, xmax, ymax, qPrintable (atmosphericModel));
 //    DBG("Dialog ymax etc after manipulations: %f,%f   %f,%f", xmin, ymin, xmax, ymax);
 
     wind     = chkWind->isChecked();
@@ -1626,9 +1624,6 @@ void DialogLoadGRIB::setZone (double x0, double y0, double x1, double y1)
     sbSouth->setValue ( y0 );
     sbWest->setValue  ( x0 );
     sbEast->setValue  ( x1 );
-    fprintf (stderr, "SETZ in=(%.2f,%.2f,%.2f,%.2f) spin=(%.2f,%.2f,%.2f,%.2f)\n",
-             x0, y0, x1, y1, sbSouth->value (), sbNorth->value (),
-             sbWest->value (), sbEast->value ());
 
     resetProgressBars ();
     slotParameterUpdated ();

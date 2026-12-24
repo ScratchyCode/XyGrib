@@ -492,8 +492,6 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
         }
         else {
             const QStringList u = prov->buildUrls (atm);
-            if (! u.isEmpty ())
-                fprintf (stderr, "URL0 %s\n", qPrintable (u.first ()));
             if (u.isEmpty ()) {
                 const QString why = prov->unavailableReason (atm);
                 emit signalGribLoadError (
