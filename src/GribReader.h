@@ -110,6 +110,10 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         //void removeRecordInMap (GribRecord *rec);
         void computeMissingData ();   // RH DewPoint ThetaE
         void analyseRecords ();
+        void computeSumRecords ();
+        void mergeRecords (int type1, int type2, int result,
+                           double (*merge) (double, double));
+        void removeRecords (const DataCode &dtc);
 
         int seekgb_zu (
                 ZUFILE *lugb, g2int iseek, g2int mseek, g2int *lskip, g2int *lgrib);
@@ -130,6 +134,7 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         // DWD ICON native-grid support: CLAT/CLON are captured as they are
         // read and every template-101 field is resampled onto a regular grid.
         IconGrid iconGrid;
+        double   iconMaxCells = 0;  // so that the whole file fits in memory
         
         std::map <uint64_t, std::vector<std::shared_ptr<GribRecord>>* >  mapGribRecords;
 

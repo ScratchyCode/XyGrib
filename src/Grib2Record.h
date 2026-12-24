@@ -73,6 +73,7 @@ class Grib2Record : public GribRecord
         void analyseProductDefinitionTemplate (gribfield  *gfld);
         int  analyseProductType ();
         void readAltitude (gribfield  *gfld);
+        bool decodeIconField (gribfield  *gfld);
 
         int pdtnum;      // = Product Definition Template Number(see Code Table 4.0)
         int paramcat;    // Parameter category (see Code table 4.1)

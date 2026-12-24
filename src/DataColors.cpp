@@ -16,8 +16,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <cmath>
 #include <cstdlib>
 #include "DataColors.h"
+#include "ForecastFields.h"
 
 //--------------------------------------------------------------------
 DataColors::DataColors ()
@@ -46,11 +48,15 @@ DataColors::DataColors ()
     colors_WaveHeight.readFile (Util::pathColors()+"colors_waveheight_m.txt", 1, 0);
     colors_WhiteCap.readFile (Util::pathColors()+"colors_whitecap_prb.txt", 1, 0);
     colors_ThetaE.readFile (Util::pathColors()+"colors_thetae_celcius.txt", 1, 273.15);
-    //test
-    double v;
-    
-    v= 170;
-    colors_Temp.getColor (v, true);
+    colors_Weather.readFile (Util::pathColors()+"colors_weather_wmo.txt", 1, 0);
+    colors_Height.readFile (Util::pathColors()+"colors_height_m.txt", 1, 0);
+    colors_Ceiling.readFile (Util::pathColors()+"colors_ceiling_m.txt", 1, 0);
+    colors_Snowfall.readFile (Util::pathColors()+"colors_snowfall_mmh.txt", 1, 0);
+    colors_Lightning.readFile (Util::pathColors()+"colors_lightning_jkg.txt", 1, 0);
+    colors_Supercell.readFile (Util::pathColors()+"colors_supercell.txt", 1, 0);
+    colors_Helicity.readFile (Util::pathColors()+"colors_helicity_m2s2.txt", 1, 0);
+    colors_WaterVapour.readFile (Util::pathColors()+"colors_watervapour_mm.txt", 1, 0);
+    colors_Radiation.readFile (Util::pathColors()+"colors_radiation_wm2.txt", 1, 0);
 }
 //--------------------------------------------------------------------------
 QColor DataColors::getContrastedColor (const QColor &base)
@@ -128,6 +134,41 @@ QRgb  DataColors::getWhiteCapColor (double v, bool smooth) {
     return colors_WhiteCap.getColor (v, smooth);
 } 
 //--------------------------------------------------------------------------
+// Fields of ForecastFields.h
+//--------------------------------------------------------------------------
+QRgb  DataColors::getWeatherColor (double v, bool /*smooth*/) {
+    // a code: nothing between two of them
+    const int group = ForecastFields::weatherGroup (qRound(v));
+    if (group == 0)
+        return qRgba (255,255,255, 0);
+    return colors_Weather.getColor (group, false);
+}
+QRgb  DataColors::getHeightColor (double v, bool smooth) {
+    return colors_Height.getColor (v, smooth);
+}
+QRgb  DataColors::getCeilingColor (double v, bool smooth) {
+    return colors_Ceiling.getColor (v, smooth);
+}
+QRgb  DataColors::getSnowfallColor (double v, bool smooth) {
+    return colors_Snowfall.getColor (v, smooth);
+}
+QRgb  DataColors::getLightningColor (double v, bool smooth) {
+    return colors_Lightning.getColor (v, smooth);
+}
+QRgb  DataColors::getSupercellColor (double v, bool smooth) {
+    // the sign is the direction of the rotation
+    return colors_Supercell.getColor (std::fabs (v), smooth);
+}
+QRgb  DataColors::getHelicityColor (double v, bool smooth) {
+    return colors_Helicity.getColor (std::fabs (v), smooth);
+}
+QRgb  DataColors::getWaterVapourColor (double v, bool smooth) {
+    return colors_WaterVapour.getColor (v, smooth);
+}
+QRgb  DataColors::getRadiationColor (double v, bool smooth) {
+    return colors_Radiation.getColor (v, smooth);
+}
+//--------------------------------------------------------------------------
 QRgb  DataColors::getCloudColor (double v, bool smooth) {
     QRgb rgb;
     int tr;
@@ -156,6 +197,8 @@ QRgb  DataColors::getAltitudeColor (double v, const Altitude &alt, bool smooth) 
         switch (alt.levelValue) {
             case 200 :
                 vmoy = 11800; k=0.06; break;
+            case 250 :
+                vmoy = 10400; k=0.07; break;
             case 300 :
                 vmoy = 9200; k=0.08; break;
             case 400 :
@@ -170,6 +213,8 @@ QRgb  DataColors::getAltitudeColor (double v, const Altitude &alt, bool smooth) 
                 vmoy = 1460; k=0.25; break;
             case 925 :
                 vmoy = 760; k=0.30; break;
+            case 1000 :
+                vmoy = 110; k=2; break;
         }
         vmin = vmoy - k*vmoy;
         vmax = vmoy + k*vmoy;
@@ -231,7 +276,20 @@ auto DataColors::getFunctionColor(const DataCode &dtc) -> QRgb (DataColors::*)(d
         case GRB_WAV_MAX_HT :
             return &DataColors::getWaveHeightColor;
         case GRB_WAV_WHITCAP_PROB : return &DataColors::getWhiteCapColor;
-            break;
+        case GRB_TMAX :
+        case GRB_TMIN :          return &DataColors::getTemperatureColor;
+        case GRB_GEOPOT_HGT :
+        case GRB_SNOW_LIMIT :    return &DataColors::getHeightColor;
+        case GRB_WEATHER :       return &DataColors::getWeatherColor;
+        case GRB_CEILING :       return &DataColors::getCeilingColor;
+        case GRB_SNOWFALL :
+        case GRB_GRAUPEL :       return &DataColors::getSnowfallColor;
+        case GRB_LIGHTNING :     return &DataColors::getLightningColor;
+        case GRB_SUPERCELL :     return &DataColors::getSupercellColor;
+        case GRB_HELICITY :      return &DataColors::getHelicityColor;
+        case GRB_SHEAR :         return &DataColors::getWindColor;
+        case GRB_WATER_VAPOUR :  return &DataColors::getWaterVapourColor;
+        case GRB_RADIATION :     return &DataColors::getRadiationColor;
         default :
             break;
     }
@@ -307,7 +365,29 @@ ColorScale *DataColors::getColorScale (const DataCode &dtc)
             return &colors_WaveHeight;
         case GRB_WAV_WHITCAP_PROB :
             return  &colors_WhiteCap;
-            break;
+        case GRB_TMAX :
+        case GRB_TMIN :
+            return &colors_Temp;
+        case GRB_GEOPOT_HGT :
+        case GRB_SNOW_LIMIT :
+            return &colors_Height;
+        case GRB_WEATHER :
+            return &colors_Weather;
+        case GRB_CEILING :
+            return &colors_Ceiling;
+        case GRB_SNOWFALL :
+        case GRB_GRAUPEL :
+            return &colors_Snowfall;
+        case GRB_LIGHTNING :
+            return &colors_Lightning;
+        case GRB_SUPERCELL :
+            return &colors_Supercell;
+        case GRB_HELICITY :
+            return &colors_Helicity;
+        case GRB_WATER_VAPOUR :
+            return &colors_WaterVapour;
+        case GRB_RADIATION :
+            return &colors_Radiation;
         default :
             return &colors_Wind;
     }

@@ -27,6 +27,7 @@ DialogApiKeys.h
 DialogDownloadMaps.h
 FileLoader.h
 FileLoaderGRIB.h
+ForecastFields.h
 GribProvider.h
 NoaaNomadsProvider.h
 IconProvider.h
@@ -88,6 +89,7 @@ DialogApiKeys.cpp
 DialogDownloadMaps.cpp
 MapDataFiles.cpp
 FileLoaderGRIB.cpp
+ForecastFields.cpp
 NoaaNomadsProvider.cpp
 IconProvider.cpp
 ItaliaMeteoProvider.cpp

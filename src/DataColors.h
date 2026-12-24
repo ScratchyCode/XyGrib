@@ -62,6 +62,16 @@ class DataColors    // inherited by GriddedPlotter
         QRgb   getWhiteCapColor    (double v, bool smooth);
         QRgb   getThetaEColor    (double v, bool smooth);
 
+        QRgb   getWeatherColor     (double v, bool smooth);
+        QRgb   getHeightColor      (double v, bool smooth);
+        QRgb   getCeilingColor     (double v, bool smooth);
+        QRgb   getSnowfallColor    (double v, bool smooth);
+        QRgb   getLightningColor   (double v, bool smooth);
+        QRgb   getSupercellColor   (double v, bool smooth);
+        QRgb   getHelicityColor    (double v, bool smooth);
+        QRgb   getWaterVapourColor (double v, bool smooth);
+        QRgb   getRadiationColor   (double v, bool smooth);
+
         ColorScale *getColorScale (const DataCode &dtc);
                     
         QRgb getDataCodeColor (const DataCode &dtc, double v, bool smooth);
@@ -89,6 +99,15 @@ class DataColors    // inherited by GriddedPlotter
         ColorScale colors_WaveHeight;
         ColorScale colors_WhiteCap;
         ColorScale colors_ThetaE;
+        ColorScale colors_Weather;
+        ColorScale colors_Height;
+        ColorScale colors_Ceiling;
+        ColorScale colors_Snowfall;
+        ColorScale colors_Lightning;
+        ColorScale colors_Supercell;
+        ColorScale colors_Helicity;
+        ColorScale colors_WaterVapour;
+        ColorScale colors_Radiation;
 
         int    mapColorTransp;
         bool   isCloudsColorModeWhite;

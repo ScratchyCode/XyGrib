@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "GribPlot.h"
+#include "ForecastFields.h"
 #include <QMessageBox>
 #include <QObject>
 
@@ -448,6 +449,8 @@ void GribPlot::draw_ColoredMapPlain (
             drawColorMapGeneric_1D (pnt,proj,smooth, dtc, DataColors::function_getColor);
             break;
         default :
+            if (ForecastFields::find (dtc) != nullptr)
+                drawColorMapGeneric_1D (pnt,proj,smooth, dtc, DataColors::function_getColor);
             break;
     }
 }

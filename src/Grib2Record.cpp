@@ -408,7 +408,7 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
         else if (unit_of_time_range(gfld->ipdtmpl[25]) == 60 && gfld->ipdtmpl[8] % 60 == 0 &&  gfld->ipdtmpl[26] % 60 == 0) {
             periodP1 = gfld->ipdtmpl[8] /60;
             periodP2 = periodP1 + gfld->ipdtmpl[26] /60; // time_length
-            resosec = 3660;
+            resosec = 3600;
         }
 
         else {
@@ -436,6 +436,12 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
     // Altitude
     //-------------------------
     readAltitude (gfld);
+    paramcat = gfld->ipdtmpl[0];   // Parameter category (see Code table 4.1)
+    paramnumber = gfld->ipdtmpl[1];   //Parameter number (see Code table 4.2)
+    if (decodeIconField (gfld)) {
+        knownData = true;
+        return;
+    }
     if (levelType == LV_TYPE_NOT_DEFINED) {
         pdtnum = -1;
         ok = false;
@@ -446,8 +452,6 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
     //-------------------------
     // Product type
     //-------------------------
-    paramcat = gfld->ipdtmpl[0];   // Parameter category (see Code table 4.1)
-    paramnumber = gfld->ipdtmpl[1];   //Parameter number (see Code table 4.2)
     dataType = analyseProductType ();
     //-------------------------
     // ECMWF open-data local encodings (ECMWF localTablesVersion 1, verified
@@ -503,6 +507,90 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
 // 	) {
 // 		print("");
 // 	}
+}
+//----------------------------------------------
+// Fields of the ICON models (DWD, ItaliaMeteo) that the generic tables do
+// not cover: local parameter numbers, maximum and minimum temperature told
+// apart by the statistical process only, cloud layers by their pressure,
+// missing values written as an ordinary number.
+//----------------------------------------------
+bool Grib2Record::decodeIconField (gribfield *gfld)
+{
+    if (discipline != 0 || (idCenter != 78 && idCenter != 80)
+            || (pdtnum != 0 && pdtnum != 8))
+        return false;
+
+    enum { ANY = -1, AVERAGE = 0, SUM = 1, MAXIMUM = 2, MINIMUM = 3 };
+    enum { SURFACE = 1, CLOUD_BASE = 2, ZERO_DEGREES = 4, PRESSURE = 100,
+           HEIGHT = 103, MIXED_LAYER = 192 };
+    // Limits of the plausible values: what is outside means "no such level
+    // here" (no freezing level, no cloud ceiling, no lifted parcel).
+    const double NO_LIMIT = 1e30;
+    static const struct {
+        int cat, num, surface, process;
+        int dataType, levelType, levelValue;
+        double scale, min, max;
+    } fields [] = {
+        { 0,   0, HEIGHT,       MAXIMUM, GRB_TMAX, LV_ABOV_GND, 2, 1, -NO_LIMIT, NO_LIMIT },
+        { 0,   0, HEIGHT,       MINIMUM, GRB_TMIN, LV_ABOV_GND, 2, 1, -NO_LIMIT, NO_LIMIT },
+        { 1,  55, SURFACE,      SUM,     GRB_SNOW_CONV, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 1,  56, SURFACE,      SUM,     GRB_SNOW_GRID, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 1,  75, SURFACE,      SUM,     GRB_GRAUPEL, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 1,  64, ANY,          ANY,     GRB_WATER_VAPOUR, LV_ATMOS_ALL, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 1, 204, ANY,          ANY,     GRB_SNOW_LIMIT, LV_GND_SURF, 0, 1, -990, NO_LIMIT },
+        { 2, 208, HEIGHT,       ANY,     GRB_SHEAR_VX, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 2, 209, HEIGHT,       ANY,     GRB_SHEAR_VY, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 3,   6, ZERO_DEGREES, ANY,     GRB_GEOPOT_HGT, LV_ISOTHERM0, 0, 1, -990, NO_LIMIT },
+        { 4, 198, SURFACE,      AVERAGE, GRB_RADIATION_DIR, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 4, 199, SURFACE,      AVERAGE, GRB_RADIATION_DIF, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        // 16 km above the ground when there are no clouds
+        { 6,  13, CLOUD_BASE,   ANY,     GRB_CEILING, LV_GND_SURF, 0, 1, -NO_LIMIT, 14000 },
+        // negative elsewhere in the program (NOAA convention)
+        { 7,   7, MIXED_LAYER,  ANY,     GRB_CIN, LV_GND_SURF, 0, -1, -990, NO_LIMIT },
+        { 7,  15, ANY,          ANY,     GRB_HELICITY, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 7, 193, ANY,          ANY,     GRB_SUPERCELL, LV_GND_SURF, 0, 1000, -NO_LIMIT, NO_LIMIT },
+        { 17,  5, ANY,          ANY,     GRB_LIGHTNING, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 17,192, ANY,          ANY,     GRB_LIGHTNING, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+        { 19, 25, ANY,          ANY,     GRB_WEATHER, LV_GND_SURF, 0, 1, -NO_LIMIT, NO_LIMIT },
+    };
+
+    const int surface = gfld->ipdtmpl[9];
+    const int process = pdtnum == 8 ? (int) gfld->ipdtmpl[23] : ANY;
+
+    if (paramcat == 6 && paramnumber == 22 && surface == PRESSURE) {
+        // Layers from 800 hPa down to the ground, 400-800 and 0-400 hPa.
+        switch (levelValue) {
+            case 800 : levelType = LV_CLOUD_LOW_LAYER; break;
+            case 400 : levelType = LV_CLOUD_MID_LAYER; break;
+            case 0 :   levelType = LV_CLOUD_HIG_LAYER; break;
+            default :  return false;
+        }
+        levelValue = 0;
+        dataType = GRB_CLOUD_TOT;
+        return true;
+    }
+
+    for (const auto &f : fields) {
+        if (f.cat != paramcat || f.num != paramnumber
+                || (f.surface != ANY && f.surface != surface)
+                || (f.process != ANY && f.process != process))
+            continue;
+        dataType   = f.dataType;
+        levelType  = f.levelType;
+        levelValue = f.levelValue;
+        const g2int size = gfld->expanded ? gfld->ngrdpts : gfld->ndpts;
+        for (g2int k = 0; k < size; k++) {
+            g2float &v = gfld->fld[k];
+            if (! GribDataIsDef (v))
+                continue;
+            if (v < f.min || v > f.max)
+                v = GRIB_NOTDEF;
+            else if (f.scale != 1)
+                v *= f.scale;
+        }
+        return true;
+    }
+    return false;
 }
 //----------------------------------------------
 void Grib2Record::readAltitude (gribfield *gfld)

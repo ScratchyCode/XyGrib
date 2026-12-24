@@ -1,0 +1,20 @@
+# weather codes (WMO table 4677), one for each group of ForecastFields.cpp
+0   255 255 255
+# fog, drizzle
+45  214 205 120
+51  185 230 175
+# rain: light, moderate, heavy, freezing
+61  125 205 125
+63   45 165  65
+65    0 105  35
+66  235  60 165
+# snow: light, moderate, heavy
+71  175 218 255
+73   95 165 245
+75   40  90 205
+# showers: rain, snow
+80  205 230  60
+85  155 130 240
+# thunderstorm, with hail
+95  255 150   0
+96  220  30  30

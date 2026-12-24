@@ -22,6 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 
 #include "GribReader.h"
+#include "ForecastFields.h"
 #include "Util.h"
 #include "DataQString.h"
 #include "Therm.h"
@@ -52,6 +53,7 @@ void GribReader::openFile (const QString &fname, int nbrecs)
         ok = getNumberOfDates() > 0;
         if (ok) {
             computeAccumulationRecords ();
+            computeSumRecords ();
             analyseRecords ();
             computeMissingData ();   // RH DewPoint ThetaE
         }
@@ -112,19 +114,44 @@ bool GribReader::storeRecordInMap (GribRecord *rec)
     setAllDataCode.insert (rec->getDataCode());
     setAllDataCenterModel.insert (rec->getDataCenterModel());
 
-    if (rec->getLevelType()==LV_ISOBARIC
-            && (   rec->getLevelValue()==850
-                || rec->getLevelValue()==700
-                || rec->getLevelValue()==500
-                || rec->getLevelValue()==300
-                || rec->getLevelValue()==200
-                )
-    ) {
+    if (rec->getLevelType()==LV_ISOBARIC && GEOPOTidx (rec->getLevelValue()) >= 0) {
         hasAltitude = true;
     }
     return true;
 }
 
+//---------------------------------------------------------------------------------
+// Pressure levels with wind and heights, and those of the vertical profiles.
+//---------------------------------------------------------------------------------
+static bool isMainLevel (int hpa)
+{
+    return hpa == 100 || hpa == 150 || hpa == 800 || GEOPOTidx (hpa) >= 0;
+}
+static bool isSoundingLevel (int hpa)
+{
+    switch (hpa) {
+        case 975 : case 950 : case 900 : case 875 : case 825 :
+        case 775 : case 750 : case 725 : case 650 : case 550 :
+            return true;
+    }
+    return isMainLevel (hpa);
+}
+//---------------------------------------------------------------------------------
+static bool isIconField (const GribRecord *rec)
+{
+    if (rec->getIdCenter() != 78 && rec->getIdCenter() != 80)
+        return false;
+    switch (rec->getDataType()) {
+        case GRB_SNOW_CONV :
+        case GRB_SNOW_GRID :
+        case GRB_SHEAR_VX :
+        case GRB_SHEAR_VY :
+        case GRB_RADIATION_DIR :
+        case GRB_RADIATION_DIF :
+            return true;
+    }
+    return ForecastFields::indexOf (rec->getDataCode()) >= 0;
+}
 //---------------------------------------------------------------------------------
 bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
 {
@@ -151,27 +178,11 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
                     && rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
             || (rec->getDataType()==GRB_TEMP
                     && rec->getLevelType()==LV_ISOBARIC
-                    && (   rec->getLevelValue()==1000
-                        || rec->getLevelValue()==975
-                        || rec->getLevelValue()==950
-                        || rec->getLevelValue()==925
-                        || rec->getLevelValue()==900
-                        || rec->getLevelValue()==875
-                        || rec->getLevelValue()==850
-                        || rec->getLevelValue()==825
-                        || rec->getLevelValue()==800
-                        || rec->getLevelValue()==775
-                        || rec->getLevelValue()==750
-                        || rec->getLevelValue()==725
-                        || rec->getLevelValue()==700
-                        || rec->getLevelValue()==650
-                        || rec->getLevelValue()==600
-                        || rec->getLevelValue()==550
-                        || rec->getLevelValue()==500
-                        || rec->getLevelValue()==400
-                        || rec->getLevelValue()==300 
-                        || rec->getLevelValue()==200 
-                        || rec->getLevelValue()==100 ) )
+                    && isSoundingLevel (rec->getLevelValue()) )
+            //-----------------------------------------
+            // Fields of ForecastFields.h, and the parts some are made of
+            //-----------------------------------------
+            || isIconField (rec)
             //-----------------------------------------
             // Current
             //-----------------------------------------
@@ -199,29 +210,12 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
             || ( (rec->getDataType()==GRB_WIND_VX || rec->getDataType()==GRB_WIND_VY
                 || rec->getDataType()==GRB_WIND_DIR || rec->getDataType()==GRB_WIND_SPEED)
                     && rec->getLevelType()==LV_ISOBARIC
-                    && (   rec->getLevelValue()==925
-                        || rec->getLevelValue()==1000
-                        || rec->getLevelValue()==800
-                        || rec->getLevelValue()==600
-                        || rec->getLevelValue()==400
-                        || rec->getLevelValue()==100
-                        || rec->getLevelValue()==850
-                        || rec->getLevelValue()==700
-                        || rec->getLevelValue()==500
-                        || rec->getLevelValue()==300
-                        || rec->getLevelValue()==200 ) )
+                    && isMainLevel (rec->getLevelValue()) )
             //-----------------------------------------
             //-----------------------------------------
             || (rec->getDataType()==GRB_HUMID_SPEC
                     && rec->getLevelType()==LV_ISOBARIC
-                    && (   rec->getLevelValue()==925
-                        || rec->getLevelValue()==850
-                        || rec->getLevelValue()==700
-                        || rec->getLevelValue()==600
-                        || rec->getLevelValue()==500
-                        || rec->getLevelValue()==400
-                        || rec->getLevelValue()==300
-                        || rec->getLevelValue()==200 ) )
+                    && isMainLevel (rec->getLevelValue()) )
             //-----------------------------------------
             || (rec->getDataType()==GRB_HUMID_SPEC
                     && rec->getLevelType()==LV_ABOV_GND
@@ -231,14 +225,7 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
                     && rec->getLevelType()==LV_ISOTHERM0 && rec->getLevelValue()==0)
             || (rec->getDataType()==GRB_GEOPOT_HGT
                     && rec->getLevelType()==LV_ISOBARIC
-                    && (   rec->getLevelValue()==925
-                        || rec->getLevelValue()==850
-                        || rec->getLevelValue()==700
-                        || rec->getLevelValue()==600
-                        || rec->getLevelValue()==500
-                        || rec->getLevelValue()==400
-                        || rec->getLevelValue()==300
-                        || rec->getLevelValue()==200 ) )
+                    && isMainLevel (rec->getLevelValue()) )
             //-----------------------------------------
             || (rec->getDataType()==GRB_PRECIP_TOT
                     && rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
@@ -281,27 +268,7 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
                     && rec->getLevelType()==LV_ABOV_GND && rec->getLevelValue()==2)
             || (rec->getDataType()==GRB_HUMID_REL
                     && rec->getLevelType()==LV_ISOBARIC
-                    && (   rec->getLevelValue()==1000
-                        || rec->getLevelValue()==975
-                        || rec->getLevelValue()==950
-                        || rec->getLevelValue()==925
-                        || rec->getLevelValue()==900
-                        || rec->getLevelValue()==875
-                        || rec->getLevelValue()==850
-                        || rec->getLevelValue()==825
-                        || rec->getLevelValue()==800
-                        || rec->getLevelValue()==775
-                        || rec->getLevelValue()==750
-                        || rec->getLevelValue()==725
-                        || rec->getLevelValue()==700
-                        || rec->getLevelValue()==650
-                        || rec->getLevelValue()==600
-                        || rec->getLevelValue()==550
-                        || rec->getLevelValue()==500
-                        || rec->getLevelValue()==400
-                        || rec->getLevelValue()==300 
-                        || rec->getLevelValue()==200 
-                        || rec->getLevelValue()==100 ) )
+                    && isSoundingLevel (rec->getLevelValue()) )
             //-----------------------------------------
             || (rec->getDataType()==GRB_TEMP_POT
                     && rec->getLevelType()==LV_SIGMA && rec->getLevelValue()==9950)
@@ -613,7 +580,7 @@ bool GribReader::readGrib2Record(int id, g2int lgrib)
                             skip = true;
                         }
                         else if (iconGrid.hasCoordinates ()
-                                 && iconGrid.buildTarget ()) {
+                                 && iconGrid.buildTarget (iconMaxCells)) {
                             if (iconFieldToGrid (gfld, iconGrid, resampled)) {
                                 synthetic = makeSyntheticIconField (
                                                 gfld, iconGrid, resampled);
@@ -670,6 +637,10 @@ void GribReader::readGribFileContent (int nbrecs)
     g2int lskip=0,lgrib=0,iseek=0;
 
     ok = false;
+    // All the fields of the file stay in memory: with many of them the grid of
+    // ICON is made coarser rather than take more than a third of the computer's.
+    iconMaxCells = nbrecs > 0
+                    ? Util::physicalMemory () / 3 / sizeof (data_t) / nbrecs : 0;
     fileSize = zu_filesize(file);
     if (file->type == ZU_COMPRESS_BZIP) {
         do{
@@ -762,6 +733,66 @@ void  GribReader::computeAccumulationRecords ()
     computeAccumulationRecords (DataCode(GRB_PRECIP_TOT,  LV_GND_SURF, 0));
     computeAccumulationRecords (DataCode(GRB_PRECIP_RATE, LV_GND_SURF, 0));
     computeAccumulationRecords (DataCode(GRB_CLOUD_TOT,   LV_ATMOS_ALL, 0));
+    for (int type : { GRB_SNOW_CONV, GRB_SNOW_GRID, GRB_GRAUPEL,
+                      GRB_RADIATION_DIR, GRB_RADIATION_DIF })
+        computeAccumulationRecords (DataCode(type, LV_GND_SURF, 0));
+}
+
+//---------------------------------------------------------------------------------
+// Fields that ICON publishes in two parts: only the whole is kept, the parts
+// would take as much memory each.
+//---------------------------------------------------------------------------------
+void  GribReader::computeSumRecords ()
+{
+    auto sum    = [] (double a, double b) { return a + b; };
+    auto length = [] (double a, double b) { return std::hypot (a, b); };
+    mergeRecords (GRB_SNOW_GRID, GRB_SNOW_CONV, GRB_SNOWFALL, sum);
+    // a mean since the start of the run, less the previous one: at night the
+    // rounding can leave something under zero
+    mergeRecords (GRB_RADIATION_DIR, GRB_RADIATION_DIF, GRB_RADIATION,
+                  [] (double a, double b) { return std::max (0.0, a + b); });
+    mergeRecords (GRB_SHEAR_VX, GRB_SHEAR_VY, GRB_SHEAR, length);
+}
+//---------------------------------------------------------------------------------
+void  GribReader::mergeRecords (int type1, int type2, int result,
+                                double (*merge) (double, double))
+{
+    const DataCode dtc1 (type1, LV_GND_SURF, 0);
+    const DataCode dtc2 (type2, LV_GND_SURF, 0);
+    for (time_t date : setAllDates)
+    {
+        GribRecord *rec1 = getRecord (dtc1, date);
+        GribRecord *rec2 = getRecord (dtc2, date);
+        // One part alone would pass for the whole.
+        if (rec1 == nullptr || rec2 == nullptr
+                || rec1->getNi() != rec2->getNi() || rec1->getNj() != rec2->getNj())
+            continue;
+        GribRecord *rec = new GribRecord (*rec1);
+        rec->setDuplicated (false);
+        rec->setDataType (result);
+        for (int j=0; j<rec->getNj(); j++) {
+            for (int i=0; i<rec->getNi(); i++) {
+                const double v1 = rec1->getValue (i, j);
+                const double v2 = rec2->getValue (i, j);
+                rec->setValue (i, j, GribDataIsDef(v1) && GribDataIsDef(v2)
+                                        ? merge (v1, v2) : GRIB_NOTDEF);
+            }
+        }
+        storeRecordInMap (rec);
+    }
+    removeRecords (dtc1);
+    removeRecords (dtc2);
+}
+//---------------------------------------------------------------------------------
+void  GribReader::removeRecords (const DataCode &dtc)
+{
+    auto it = mapGribRecords.find (GribRecord::makeKey
+                            (dtc.dataType, dtc.levelType, dtc.levelValue));
+    if (it != mapGribRecords.end()) {
+        delete it->second;
+        mapGribRecords.erase (it);
+    }
+    setAllDataCode.erase (dtc);
 }
 
 //---------------------------------------------------------------------------------
@@ -774,6 +805,8 @@ void  GribReader::copyFirstCumulativeRecord ()
     copyFirstCumulativeRecord (DataCode(GRB_PRECIP_RATE, LV_GND_SURF, 0));
     copyFirstCumulativeRecord (DataCode(GRB_SNOW_CATEG,  LV_GND_SURF, 0));
     copyFirstCumulativeRecord (DataCode(GRB_FRZRAIN_CATEG, LV_GND_SURF, 0));
+    for (int type : { GRB_SNOWFALL, GRB_GRAUPEL, GRB_RADIATION })
+        copyFirstCumulativeRecord (DataCode(type, LV_GND_SURF, 0));
 }
 //---------------------------------------------------------------------------------
 void  GribReader::removeFirstCumulativeRecord ()
@@ -785,6 +818,8 @@ void  GribReader::removeFirstCumulativeRecord ()
     removeFirstCumulativeRecord (DataCode(GRB_PRECIP_RATE, LV_GND_SURF, 0));
     removeFirstCumulativeRecord (DataCode(GRB_SNOW_CATEG,  LV_GND_SURF, 0));
     removeFirstCumulativeRecord (DataCode(GRB_FRZRAIN_CATEG, LV_GND_SURF, 0));
+    for (int type : { GRB_SNOWFALL, GRB_GRAUPEL, GRB_RADIATION })
+        removeFirstCumulativeRecord (DataCode(type, LV_GND_SURF, 0));
 }
 //---------------------------------------------------------------------------------
 void  GribReader::removeFirstCumulativeRecord (DataCode dtc)
@@ -929,16 +964,16 @@ void GribReader::interpolateMissingRecords ()
     interpolateMissingRecords (DataCode(GRB_WIND_GUST,LV_ABOV_GND,10));
     interpolateMissingRecords (DataCode(GRB_TEMP,LV_ABOV_GND,2));
     interpolateMissingRecords (DataCode(GRB_HUMID_REL, LV_ABOV_GND, 2));
-    interpolateMissingRecords (DataCode(GRB_DEWPOINT, LV_ABOV_GND, 2));
-
-    interpolateMissingRecords (DataCode(GRB_TMIN, LV_ABOV_GND, 2));
-    interpolateMissingRecords (DataCode(GRB_TMAX, LV_ABOV_GND, 2));
 
     interpolateMissingRecords (DataCode(GRB_CLOUD_TOT,   LV_ATMOS_ALL, 0));
     interpolateMissingRecords (DataCode(GRB_PRECIP_TOT,  LV_GND_SURF, 0));
     interpolateMissingRecords (DataCode(GRB_PRECIP_RATE, LV_GND_SURF, 0));
     interpolateMissingRecords (DataCode(GRB_SNOW_CATEG,  LV_GND_SURF, 0));
     interpolateMissingRecords (DataCode(GRB_FRZRAIN_CATEG, LV_GND_SURF, 0));
+
+    for (const ForecastField &field : ForecastFields::all())
+        if (! ForecastFields::isCategorical (field.dataType))
+            interpolateMissingRecords (field.code ());
 
     interpolateMissingRecords (DataCode(GRB_WIND_VX,LV_ABOV_GND,10));
     interpolateMissingRecords (DataCode(GRB_WIND_VY,LV_ABOV_GND,10));
@@ -1059,6 +1094,9 @@ void GribReader::computeMissingData ()
         std::set<Altitude> allAlts = getAllAltitudes (GRB_HUMID_REL);
         for (auto altitude : allAlts)
         {	// all altitudes
+            // the vertical profiles compute it themselves at the other levels
+            if (altitude.levelType == LV_ISOBARIC && altitude.index() < 0)
+                continue;
                 //DBGQS(AltitudeStr::toString(altitude));
             for (long date : setAllDates)
             {	// all dates
@@ -1200,7 +1238,8 @@ double  GribReader::getDateInterpolatedValue (
     else {
         GribRecord *rec = getRecord (dtc, date);
         if ( rec != nullptr)
-            return rec->getInterpolatedValue (lon, lat);
+            return rec->getInterpolatedValue (lon, lat,
+                            ! ForecastFields::isCategorical (dtc.dataType));
     }
     return GRIB_NOTDEF;
 }

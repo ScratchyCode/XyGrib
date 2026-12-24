@@ -40,11 +40,12 @@ inline void toUnitVector (double lat, double lon,
     z = std::sin (la);
 }
 
-// Nice target spacings, largest first. The resampled grid is only for display
-// and point queries, so picking the smallest nice spacing that still resolves
-// the source density keeps files (and lookups) small.
+// Nice target spacings, smallest first: the first one that is not finer than
+// the source keeps its details without storing the same cell several times.
+// For ICON, ICON-EU and ICON-D2 they are those of DWD's own regular grids:
+// 0.125, 0.0625 and 0.02 degrees.
 const double kNiceSpacing[] = {
-    1.0, 0.5, 0.25, 0.125, 0.0625, 0.05, 0.03125, 0.025, 0.02, 0.01
+    0.01, 0.02, 0.025, 0.03125, 0.05, 0.0625, 0.125, 0.25, 0.5, 1.0
 };
 
 } // namespace
@@ -122,7 +123,8 @@ double IconGrid::chooseSpacing () const
     const double density = std::sqrt (area / std::max (1, srcN));
 
     for (size_t i = 0; i < sizeof (kNiceSpacing) / sizeof (kNiceSpacing[0]); i++) {
-        if (kNiceSpacing[i] >= density)
+        // a little tolerance: the bounding box is not exactly the domain
+        if (kNiceSpacing[i] >= 0.95 * density)
             return kNiceSpacing[i];
     }
     return kNiceSpacing[sizeof (kNiceSpacing) / sizeof (kNiceSpacing[0]) - 1];
@@ -206,7 +208,8 @@ void IconGrid::nearestRec (int node, double tx, double ty, double tz,
         nearestRec (farChild, tx, ty, tz, valid, bestIdx, bestDist);
 }
 
-int IconGrid::nearest (double lat, double lon, const g2int *valid) const
+int IconGrid::nearest (double lat, double lon, const g2int *valid,
+                       double maxDist) const
 {
     if (tree.empty ())
         return -1;
@@ -215,12 +218,28 @@ int IconGrid::nearest (double lat, double lon, const g2int *valid) const
     toUnitVector (lat, lon, tx, ty, tz);
 
     int bestIdx = -1;
-    double bestDist = std::numeric_limits<double>::max ();
+    double bestDist = maxDist > 0 ? maxDist * maxDist
+                                  : std::numeric_limits<double>::max ();
     nearestRec (tree.root, tx, ty, tz, valid, bestIdx, bestDist);
     return bestIdx;
 }
 
-bool IconGrid::buildTarget (double preferredSpacing)
+int IconGrid::nearestFrom (int guess, double lat, double lon) const
+{
+    if (guess < 0)
+        return nearest (lat, lon, nullptr);
+
+    double tx, ty, tz, x, y, z;
+    toUnitVector (lat, lon, tx, ty, tz);
+    toUnitVector (srcLat[guess], srcLon[guess], x, y, z);
+    int bestIdx = guess;
+    // slightly more: the tree has its coordinates in single precision
+    double bestDist = ((x-tx)*(x-tx) + (y-ty)*(y-ty) + (z-tz)*(z-tz)) * 1.0001;
+    nearestRec (tree.root, tx, ty, tz, nullptr, bestIdx, bestDist);
+    return bestIdx;
+}
+
+bool IconGrid::buildTarget (double maxCells)
 {
     if (! hasCoordinates ())
         return false;
@@ -242,11 +261,16 @@ bool IconGrid::buildTarget (double preferredSpacing)
     if (laMin > laMax || loMin > loMax)
         return false;
 
-    double spacing = (preferredSpacing > 0.0) ? preferredSpacing : chooseSpacing ();
+    const bool globalLon = (loMax - loMin) > 300.0;
+
+    double spacing = chooseSpacing ();
     if (! (spacing > 0.0))
         return false;
-
-    const bool globalLon = (loMax - loMin) > 300.0;
+    if (maxCells > 0) {
+        const double lonSpan = globalLon ? 360.0 : loMax - loMin;
+        spacing = std::max (spacing,
+                            std::sqrt ((laMax - laMin) * lonSpan / maxCells));
+    }
 
     if (globalLon) {
         // Cover the full circle with cell-centre coordinates, duplicating
@@ -287,7 +311,9 @@ bool IconGrid::buildTarget (double preferredSpacing)
         const double lat = ymin + j * dj;
         for (int i = 0; i < ni; i++) {
             const double lon = xmin + i * di;
-            mapIndex[(size_t)j * ni + i] = nearest (lat, lon, nullptr);
+            const size_t t = (size_t)j * ni + i;
+            // the neighbour's point is a good start and saves half the time
+            mapIndex[t] = nearestFrom (i > 0 ? mapIndex[t-1] : -1, lat, lon);
         }
     }
 
@@ -303,6 +329,9 @@ void IconGrid::resample (const g2float *values, const g2int *valid, int srcCount
     if (! values || ! isReady () || srcCount < srcN)
         return;
 
+    // One cell and a half, as a chord of the unit sphere.
+    const double maxGap = 1.5 * targetSpacing * DEG2RAD;
+
     for (int j = 0; j < nj; j++) {
         const double lat = ymin + j * dj;
         for (int i = 0; i < ni; i++) {
@@ -313,15 +342,13 @@ void IconGrid::resample (const g2float *values, const g2int *valid, int srcCount
                 continue;
             }
             if (valid && ! valid[idx]) {
-                // The nearest cell has no data for this field; look for the
-                // nearest one that does. This is rare for ICON global/EU but
-                // happens with the D2 land/sea mask.
+                // The nearest cell has no data for this field: take one of
+                // its neighbours, if they have some (edge of the land/sea
+                // mask). Further away the gap is real and must stay one.
                 const double lon = xmin + i * di;
-                idx = nearest (lat, lon, valid);
-                if (idx < 0) {
-                    out[t] = GRIB_NOTDEF;
+                idx = nearest (lat, lon, valid, maxGap);
+                if (idx < 0)
                     continue;
-                }
             }
             out[t] = values[idx];
         }

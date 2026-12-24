@@ -106,6 +106,26 @@ enum {
 // added by david
  GRB_COMP_REFL     =212,   /* dBZ */
 //----------------------------------------------------
+// ICON fields (DWD, ItaliaMeteo), see ForecastFields.h
+//----------------------------------------------------
+ GRB_WATER_VAPOUR  = 54,   /* kg/m2  whole column of air */
+ GRB_SNOWFALL      = 64,   /* kg/m2 = mm of water */
+ GRB_SNOW_CONV     = 78,   /* kg/m2  part of GRB_SNOWFALL */
+ GRB_SNOW_GRID     = 79,   /* kg/m2  part of GRB_SNOWFALL */
+ GRB_WEATHER       =225,   /* WMO weather code (table 4677) */
+ GRB_SNOW_LIMIT    =226,   /* m above sea level */
+ GRB_CEILING       =227,   /* m above sea level */
+ GRB_GRAUPEL       =228,   /* kg/m2 = mm of water */
+ GRB_LIGHTNING     =229,   /* J/kg   lightning potential index */
+ GRB_SUPERCELL     =230,   /* 0.001/s supercell detection index */
+ GRB_HELICITY      =231,   /* m2/s2  updraft helicity */
+ GRB_SHEAR_VX      =232,   /* m/s    part of GRB_SHEAR */
+ GRB_SHEAR_VY      =233,   /* m/s    part of GRB_SHEAR */
+ GRB_SHEAR         =234,   /* m/s    wind difference 0-6 km */
+ GRB_RADIATION_DIR =235,   /* W/m2   part of GRB_RADIATION */
+ GRB_RADIATION_DIF =236,   /* W/m2   part of GRB_RADIATION */
+ GRB_RADIATION     =237,   /* W/m2   sunlight reaching the ground */
+//----------------------------------------------------
 // Waves
 //----------------------------------------------------
  GRB_WAV_SIG_HT    =100,   /* m */
@@ -178,17 +198,21 @@ enum {
 
 #define LV_TYPE_NOT_DEFINED 0   /* private */
 
-// altitude index in tables
-#define H925 0
-#define H850 1
-#define H700 2
-#define H500 3
-#define H300 4
-#define H200 5
+// Pressure levels of the altitude data (tables, panel, menus), lowest first.
+constexpr int GEOPOTlevels[] = { 1000, 925, 850, 700, 600, 500, 400, 300, 250, 200 };
+constexpr int GEOPOTsize = sizeof (GEOPOTlevels) / sizeof (GEOPOTlevels[0]);
 
-#define GEOPOTsize   8
-#define GEOPOTidx(h) ((h)==925?0:(h)==850?1:(h)==700?2:(h)==600?3:(h)==500?4:(h)==400?5:(h)==300?6:(h)==200?7:-1)
-#define GEOPOThgt(i) ((i)==0?925:(i)==1?850:(i)==2?700:(i)==3?600:(i)==4?500:(i)==5?400:(i)==6?300:(i)==7?200:-1)
+constexpr int GEOPOThgt (int i)
+{
+    return i>=0 && i<GEOPOTsize ? GEOPOTlevels[i] : -1;
+}
+constexpr int GEOPOTidx (int hpa)
+{
+    for (int i=0; i<GEOPOTsize; i++)
+        if (GEOPOTlevels[i] == hpa)
+            return i;
+    return -1;
+}
 
 //--------------------------------------------------------
 // Data definition

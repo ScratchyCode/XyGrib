@@ -24,6 +24,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // Adjust data type from different meteo center
 // and identify the grib source
 //-------------------------------------------------------------------------------
+// ICON gives the geopotential (m2/s2), the program shows heights.
+//-------------------------------------------------------------------------------
+void  GribRecord::geopotentialToHeight ()
+{
+    if (dataType==GRB_GEOPOT && levelType==LV_ISOBARIC) {
+        dataType = GRB_GEOPOT_HGT;
+        multiplyAllData (1.0 / 9.80665);   // m2/s2 -> geopotential metres
+    }
+}
+//-------------------------------------------------------------------------------
 void  GribRecord::translateDataType ()
 {
     this->knownData = true;
@@ -209,6 +219,7 @@ void  GribRecord::translateDataType ()
              && getLevelType()==LV_PRIVATE) {
             levelType = LV_GND_SURF;        // is actually ML multi-layer type data
         }
+        geopotentialToHeight ();
         if (idModel==1) dataCenterModel = DWD_ICON_GLOBAL;
         if (idModel==2) dataCenterModel = DWD_ICON_EU;
         if (idModel==11) dataCenterModel = DWD_ICON;   // ICON-D2
@@ -232,11 +243,7 @@ void  GribRecord::translateDataType ()
             levelType  = LV_GND_SURF;
             levelValue = 0;
         }
-        if ( getDataType()==GRB_GEOPOT
-             && getLevelType()==LV_ISOBARIC) {
-            dataType = GRB_GEOPOT_HGT;
-            multiplyAllData (1.0 / 9.80665);   // m2/s2 -> geopotential metres
-        }
+        geopotentialToHeight ();
     }
     //----------------------------------------------
     // FNMOC WW3

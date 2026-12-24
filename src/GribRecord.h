@@ -150,6 +150,7 @@ class GribRecord : public RegularGridRecord
         virtual void  print (const char *title);
 
     protected:
+        void    geopotentialToHeight ();
         std::shared_ptr<GridType> grid{};
         int    id;         // unique identifiant
         bool   ok{false};    // validité des données

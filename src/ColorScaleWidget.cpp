@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "ColorScaleWidget.h" 
 #include "DataQString.h" 
+#include "ForecastFields.h"
 #include "Font.h" 
 #include "MapStyle.h"
 
@@ -85,6 +86,8 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
 //------------------------------------------------------------
 QString ColorScaleGraph::formatValue (double v)
 {
+    if (ForecastFields::find (dtc) != nullptr)
+        return ForecastFields::formatShort (dtc, v);
     float t0, tv;
     switch (dtc.dataType) {
         case GRB_WIND_SPEED :

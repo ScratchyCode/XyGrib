@@ -35,6 +35,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Version.h"
 
 
+#if defined(Q_OS_WIN)
+    #include <windows.h>
+#elif defined(Q_OS_MACOS)
+    #include <sys/sysctl.h>
+#endif
+
 //======================================================================
 static QHash <QString, QVariant> GLOB_hashSettings;
 
@@ -52,6 +58,27 @@ void Util::setSetting (const QString &key, const QVariant &value, bool sync)
 {
     GLOB_hashSettings.insert (key, value);
     Settings::setUserSetting (key, value, sync);
+}
+//---------------------------------------------------------------------
+double Util::physicalMemory ()
+{
+#if defined(Q_OS_WIN)
+    MEMORYSTATUSEX status;
+    status.dwLength = sizeof (status);
+    if (GlobalMemoryStatusEx (&status))
+        return (double) status.ullTotalPhys;
+#elif defined(Q_OS_MACOS)
+    quint64 size = 0;
+    size_t len = sizeof (size);
+    if (sysctlbyname ("hw.memsize", &size, &len, nullptr, 0) == 0)
+        return (double) size;
+#elif defined(_SC_PHYS_PAGES)
+    const long pages = sysconf (_SC_PHYS_PAGES);
+    const long pageSize = sysconf (_SC_PAGESIZE);
+    if (pages > 0 && pageSize > 0)
+        return (double) pages * pageSize;
+#endif
+    return 4e9;
 }
 //---------------------------------------------------------------------
 QVariant Util::getSetting (const QString &key, const QVariant &defaultValue)
@@ -342,6 +369,19 @@ QString Util::getDataUnit (const DataCode &dtc)
 
             // if (unit == "m")
             return tr("m");
+        case GRB_SNOW_LIMIT :
+        case GRB_CEILING :
+            return Util::getDataUnit (DataCode(GRB_GEOPOT_HGT,LV_ISOTHERM0,0));
+        case GRB_WEATHER :
+            return "";
+        case GRB_SUPERCELL :
+            return "10⁻³/s";
+        case GRB_HELICITY :
+            return "m²/s²";
+        case GRB_WATER_VAPOUR :
+            return "mm";
+        case GRB_RADIATION :
+            return "W/m²";
         case GRB_CLOUD_TOT    : 
         case GRB_HUMID_SPEC   : 
         case GRB_HUMID_REL    : 
@@ -362,6 +402,7 @@ QString Util::getDataUnit (const DataCode &dtc)
         case GRB_WIND_VX    : 
         case GRB_WIND_VY    : 
         case GRB_WIND_SPEED : 
+        case GRB_SHEAR : 
         case GRB_PRV_WIND_XY2D : 
         case GRB_PRV_WIND_JET  : 
             return Util::getSetting("unitsWindSpeed", tr("km/h")).toString();
@@ -372,6 +413,7 @@ QString Util::getDataUnit (const DataCode &dtc)
             return Util::getSetting("unitsCurrentSpeed", tr("kts")).toString();
         case GRB_CAPE 		  : 
         case GRB_CIN 		  : 
+        case GRB_LIGHTNING :
             return tr("J/kg");
         // added by david
         case GRB_COMP_REFL    :
@@ -383,6 +425,8 @@ QString Util::getDataUnit (const DataCode &dtc)
             return unit;
         case GRB_PRECIP_RATE  : 
         case GRB_PRECIP_TOT   : 
+        case GRB_SNOWFALL :
+        case GRB_GRAUPEL :
             return tr("mm/h");
         case GRB_PRESSURE_MSL : 
             return tr("hPa");

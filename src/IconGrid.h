@@ -52,10 +52,11 @@ class IconGrid
         bool hasCoordinates () const;
         bool isReady () const;
 
-        // Derive the regular target grid from the coordinate extents (or from
-        // a preferred spacing when one is supplied) and build the nearest
-        // neighbour map. Idempotent.
-        bool buildTarget (double preferredSpacing = 0.0);
+        // Derive the regular target grid from the coordinate extents and
+        // build the nearest neighbour map. The grid is as fine as the source,
+        // or coarser so as not to have more than maxCells cells (0: no limit).
+        // Idempotent.
+        bool buildTarget (double maxCells = 0);
 
         int    Ni () const { return ni; }
         int    Nj () const { return nj; }
@@ -106,7 +107,11 @@ class IconGrid
         int    buildTreeRec (int lo, int hi, int depth);
         void   nearestRec (int node, double tx, double ty, double tz,
                            const g2int *valid, int& bestIdx, double& bestDist) const;
-        int    nearest (double lat, double lon, const g2int *valid) const;
+        // maxDist: chord of the unit sphere, 0 for no limit.
+        int    nearest (double lat, double lon, const g2int *valid,
+                        double maxDist = 0) const;
+        // The same among all points, knowing one that is close (or -1).
+        int    nearestFrom (int guess, double lat, double lon) const;
 };
 
 #endif // ICONGRID_H

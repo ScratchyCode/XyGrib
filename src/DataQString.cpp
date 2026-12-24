@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "DataQString.h"
+#include "ForecastFields.h"
 
 //-------------------------------------------------
 QString DataCodeStr::toString (const DataCenterModel &dcm)
@@ -178,6 +179,8 @@ QString DataCodeStr::toString_name (int dataType)
 //-------------------------------------------------
 QString DataCodeStr::toString_name (const DataCode &dtc)
 {
+    if (const ForecastField *field = ForecastFields::find (dtc))
+        return field->title ();
     switch (dtc.dataType) {
         case GRB_PRESSURE     : return tr("Pressure");
         case GRB_PRESSURE_MSL : return tr("Pressure")+" "+tr("MSL");
@@ -264,6 +267,8 @@ QString DataCodeStr::toString_level (const DataCode &dtc)
 QString DataCodeStr::toString (const DataCode &dtc)
 {
     QString name = toString_name (dtc);
+    if (ForecastFields::find (dtc) != nullptr)
+        return name;    // already says where
     QString level = toString_level (dtc);
     if (level != "")
             return name+" (" +level+ ")";
@@ -274,6 +279,8 @@ QString DataCodeStr::toString (const DataCode &dtc)
 QString DataCodeStr::toString_levelShort (const DataCode &dtc)
 {
     QString name = toString_name (dtc);
+    if (ForecastFields::find (dtc) != nullptr)
+        return name;    // already says where
     QString level = AltitudeStr::toStringShort (dtc.getAltitude());
     if (level != "")
             return name+" (" +level+ ")";

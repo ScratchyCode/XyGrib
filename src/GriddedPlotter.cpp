@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "GriddedPlotter.h"
+#include "ForecastFields.h"
 #include "DataQString.h"
 
 /* Longueur de fleche courant */
@@ -540,9 +541,11 @@ void  GriddedPlotter::drawColorMapGeneric_1D (
     GriddedRecord *rec = getReader()->getRecord (dtc, currentDate);
     if (rec == nullptr)
         return;
-    drawColorMapSamples (pnt, proj, rec, smooth && mustInterpolateValues,
+    const bool interpolate = mustInterpolateValues
+                             && ! ForecastFields::isCategorical (dtc.dataType);
+    drawColorMapSamples (pnt, proj, rec, smooth && interpolate,
         [&] (double lon, double lat, QRgb *rgb) {
-            double v = rec->getInterpolatedValue (lon, lat, mustInterpolateValues);
+            double v = rec->getInterpolatedValue (lon, lat, interpolate);
             if (! GribDataIsDef(v))
                 return false;
             *rgb = (this->*function_getColor) (v, smooth);

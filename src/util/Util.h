@@ -100,6 +100,8 @@ class Util : public QObject
     static void     setSetting (const QString &key, const QVariant &value, bool sync = true);
     static QVariant getSetting (const QString &key, const QVariant &defaultValue);
     static bool     isDirWritable (const QDir &dir);
+    // Memory of the computer, in bytes.
+    static double   physicalMemory ();
     static void     setApplicationProxy ();
     static QNetworkRequest makeNetworkRequest (const QString& url);
     
