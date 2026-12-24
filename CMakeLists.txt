@@ -224,6 +224,11 @@ else()
 endif()
 
 add_subdirectory(src)
+option(BUILD_TESTING "Build the automated tests (run them with ctest)" OFF)
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 if(GEN_TRANSLATIONS)
     add_subdirectory(data/tr)
 endif()
@@ -250,6 +255,8 @@ if(GNU_PACKAGE)
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/applications)
     install(FILES debian/xygrib.png
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/pixmaps)
+    install(FILES data/img/xyGrib.svg RENAME xygrib.svg
+            DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/scalable/apps)
 endif()
 
 #-----------------------------------------------------------------------------
@@ -270,4 +277,10 @@ set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Tiziano Bacocco <tizbac2@gmail.com>")
 set(CPACK_DEBIAN_PACKAGE_SECTION "science")
 # Let dpkg-shlibdeps derive the Qt/libnova/proj/... dependencies itself.
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+# Plugins and files loaded at run time, that dpkg-shlibdeps cannot see: the
+# program works without them, but with bitmap icons and the
+# standard buttons in English.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libqt6svg6, qt6-translations-l10n")
+# Weather is downloaded over HTTPS.
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "ca-certificates")
 include(CPack)

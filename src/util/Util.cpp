@@ -31,6 +31,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "Settings.h"
 #include "Util.h"
+#include <QImageReader>
 #include "Version.h"
 
 
@@ -856,3 +857,9 @@ QString Util::pathData()
     return GLOB_AppDataDir + "/";
 }
 
+//======================================================================
+QString Util::pathIcon (const char *name)
+{
+    static const bool hasSvg = QImageReader::supportedImageFormats ().contains ("svg");
+    return pathImg (name) + (hasSvg ? ".svg" : ".png");
+}

@@ -1,11 +1,14 @@
 [Desktop Entry]
-Encoding=UTF-8
-Name=XyGrib GRIB file viewer
-GenericName=GRIB file viewer
-Comment=Meterological file viewer
-Exec=XyGrib
-Icon=xygrib.png
-Terminal=false
+Version=1.0
 Type=Application
-Categories=Application;Geoscience;
+Name=XyGrib
+GenericName=GRIB weather file viewer
+GenericName[it]=Visualizzatore di file meteo GRIB
+Comment=Download and view weather forecasts in GRIB format
+Comment[it]=Scarica e mostra previsioni meteo in formato GRIB
+Exec=XyGrib %f
+Icon=xygrib
+Terminal=false
+Categories=Science;Geoscience;
+Keywords=weather;forecast;grib;wind;meteo;previsioni;vento;
 StartupNotify=true

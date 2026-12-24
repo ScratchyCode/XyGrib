@@ -100,7 +100,7 @@ MeteoTableDialog::MeteoTableDialog (
 {
     setProperty ("objectType", "MeteoTableDialog");
     setFocusPolicy(Qt::StrongFocus);
-    setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
+    setWindowIcon (QIcon (Util::pathIcon("xyGrib")));
     this->plotter = plotter;
     this->lon = lon;
     this->lat = lat;

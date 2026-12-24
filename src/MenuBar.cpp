@@ -75,32 +75,32 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     //======================================================================
         acFile_Open = addAction (menuFile,
                     tr("Open"), "Ctrl+O",
-                    tr("Open a GRIB file"), Util::pathImg("fileopen.png"));
+                    tr("Open a GRIB file"), Util::pathIcon("fileopen"));
         acFile_Close = addAction (menuFile,
                     tr("Close"), "Ctrl+W",
-                    tr("Close"), Util::pathImg("fileclose.png"));
+                    tr("Close"), Util::pathIcon("fileclose"));
         acFile_NewInstance = addAction (menuFile,
                     tr("New instance"), "Ctrl+Shift+N",
                     tr("Open a new xyGrib instance"), "");
         menuFile->addSeparator();
         acFile_Load_GRIB = addAction (menuFile,
                     tr("Download GRIB"), "Ctrl+D",
-                    tr("Download"), Util::pathImg("network.png"));
+                    tr("Download"), Util::pathIcon("network"));
 
         menuFile->addSeparator();
         acFile_Info_GRIB = addAction (menuFile,
                     tr("File information"), "Ctrl+I",
-                    tr("GRIB file information"), Util::pathImg("info.png"));
+                    tr("GRIB file information"), Util::pathIcon("info"));
         menuFile->addSeparator();
         ac_CreateAnimation = addAction (menuFile,
                     tr("Create animation"), "Ctrl+A",
-                    tr("Create animation with GRIB data"), Util::pathImg("anim.png"));
+                    tr("Create animation with GRIB data"), Util::pathIcon("anim"));
         ac_ExportImage = addAction (menuFile,
-                    tr("Save current image"), "Ctrl+S","",Util::pathImg("media-floppy.png"));
+                    tr("Save current image"), "Ctrl+S","",Util::pathIcon("media-floppy"));
         menuFile->addSeparator();
         acFile_Quit = addAction (menuFile,
                     tr("Quit"), "Ctrl+Q",
-                    tr("Bye"), Util::pathImg("exit.png"));
+                    tr("Bye"), Util::pathIcon("exit"));
                 
     //======================================================================
     menuColorMap = new QMenu(tr("Weather map"));
@@ -330,30 +330,30 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         menuMap->addSeparator();
         acMap_Zoom_In = addAction (menuMap,
                         tr("Increase map scale"), "+",
-                        tr("Increase map scale"), Util::pathImg("viewmag+.png"));
+                        tr("Increase map scale"), Util::pathIcon("viewmag+"));
         acMap_Zoom_Out = addAction (menuMap,
                         tr("Reduce map scale"), "-",
-                        tr("Reduce map scale"), Util::pathImg("viewmag-.png"));
+                        tr("Reduce map scale"), Util::pathIcon("viewmag-"));
         acMap_Zoom_Sel = addAction (menuMap,
                         tr("Zoom (selected zone or Grib file)"), "Ctrl+Z",
                         tr("Zoom on the selected zone or on the Grib file area"),
-                        Util::pathImg("viewmagfit.png"));
+                        Util::pathIcon("viewmagfit"));
         acMap_Zoom_All = addAction (menuMap,
                         tr("Show whole map"), "Ctrl+M",
-                        tr("Show whole map"), Util::pathImg("viewmag1.png"));
+                        tr("Show whole map"), Util::pathIcon("viewmag1"));
         menuMap->addSeparator();
         acMap_Go_Left = addAction (menuMap,
                         tr("Left"), "LEFT",
-                        tr("Move"), Util::pathImg("back.png"));
+                        tr("Move"), Util::pathIcon("back"));
         acMap_Go_Right = addAction (menuMap,
                         tr("Right"), "RIGHT",
-                        tr("Move"), Util::pathImg("forward.png"));
+                        tr("Move"), Util::pathIcon("forward"));
         acMap_Go_Up   = addAction (menuMap,
                         tr("Top"), "UP",
-                        tr("Move"), Util::pathImg("up.png"));
+                        tr("Move"), Util::pathIcon("up"));
         acMap_Go_Down = addAction (menuMap,
                         tr("Down"), "DOWN",
-                        tr("Move"), Util::pathImg("down.png"));
+                        tr("Move"), Util::pathIcon("down"));
     
     //======================================================================
     menuSeaState = new QMenu(tr("Sea"));
@@ -434,7 +434,7 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     //======================================================================
         acHelp_Help = addAction (menuHelp,
                         tr("Help"), "Ctrl+H",
-                        "",Util::pathImg("help.png"));
+                        "",Util::pathIcon("help"));
         acHelp_APropos = addAction (menuHelp, tr("About XyGrib"),"","","");
         acCheckForUpdates = addAction (menuHelp, tr("Check for updates"),"","","");
 
@@ -457,9 +457,9 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     // Autres objets de l'interface
     //-------------------------------------
     acDatesGrib_prev = addAction ( nullptr,
-            tr("Last forecast [page up]"), "PgUp", "", Util::pathImg("1leftarrow.png"));
+            tr("Last forecast [page up]"), "PgUp", "", Util::pathIcon("1leftarrow"));
     acDatesGrib_next = addAction ( nullptr,
-            tr("Next forecast [page down]"), "PgDown", "", Util::pathImg("1rightarrow.png"));
+            tr("Next forecast [page down]"), "PgDown", "", Util::pathIcon("1rightarrow"));
 
     cbDatesGrib = new QComboBox ();
     cbDatesGrib->setSizeAdjustPolicy (QComboBox::AdjustToContents);
@@ -478,9 +478,9 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     cbModelRect->addItem("EWAM");
 
     acPanToggle = addActionCheck(nullptr,
-                            tr("Toggle click to pan"), "", tr("Toggle click to pan"), Util::pathImg("cursor-openhand.png"));
+                            tr("Toggle click to pan"), "", tr("Toggle click to pan"), Util::pathIcon("cursor-openhand"));
     acSelectToggle = addActionCheck(nullptr,
-                             tr("Toggle click to select"), "", tr("Toggle click to select"), Util::pathImg("cursor-cross.png"));
+                             tr("Toggle click to select"), "", tr("Toggle click to select"), Util::pathIcon("cursor-cross"));
 
     updateFonts();
 }

@@ -91,6 +91,9 @@ class Util : public QObject
     static QString pathStuff ()  {return pathData()+"data/stuff/";}
     
     static QString pathImg (const char *fname) {return pathData()+"data/img/"+fname;}
+    // Icon file for a base name: the vector version, or its bitmap copy when
+    // the Qt SVG plugin is not installed.
+    static QString pathIcon (const char *name);
     static QString pathTr  (QString lang)   {return pathData()+"data/tr/xyGrib_"+lang;}
 
     static void     setSettings (const QHash <QString, QVariant> &h);

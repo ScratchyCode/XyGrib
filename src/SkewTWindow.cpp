@@ -29,7 +29,7 @@ SkewTWindow::SkewTWindow (SkewT *skewt)
     
     skewt->setFocus (Qt::PopupFocusReason);
     setWindowTitle ("SkewT - "+skewt->getLocation());
-    setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
+    setWindowIcon (QIcon (Util::pathIcon("xyGrib")));
 
 }
 //------------------------------------------------------
@@ -57,25 +57,25 @@ void SkewTWindow::createToolBar ()
     //------------------------------------
     acExit = new QAction (this);
     acExit->setToolTip (tr("Close the window"));
-    acExit->setIcon(QIcon(Util::pathImg("exit.png")));
+    acExit->setIcon(QIcon(Util::pathIcon("exit")));
     connect(acExit, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
     toolBar->addAction (acExit);
     
     acPrint = new QAction (this);
     acPrint->setToolTip (tr("Print the diagram"));
-    acPrint->setIcon(QIcon(Util::pathImg("printer.png")));
+    acPrint->setIcon(QIcon(Util::pathIcon("printer")));
     connect(acPrint, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
     toolBar->addAction (acPrint);
     
     acSaveImage = new QAction (this);
     acSaveImage->setToolTip (tr("Save current image"));
-    acSaveImage->setIcon(QIcon(Util::pathImg("media-floppy.png")));
+    acSaveImage->setIcon(QIcon(Util::pathIcon("media-floppy")));
     connect(acSaveImage, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
     toolBar->addAction (acSaveImage);
     
     acExportData = new QAction (this);
     acExportData->setToolTip (tr("Export data (spreadsheet file)"));
-    acExportData->setIcon(QIcon(Util::pathImg("spreadsheet.png")));
+    acExportData->setIcon(QIcon(Util::pathIcon("spreadsheet")));
     connect(acExportData, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
     toolBar->addAction (acExportData);
     

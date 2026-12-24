@@ -86,6 +86,7 @@ DialogSelectMetar.cpp
 DialogUnits.cpp
 DialogApiKeys.cpp
 DialogDownloadMaps.cpp
+MapDataFiles.cpp
 FileLoaderGRIB.cpp
 NoaaNomadsProvider.cpp
 IconProvider.cpp
@@ -121,15 +122,20 @@ SkewT.cpp
 SkewTWindow.cpp
 Terrain.cpp
 Therm.cpp
-main.cpp
 )
+SET(XYGRIB_MAIN main.cpp)
 IF(WIN32)
-  SET(XYGRIB_SRCS ${XYGRIB_SRCS} ../data/img/resource.rc)
+  SET(XYGRIB_MAIN ${XYGRIB_MAIN} ../data/img/resource.rc)
 ENDIF()
 
 qt_wrap_cpp(xygrib_mocs ${XYGRIB_HDRS})
 
-add_executable(${CMAKE_PROJECT_NAME} WIN32 MACOSX_BUNDLE ${XYGRIB_SRCS} ${xygrib_mocs})
+# Everything but main(): shared by the application and its tests.
+set(XYGRIB_LIBS g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Xml Qt6::PrintSupport ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
+add_library(xygribcore OBJECT ${XYGRIB_SRCS} ${xygrib_mocs})
+target_link_libraries(xygribcore PUBLIC ${XYGRIB_LIBS})
+
+add_executable(${CMAKE_PROJECT_NAME} WIN32 MACOSX_BUNDLE ${XYGRIB_MAIN} $<TARGET_OBJECTS:xygribcore>)
 
 install(TARGETS
     ${CMAKE_PROJECT_NAME}
@@ -139,7 +145,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/util)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/map ${MAP_GENERATED_HEADERS})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/GUI ${GUI_GENERATED_HEADERS})
 
-target_link_libraries(${CMAKE_PROJECT_NAME} g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Network Qt6::Xml Qt6::PrintSupport ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
+target_link_libraries(${CMAKE_PROJECT_NAME} ${XYGRIB_LIBS})
 
 # Sanitizers, part 2/2
 if ( CMAKE_VERSION VERSION_GREATER 3.4 )

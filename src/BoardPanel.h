@@ -40,11 +40,14 @@ class BoardPanelCell : public QFrame
     public:
         BoardPanelCell (QWidget *parent, QLayout *lay);
         
-        void setVisible (bool b) {visible=b; QFrame::setVisible(b);}
-        bool isVisible ()        {return visible;}
+        // Shown when the user wants it and the file has data for it.
+        void setVisible (bool b)   {wanted=b; QFrame::setVisible(isVisible());}
+        void setAvailable (bool b) {available=b; QFrame::setVisible(isVisible());}
+        bool isVisible ()          {return wanted && available;}
         
     private:
-        bool visible;
+        bool wanted = true;
+        bool available = true;
 };
 
 //----------------------------------------------------------
@@ -57,9 +60,12 @@ class BoardPanel : public QDockWidget
         void showPosition (double x, double y);
         void clearPosition ();
         void updateLabelsSizes ();
+        // Only show the rows that the open file can fill (no reader: no file).
+        void setAvailableData (const GriddedReader *reader);
 
     public slots:
         void actionTriggered (bool b);
+        void slotHideEmptyRows (bool b);
         
     //------------------------------------------------------------------------
     private:        
@@ -71,6 +77,10 @@ class BoardPanel : public QDockWidget
         void addAction (const QString& title,	const QString& settingName, 
                             BoardPanelCell *cell);
         
+        void updateAvailableRows ();
+        std::set <DataCode> availableData;
+        bool hideEmptyRows;
+
         QHash <QAction*,QString>  hashActionSettingName;
         QHash <QAction*,BoardPanelCell*>  hashActionBoardPanelCell;
         

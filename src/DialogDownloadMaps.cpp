@@ -22,16 +22,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLineEdit>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QTimer>
+#include <QtMath>
 #include <QProgressBar>
 #include <QPushButton>
-#include <QStandardPaths>
 #include <QVBoxLayout>
-#include <bzlib.h>
+#include "MapDataFiles.h"
 #include "Util.h"
 
 //-------------------------------------------------------------------------------
@@ -41,60 +40,23 @@ static const char *kMapDataUrl =
         "https://github.com/tizbac/XyGrib/releases/download/"
         "v1.3.0-data-gshhs/";
 
-// {target file, compressed size (MB), tier} - tier 0 files are the high
-// detail set, tier 1 adds the full detail set.
-struct MapDataFile {
-    const char *name;
-    double mb;
-    int tier;
-};
+static double toMB (qint64 bytes)
+{
+    return bytes / 1048576.0;
+}
 
-static const MapDataFile kFiles[] = {
-    { "gshhs_1.rim",       16.0, 0 },
-    { "rangs_1.cat",        0.2, 0 },
-    { "rangs_1.cel",        1.8, 0 },
-    { "wdb_borders_h.b",    0.9, 0 },
-    { "wdb_rivers_h.b",     4.4, 0 },
-    { "gshhs_0.rim",       69.6, 1 },
-    { "rangs_0.cat",        0.2, 1 },
-    { "rangs_0.cel",        2.1, 1 },
-    { "wdb_borders_f.b",    4.8, 1 },
-    { "wdb_rivers_f.b",    15.5, 1 },
-};
+// Already installed by an earlier download?
+static bool isInstalled (const MapDataFile& f)
+{
+    return QFileInfo (DialogDownloadMaps::installDir ()
+                      + QString::fromLatin1 (f.name)).size () == f.size;
+}
 
 //-------------------------------------------------------------------------------
 QString DialogDownloadMaps::installDir ()
 {
     // One source of truth with the readers' search path.
     return Util::pathGshhsExtra ();
-}
-
-//-------------------------------------------------------------------------------
-static QByteArray bz2Decompress (const QByteArray& in)
-{
-    // Same pattern as FileLoaderGRIB's wave-decompression helper: the
-    // stream struct must be zero-initialised, and next_in is char* by API.
-    bz_stream stream = {};
-    if (BZ2_bzDecompressInit (&stream, 0, 0) != BZ_OK)
-        return QByteArray ();
-    QByteArray out;
-    out.reserve (qMax (in.size () * 8, 65536));
-    stream.next_in  = const_cast<char *> (in.constData ());
-    stream.avail_in = static_cast<unsigned int> (in.size ());
-    bool ok = true;
-    while (ok) {
-        char chunk[65536];
-        stream.next_out  = chunk;
-        stream.avail_out = sizeof (chunk);
-        const int ret = BZ2_bzDecompress (&stream);
-        out.append (chunk, sizeof (chunk) - stream.avail_out);
-        if (ret == BZ_STREAM_END)
-            break;
-        if (ret != BZ_OK || stream.avail_in == 0)
-            ok = false;   // truncated or not bzip2
-    }
-    BZ2_bzDecompressEnd (&stream);
-    return out;
 }
 
 //-------------------------------------------------------------------------------
@@ -109,14 +71,7 @@ DialogDownloadMaps::DialogDownloadMaps (QWidget *parent)
 
     QVBoxLayout *lay = new QVBoxLayout (this);
 
-    info = new QLabel (
-            tr("The map data shipped with XyGrib is coarse. Download the "
-               "optional high-resolution set for detailed coastlines and "
-               "country borders?\n\n"
-               "High detail: ~23 MB\n"
-               "Full detail: ~115 MB\n\n"
-               "The files are installed in\n%1\n")
-                .arg (installDir ()));
+    info = new QLabel (this);
     info->setWordWrap (true);
     lay->addWidget (info);
 
@@ -135,41 +90,55 @@ DialogDownloadMaps::DialogDownloadMaps (QWidget *parent)
 
     connect (btHigh, &QPushButton::clicked, this, [&] { startDownload (0); });
     connect (btFull, &QPushButton::clicked, this, [&] { startDownload (1); });
-    connect (btClose, &QPushButton::clicked, this, &QDialog::reject);
+    connect (btClose, &QPushButton::clicked, this, &DialogDownloadMaps::cancel);
 
-    // Files already present: disable their buttons.
-    const QDir dir (installDir ());
+    showChoices ();
+    resize (480, 260);
+}
+
+//-------------------------------------------------------------------------------
+// The first page: what can be downloaded, and what is there already.
+//-------------------------------------------------------------------------------
+void DialogDownloadMaps::showChoices ()
+{
+    info->setText (
+            tr("The map data shipped with XyGrib is coarse. Download the "
+               "optional high-resolution set for detailed coastlines and "
+               "country borders?\n\n"
+               "High detail: ~23 MB\n"
+               "Full detail: ~115 MB\n\n"
+               "The files are installed in\n%1\n")
+                .arg (installDir ()));
     bool haveHigh = true, haveFull = true;
-    for (const MapDataFile& f : kFiles) {
-        if (!dir.exists (QString::fromLatin1 (f.name))) {
+    for (const MapDataFile& f : mapDataFiles ()) {
+        if (!isInstalled (f)) {
             if (f.tier == 0) haveHigh = false;
             else haveFull = false;
         }
     }
     btHigh->setEnabled (!haveHigh);
-    btFull->setEnabled (!haveFull);
-    if (haveHigh)
-        btHigh->setText (tr("High detail (installed)"));
-    if (haveFull)
-        btFull->setText (tr("Full detail (installed)"));
-
-    resize (480, 260);
+    btFull->setEnabled (!haveHigh || !haveFull);
+    btHigh->setText (haveHigh ? tr("High detail (installed)")
+                              : tr("Download high detail"));
+    btFull->setText (haveHigh && haveFull ? tr("Full detail (installed)")
+                                          : tr("Download full detail"));
+    btClose->setText (tr("Not now"));
+    bar->setVisible (false);
 }
 
 //-------------------------------------------------------------------------------
 void DialogDownloadMaps::startDownload (int tier)
 {
     files.clear ();
-    sizes.clear ();
-    quint64 total = 0;
-    for (const MapDataFile& f : kFiles) {
-        if (f.tier <= tier) {
-            files.append (QString::fromLatin1 (f.name));
-            sizes.append (QString::number (qRound64 (f.mb * 1048576)));
-            total += qRound64 (f.mb * 1048576);
+    qint64 total = 0;
+    for (const MapDataFile& f : mapDataFiles ()) {
+        // What an interrupted download left in place is complete.
+        if (f.tier <= tier && !isInstalled (f)) {
+            files.push_back (f);
+            total += f.packedSize;
         }
     }
-    if (files.isEmpty ())
+    if (files.empty ())
         return;
     index = -1;
     doneBytes = 0;
@@ -177,7 +146,7 @@ void DialogDownloadMaps::startDownload (int tier)
     btHigh->setEnabled (false);
     btFull->setEnabled (false);
     btClose->setText (tr("Cancel"));
-    bar->setRange (0, int (total / (1024 * 1024)));
+    bar->setRange (0, qCeil (toMB (total)));
     bar->setValue (0);
     bar->setVisible (true);
     info->setText (tr("Downloading..."));
@@ -190,7 +159,7 @@ void DialogDownloadMaps::startNextFile ()
     if (cancelled)
         return;
     index++;
-    if (index >= files.size ()) {
+    if (index >= int (files.size ())) {
         btClose->setText (tr("Close"));
         btClose->setEnabled (true);
         info->setText (tr("High-resolution maps are installed."));
@@ -208,12 +177,15 @@ void DialogDownloadMaps::startNextFile ()
 //-------------------------------------------------------------------------------
 void DialogDownloadMaps::issueRequest ()
 {
-    const QString name = files.at (index);
+    const QString name = QString::fromLatin1 (files.at (index).name);
     info->setText (tr("Downloading %1 (%2 of %3)...")
-                           .arg (name).arg (index + 1).arg (files.size ()));
+                           .arg (name).arg (index + 1).arg (int (files.size ())));
     reply = nam->get (QNetworkRequest (QUrl (QString::fromLatin1 (kMapDataUrl)
                                              + name + ".bz2")));
-    connect (reply, &QNetworkReply::readyRead, this, [&] { buffer += reply->readAll (); });
+    connect (reply, &QNetworkReply::readyRead, this, [this] {
+        buffer += reply->readAll ();
+        bar->setValue (int (toMB (doneBytes + buffer.size ())));
+    });
     connect (reply, &QNetworkReply::errorOccurred, this,
              &DialogDownloadMaps::onFileError);
     connect (reply, &QNetworkReply::finished, this,
@@ -227,7 +199,7 @@ void DialogDownloadMaps::issueRequest ()
 //-------------------------------------------------------------------------------
 void DialogDownloadMaps::retryCurrentFile ()
 {
-    if (cancelled || index < 0 || index >= files.size ())
+    if (cancelled || index < 0 || index >= int (files.size ()))
         return;
     buffer.clear ();
     issueRequest ();
@@ -238,12 +210,20 @@ void DialogDownloadMaps::onFileError ()
 {
     if (cancelled || reply == nullptr)
         return;
-    const QString err = reply->errorString ();
-    reply->deleteLater ();
-    reply = nullptr;
+    failCurrentFile (reply->errorString ());
+}
+
+//-------------------------------------------------------------------------------
+void DialogDownloadMaps::failCurrentFile (const QString& err)
+{
+    if (reply != nullptr) {
+        reply->deleteLater ();
+        reply = nullptr;
+    }
     // Transient transport failures (HTTP/2 stream resets, connection
-    // closed mid-transfer) are common on long downloads: retry the same
-    // file with exponential backoff before giving up.
+    // closed mid-transfer) are common on long downloads, and so are files
+    // that arrive damaged through a proxy: retry the same file with
+    // exponential backoff before giving up.
     if (attempts < 5) {
         attempts++;
         const int waitMs = qMin (1000 * (1 << (attempts - 1)), 15000);
@@ -268,26 +248,37 @@ void DialogDownloadMaps::onFileFinished ()
         onFileError ();
         return;
     }
-    const QString name = files.at (index);
-    const QByteArray plain = bz2Decompress (buffer);
+    const MapDataFile file = files.at (index);
+    buffer += reply->readAll ();
+    QString err;
+    const QByteArray plain = unpackMapDataFile (file, buffer, &err);
     if (plain.isEmpty ()) {
-        onFileError ();
-        info->setText (tr("Download failed: could not unpack %1").arg (name));
+        failCurrentFile (err);
         return;
     }
-    QDir dir;
-    dir.mkpath (installDir ());
-    QFile out (installDir () + name);
-    if (!out.open (QIODevice::WriteOnly | QIODevice::Truncate)) {
-        onFileError ();
-        info->setText (tr("Download failed: cannot write %1").arg (name));
+    QDir ().mkpath (installDir ());
+    if (!installMapDataFile (installDir () + QString::fromLatin1 (file.name),
+                             plain, &err)) {
+        attempts = 5;       // disk full or read-only: retrying cannot help
+        failCurrentFile (err);
         return;
     }
-    out.write (plain);
-    out.close ();
-    doneBytes += quint64 (sizes.at (index).toULongLong ());
-    bar->setValue (int (doneBytes / (1024 * 1024)));
+    doneBytes += file.packedSize;
+    bar->setValue (int (toMB (doneBytes)));
     reply->deleteLater ();
     reply = nullptr;
     startNextFile ();
+}
+
+//-------------------------------------------------------------------------------
+void DialogDownloadMaps::cancel ()
+{
+    cancelled = true;
+    if (reply != nullptr) {
+        reply->abort ();
+        reply->deleteLater ();
+        reply = nullptr;
+    }
+    reject ();
+    showChoices ();         // for the next time the dialog opens
 }

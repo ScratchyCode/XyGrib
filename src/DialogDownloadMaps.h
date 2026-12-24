@@ -19,7 +19,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define DIALOGDOWNLOADMAPS_H
 
 #include <QDialog>
-#include <QStringList>
+#include <vector>
+
+#include "MapDataFiles.h"
 
 class QLabel;
 class QProgressBar;
@@ -35,7 +37,8 @@ class QNetworkReply;
  * ~115 MB optional pack: this dialog downloads it on demand and installs
  * it in the writable user data directory (~/.local/share/xygrib on
  * Linux), which the GSHHS readers search before the application data
- * directory. Downloaded files are bzip2-compressed on the server.
+ * directory. Downloaded files are bzip2-compressed on the server; each
+ * one is checked against its SHA-256 digest before it is installed.
  */
 class DialogDownloadMaps : public QDialog
 {
@@ -61,17 +64,20 @@ class DialogDownloadMaps : public QDialog
         void onFileError ();
 
     private:
+        void showChoices ();
         void issueRequest ();
+        // Retries the current file, or gives up after the fifth attempt.
+        void failCurrentFile (const QString& err);
+        void cancel ();
         void retryCurrentFile ();
 
     private:
         QNetworkAccessManager *nam;
         QNetworkReply *reply = nullptr;
-        QStringList files;           // target file names
-        QStringList sizes;           // compressed sizes, same order
+        std::vector<MapDataFile> files;    // still to download
         int index = -1;
         QByteArray buffer;
-        quint64 doneBytes = 0;
+        qint64 doneBytes = 0;
         int attempts = 0;            // retries for the current file
         bool cancelled = false;
 

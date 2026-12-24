@@ -308,6 +308,7 @@ BoardPanel::BoardPanel (QWidget *parent)
     this->setWindowTitle (tr("Weather data"));
     lastDefinedTempAltitude = Altitude (LV_TYPE_NOT_DEFINED,0);
     
+    hideEmptyRows = Util::getSetting ("boardPanelHideEmpty", true).toBool();
     updateLabelsSizes();
         // "0" to have correct widget height on construct
         lbPres.setText("0");
@@ -343,7 +344,10 @@ BoardPanel::BoardPanel (QWidget *parent)
 
     createInterface ();
     createMenuPopup ();
+    // Keep the width the full panel needs, whatever rows are hidden.
     mainFrame->adjustSize();
+    mainFrame->setMinimumWidth (mainFrame->width ());
+    updateAvailableRows ();     // no file yet
 
         // Clear "0"
         lbPres.setText("");
@@ -570,6 +574,93 @@ void BoardPanel::createMenuPopup ()
     addAction (tr("Reflectivity"), "boardPanelReflect", cellReflect);
     addAction (tr("Altitude"), "boardPanelAltitudeData", cellAltitude);
     addAction (tr("Waves"), "boardPanelWaves", cellWaves);
+
+    menuPopup->addSeparator ();
+    QAction *ac = menuPopup->addAction (tr("Hide data missing from the file"));
+    ac->setCheckable (true);
+    ac->setChecked (hideEmptyRows);
+    connect (ac, &QAction::triggered, this, &BoardPanel::slotHideEmptyRows);
+}
+//-------------------------------------------------------
+void BoardPanel::slotHideEmptyRows (bool b)
+{
+    hideEmptyRows = b;
+    Util::setSetting ("boardPanelHideEmpty", b);
+    updateAvailableRows ();
+}
+//-------------------------------------------------------
+void BoardPanel::setAvailableData (const GriddedReader *reader)
+{
+    availableData.clear ();
+    if (reader != nullptr)
+        availableData = reader->getAllDataCode ();
+    updateAvailableRows ();
+}
+//-------------------------------------------------------
+void BoardPanel::updateAvailableRows ()
+{
+    // One of these types in the file, at any level (or at these ones).
+    auto has = [this] (std::initializer_list<int> types, int levelType = -1,
+                       int levelValue = -1) {
+        if (! hideEmptyRows)
+            return true;
+        for (const DataCode &dtc : availableData)
+            for (int type : types)
+                if (dtc.dataType == type
+                    && (levelType < 0 || dtc.levelType == levelType)
+                    && (levelValue < 0 || dtc.levelValue == levelValue))
+                    return true;
+        return false;
+    };
+    const std::initializer_list<int> altitudeTypes =
+            { GRB_GEOPOT_HGT, GRB_TEMP, GRB_HUMID_REL };
+
+    cellWind->setAvailable (has ({GRB_WIND_VX, GRB_WIND_SPEED}));
+    cellGust->setAvailable (has ({GRB_WIND_GUST}));
+    cellCurrent->setAvailable (has ({GRB_CUR_VX, GRB_CUR_SPEED}));
+    cellPressure->setAvailable (has ({GRB_PRESSURE_MSL}));
+    cellTemp->setAvailable (has ({GRB_TEMP}, LV_ABOV_GND, 2)
+                         || has ({GRB_TEMP}, LV_GND_SURF, 0));
+    cellDewPoint->setAvailable (has ({GRB_DEWPOINT}, LV_ABOV_GND, 2)
+                    // computed from the other two when not in the file
+                    || (has ({GRB_TEMP}, LV_ABOV_GND, 2)
+                        && has ({GRB_HUMID_REL}, LV_ABOV_GND, 2)));
+    cellWaterTemp->setAvailable (has ({GRB_WTMP}));
+    cellTempMinMax->setAvailable (has ({GRB_TMIN, GRB_TMAX}));
+    cellRain->setAvailable (has ({GRB_PRECIP_TOT, GRB_PRECIP_RATE}));
+    cellClouds->setAvailable (has ({GRB_CLOUD_TOT}, LV_ATMOS_ALL));
+    cellHumidRel->setAvailable (has ({GRB_HUMID_REL}, LV_ABOV_GND, 2));
+    cellIsotherm0->setAvailable (has ({GRB_GEOPOT_HGT}, LV_ISOTHERM0));
+    cellSnowDepth->setAvailable (has ({GRB_SNOW_DEPTH}));
+    cellReflect->setAvailable (has ({GRB_COMP_REFL}));
+    cellCAPECIN->setAvailable (has ({GRB_CAPE, GRB_CIN}));
+
+    bool altitude = false;
+    QLabel * const levels [GEOPOTsize] =
+            { &lb925, &lb850, &lb700, &lb600, &lb500, &lb400, &lb300, &lb200 };
+    for (int i=0; i<GEOPOTsize; i++) {
+        const bool b = has (altitudeTypes, LV_ISOBARIC, GEOPOThgt(i));
+        levels[i]->setVisible (b);
+        altitude = altitude || b;
+    }
+    cellAltitude->setAvailable (altitude);
+
+    bool waves = false;
+    auto waveRow = [&] (QLabel &label, std::initializer_list<int> types) {
+        const bool b = has (types);
+        label.setVisible (b);
+        waves = waves || b;
+    };
+    waveRow (lbWaves_sig, {GRB_WAV_SIG_HT, GRB_WAV_DIR, GRB_WAV_PER});
+    waveRow (lbWaves_max, {GRB_WAV_MAX_HT, GRB_WAV_MAX_DIR, GRB_WAV_MAX_PER});
+    waveRow (lbWaves_swl, {GRB_WAV_SWL_HT, GRB_WAV_SWL_DIR, GRB_WAV_SWL_PER});
+    waveRow (lbWaves_wnd, {GRB_WAV_WND_HT, GRB_WAV_WND_DIR, GRB_WAV_WND_PER});
+    waveRow (lbWaves_pri, {GRB_WAV_PRIM_DIR, GRB_WAV_PRIM_PER});
+    waveRow (lbWaves_sec, {GRB_WAV_SCDY_DIR, GRB_WAV_SCDY_PER});
+    waveRow (lbWaves_wcap, {GRB_WAV_WHITCAP_PROB});
+    cellWaves->setAvailable (waves);
+
+    mainFrame->adjustSize ();
 }
 //-------------------------------------------------------
 void BoardPanel::addAction (const QString& title, const QString& settingName, 

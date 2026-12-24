@@ -481,7 +481,7 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 MainWindow::MainWindow (int w, int h, QWidget *parent)
     : QMainWindow (parent)
 {
-    setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
+    setWindowIcon (QIcon (Util::pathIcon("xyGrib")));
 
     maintenanceToolLocation = findMaintenanceTool(); // needed before menubar creation as MaintenanceTool menu item is conditional
     menuBar = new MenuBar(this, (maintenanceToolLocation != ""));
@@ -590,6 +590,7 @@ void MainWindow::createToolBar ()
     toolBar = addToolBar(tr("Tools"));
     assert (toolBar);
     toolBar->setObjectName ("mainToolBar");
+    toolBar->setIconSize (QSize (28, 28));
     toolBar->setFloatable(false);
     toolBar->setMovable(false);
     toolBar->addAction(menuBar->acFile_Quit);
@@ -638,9 +639,10 @@ void MainWindow::initProjection()
     proj = nullptr;
 
     int idproj = Util::getSetting("projectionId", Projection::PROJ_ZYGRIB).toInt();
-    double cx = (double) Util::getSetting("projectionCX", 0.0).toDouble();
-    double cy = (double) Util::getSetting("projectionCY", 0.0).toDouble();
-    double scale = (double) Util::getSetting("projectionScale", 0.5).toDouble();
+    // First start: a map of the world, not a few pixels of it.
+    double cx = (double) Util::getSetting("projectionCX", 10.0).toDouble();
+    double cy = (double) Util::getSetting("projectionCY", 15.0).toDouble();
+    double scale = (double) Util::getSetting("projectionScale", 3.6).toDouble();
 
     // Sanitize the saved projection.  Old versions (and panning/resizing
     // races) could store a centre latitude far outside [-90,90].  Such a
@@ -1143,6 +1145,8 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
         //------------------------------------------------
         menuBar->updateDateSelector( );
 
+        boardPanel->setAvailableData (plotter->getReader());
+
         dateChooser->setGriddedPlotter (plotter);
         dateChooser->setVisible (Util::getSetting("showDateChooser", true).toBool());
         //-----------------------------------------------
@@ -1161,6 +1165,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
                     + tr("or...")
             );
         }
+        boardPanel->setAvailableData (nullptr);
         dateChooser->setGriddedPlotter (nullptr);
         dateChooser->setVisible (false);
         menuBar->updateListeDates({} , 0);

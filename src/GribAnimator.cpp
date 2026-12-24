@@ -49,13 +49,13 @@ AnimCommand::AnimCommand(int nbImages, int speed, bool autoLoop, QWidget *parent
     
     acExit = new QAction(this);
     acExit->setToolTip (tr("Close the window"));
-    acExit->setIcon(QIcon(Util::pathImg("exit.png")));
+    acExit->setIcon(QIcon(Util::pathIcon("exit")));
     this->addAction(acExit);
     connect(acExit, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
     
     acSaveFile = new QAction(this);
     acSaveFile->setToolTip (tr("Save all images"));
-    acSaveFile->setIcon(QIcon(Util::pathImg("media-floppy.png")));
+    acSaveFile->setIcon(QIcon(Util::pathIcon("media-floppy")));
     this->addAction(acSaveFile);
     connect(acSaveFile, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
     
@@ -63,19 +63,19 @@ AnimCommand::AnimCommand(int nbImages, int speed, bool autoLoop, QWidget *parent
 
     acRewind = new QAction(this);
     acRewind->setToolTip (tr("Restart animation"));
-    acRewind->setIcon(QIcon(Util::pathImg("player_start.png")));
+    acRewind->setIcon(QIcon(Util::pathIcon("player_start")));
     this->addAction(acRewind);
     connect(acRewind, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
 
     acStart = new QAction(this);
     acStart->setToolTip (tr("Start animation"));
-    acStart->setIcon(QIcon(Util::pathImg("player_play.png")));
+    acStart->setIcon(QIcon(Util::pathIcon("player_play")));
     this->addAction(acStart);
     connect(acStart, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
 
     acPause = new QAction(this);
     acPause->setToolTip (tr("Stop animation"));
-    acPause->setIcon(QIcon(Util::pathImg("player_pause.png")));
+    acPause->setIcon(QIcon(Util::pathIcon("player_pause")));
     this->addAction(acPause);
     connect(acPause, SIGNAL(triggered()), this, SLOT(actionsCommonSlot()));
 
@@ -83,7 +83,7 @@ AnimCommand::AnimCommand(int nbImages, int speed, bool autoLoop, QWidget *parent
     
     acAutoLoop = new QAction(this);
     acAutoLoop->setToolTip (tr("Play in loop"));
-    acAutoLoop->setIcon(QIcon(Util::pathImg("reload.png")));
+    acAutoLoop->setIcon(QIcon(Util::pathIcon("reload")));
     acAutoLoop->setCheckable ( true );
     acAutoLoop->setChecked(autoLoop);
     this->addAction(acAutoLoop);
@@ -380,7 +380,7 @@ GribAnimator::GribAnimator (Terrain *terre)
     setModal(false);
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(tr("Animation"));
-    setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
+    setWindowIcon (QIcon (Util::pathIcon("xyGrib")));
     if (Util::getSetting("showDarkSkin", true).toBool())
         this->setStyleSheet(animStyleSheet);
 
