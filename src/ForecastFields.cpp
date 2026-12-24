@@ -81,7 +81,7 @@ const std::vector<ForecastField> & ForecastFields::all ()
 
     static const std::vector<ForecastField> fields = {
         { GRB_WEATHER, LV_GND_SURF, 0, NEW, false, "weather",
-          QT_TRANSLATE_NOOP("ForecastFields", "Weather (fog, rain, snow, thunderstorm)") },
+          QT_TRANSLATE_NOOP("ForecastFields", "Weather type") },
 
         // The three cloud layers share one row in the panel.
         { GRB_CLOUD_TOT, LV_CLOUD_LOW_LAYER, 0, MAP_TABLE, true, "cloudLow",
@@ -91,7 +91,7 @@ const std::vector<ForecastField> & ForecastFields::all ()
         { GRB_CLOUD_TOT, LV_CLOUD_HIG_LAYER, 0, MAP_TABLE, false, "cloudHigh",
           QT_TRANSLATE_NOOP("ForecastFields", "High clouds") },
         { GRB_CEILING, LV_GND_SURF, 0, NEW, false, "ceiling",
-          QT_TRANSLATE_NOOP("ForecastFields", "Cloud ceiling (above sea level)") },
+          QT_TRANSLATE_NOOP("ForecastFields", "Cloud ceiling (MSL)") },
 
         { GRB_TMAX, LV_ABOV_GND, 2, MAP, true, "tmax",
           QT_TRANSLATE_NOOP("ForecastFields", "Maximum temperature (2 m)") },
@@ -100,7 +100,7 @@ const std::vector<ForecastField> & ForecastFields::all ()
         { GRB_DEWPOINT, LV_ABOV_GND, 2, MAP, false, "dewpoint",
           QT_TRANSLATE_NOOP("ForecastFields", "Dew point (2 m)") },
         { GRB_TEMP, LV_GND_SURF, 0, NEW, false, "ground",
-          QT_TRANSLATE_NOOP("ForecastFields", "Ground and sea temperature") },
+          QT_TRANSLATE_NOOP("ForecastFields", "Surface temperature") },
         { GRB_GEOPOT_HGT, LV_ISOTHERM0, 0, MAP, false, "isotherm0",
           QT_TRANSLATE_NOOP("ForecastFields", "Height of 0°C") },
 
@@ -121,7 +121,7 @@ const std::vector<ForecastField> & ForecastFields::all ()
           QT_TRANSLATE_NOOP("ForecastFields", "Wind shear (0-6 km)") },
 
         { GRB_WATER_VAPOUR, LV_ATMOS_ALL, 0, NEW, true, "waterVapour",
-          QT_TRANSLATE_NOOP("ForecastFields", "Water vapour (whole air column)") },
+          QT_TRANSLATE_NOOP("ForecastFields", "Water vapour (column)") },
         { GRB_RADIATION, LV_GND_SURF, 0, NEW, false, "radiation",
           QT_TRANSLATE_NOOP("ForecastFields", "Solar radiation") },
     };
@@ -193,9 +193,9 @@ QString ForecastFields::formatShort (const DataCode &dtc, double v)
             || dtc.dataType == GRB_TMIN || dtc.dataType == GRB_DEWPOINT)
         return Util::formatTemperature_short (v, false);
     if (dtc.dataType == GRB_SNOWFALL || dtc.dataType == GRB_GRAUPEL
-            || dtc.dataType == GRB_SUPERCELL)
-        return QString::number (v, 'g', 2);
-    if (dtc.dataType == GRB_LIGHTNING || dtc.dataType == GRB_WATER_VAPOUR)
+            || dtc.dataType == GRB_SUPERCELL || dtc.dataType == GRB_LIGHTNING)
+        return v < 1 ? QString::number (v, 'g', 2) : QString::number (v, 'f', 0);
+    if (dtc.dataType == GRB_WATER_VAPOUR)
         return QString::number (v, 'f', 0);
     if (dtc.dataType != GRB_WEATHER)
         return format (dtc, v, false);

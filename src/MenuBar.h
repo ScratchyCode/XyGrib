@@ -19,11 +19,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef MENU_H
 #define MENU_H
 
+#include <vector>
+
 #include <QMenuBar>
 #include <QComboBox>
 #include <QAction>
 #include <QActionGroup>
 #include <set>
+#include "DataDefines.h"
 
 //================================================================
 // ActionGroup which allows 0 or 1 checked action
@@ -97,6 +100,8 @@ public:
 
     //------------------------------------------
     ZeroOneActionGroup *acView_GroupColorMap;
+    QMenu   *menuMoreData;
+    std::vector<QAction *> acView_Fields;    // as in ForecastFields::all()
         QAction *acView_WindColors;
         QAction *acView_GustColors;
         QAction *acView_CurrentColors;
@@ -175,14 +180,7 @@ public:
 
     ZeroOneActionGroup *groupIsotherms;
         QAction *acView_Isotherms_2m;
-        QAction *acView_Isotherms_925hpa;
-        QAction *acView_Isotherms_850hpa;
-        QAction *acView_Isotherms_700hpa;
-        QAction *acView_Isotherms_600hpa;
-        QAction *acView_Isotherms_500hpa;
-        QAction *acView_Isotherms_400hpa;
-        QAction *acView_Isotherms_300hpa;
-        QAction *acView_Isotherms_200hpa;
+        QAction *acView_Isotherms_hpa [GEOPOTsize];
     
     QMenu   *menuIsotherms;
     QMenu   *menuIsotherms_Step;
@@ -197,14 +195,7 @@ public:
     QMenu   *menuLinesThetaE_Step;
     QAction *acView_LinesThetaE_Labels;
     ZeroOneActionGroup *groupLinesThetaE;
-        QAction *acView_LinesThetaE_925hpa;
-        QAction *acView_LinesThetaE_850hpa;
-        QAction *acView_LinesThetaE_700hpa;
-        QAction *acView_LinesThetaE_600hpa;
-        QAction *acView_LinesThetaE_500hpa;
-        QAction *acView_LinesThetaE_400hpa;
-        QAction *acView_LinesThetaE_300hpa;
-        QAction *acView_LinesThetaE_200hpa;
+        QAction *acView_LinesThetaE_hpa [GEOPOTsize];
     QActionGroup *groupLinesThetaE_Step;
         QAction *acView_LinesThetaE_Step1;
         QAction *acView_LinesThetaE_Step2;
@@ -226,26 +217,12 @@ public:
         QAction *acAlt_GND_2m;
         QAction *acAlt_GND_3m;
         QAction *acAlt_GND_10m;
-        QAction *acAlt_925hpa;
-        QAction *acAlt_850hpa;
-        QAction *acAlt_700hpa;
-        QAction *acAlt_600hpa;
-        QAction *acAlt_500hpa;
-        QAction *acAlt_400hpa;
-        QAction *acAlt_300hpa;
-        QAction *acAlt_200hpa;
+        QAction *acAlt_hpa [GEOPOTsize];
         QAction *acAlt_Atmosphere;
 
     QMenu *menuGeopotLine;
     ZeroOneActionGroup *acAlt_GroupGeopotLine;
-        QAction *acAlt_GeopotLine_925hpa;
-        QAction *acAlt_GeopotLine_850hpa;
-        QAction *acAlt_GeopotLine_700hpa;
-        QAction *acAlt_GeopotLine_600hpa;
-        QAction *acAlt_GeopotLine_500hpa;
-        QAction *acAlt_GeopotLine_400hpa;
-        QAction *acAlt_GeopotLine_300hpa;
-        QAction *acAlt_GeopotLine_200hpa;
+        QAction *acAlt_GeopotLine_hpa [GEOPOTsize];
 
     QMenu *menuGeopotStep;
     QActionGroup *acAlt_GroupGeopotStep;

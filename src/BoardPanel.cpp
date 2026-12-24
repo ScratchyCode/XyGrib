@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMouseEvent>
 
 #include "BoardPanel.h"
+#include "ForecastFields.h"
 #include "Font.h"
 #include "DataQString.h"
 
@@ -132,6 +133,22 @@ void BoardPanel::showDataPointInfo (
         else
             lbCloud.setText("");
     }
+    if (cellCloudLayers->isVisible()) {
+        auto layer = [] (float v) {
+            return GribDataIsDef(v) ? QString::number (qRound (v)) : QString ("-");
+        };
+        if (pf.hasCloudLayers)
+            lbCloudLayers.setText (layer (pf.cloudLow) + " / " + layer (pf.cloudMid)
+                                    + " / " + layer (pf.cloudHigh) + " %");
+        else
+            lbCloudLayers.setText("");
+    }
+    for (const FieldRow &row : fieldRows)
+        if (row.cell->isVisible())
+            row.value->setText (ForecastFields::format (
+                                    ForecastFields::all().at(row.index).code(),
+                                    pf.getFieldValue (row.index)));
+
     if (cellHumidRel->isVisible()) {
         if (pf.hasHumidRel())
             lbHumid.setText(Util::formatPercentValue(pf.humidRel));
@@ -189,8 +206,7 @@ void BoardPanel::showDataPointInfo (
             QString shpa, sgeopot, stemp, shumidrel, sthetae;
             for (int i=0; i<GEOPOTsize; i++)
             {
-                int P = GEOPOThgt(i);	// 925 850 700 600 500 400 300 200
-                shpa = QString::asprintf("%3d", P);
+                shpa = QString::asprintf("%4d", GEOPOThgt(i));
                 if (GribDataIsDef(pf.hGeopot[i])) {
                     sgeopot = QString("%1")
                             .arg(Util::formatGeopotAltitude (pf.hGeopot[i],true), 9);
@@ -228,26 +244,14 @@ void BoardPanel::showDataPointInfo (
                     sv[i] += delta;
                 }
             }
-            lbAltTitle.setText("hPa   altitude   temp  rh    θe");
-            lb925.setText (sv[0]);
-            lb850.setText (sv[1]);
-            lb700.setText (sv[2]);
-            lb600.setText (sv[3]);
-            lb500.setText (sv[4]);
-            lb400.setText (sv[5]);
-            lb300.setText (sv[6]);
-            lb200.setText (sv[7]);
+            lbAltTitle.setText(" hPa   altitude   temp  rh    θe");
+            for (int i=0; i<GEOPOTsize; i++)
+                lbLevel[i].setText (sv[i]);
         }
         else {
             lbAltTitle.setText("");
-            lb925.setText("");
-            lb850.setText("");
-            lb700.setText("");
-            lb600.setText("");
-            lb500.setText("");
-            lb400.setText("");
-            lb300.setText("");
-            lb200.setText("");
+            for (QLabel &label : lbLevel)
+                label.setText("");
         }
     }
     //------------------------------------------------
@@ -320,6 +324,7 @@ BoardPanel::BoardPanel (QWidget *parent)
         lbTempMin.setText("0");
         lbTempMax.setText("0");
         lbCloud.setText("0");
+        lbCloudLayers.setText("0");
         lbHumid.setText("0");
         lbDewPoint.setText("0");
         lbWaterTemp.setText("0");
@@ -333,16 +338,11 @@ BoardPanel::BoardPanel (QWidget *parent)
         lbCurrentDir.setText("0");
         lbCurrentSpeed.setText("0");
         lbAltTitle.setText("0");
-        lb925.setText("0");
-        lb850.setText("0");
-        lb700.setText("0");
-        lb600.setText("0");
-        lb500.setText("0");
-        lb400.setText("0");
-        lb300.setText("0");
-        lb200.setText("0");
+        for (QLabel &label : lbLevel)
+            label.setText("0");
 
     createInterface ();
+    updateLabelsSizes ();       // the rows of fieldRows too
     createMenuPopup ();
     // Keep the width the full panel needs, whatever rows are hidden.
     mainFrame->adjustSize();
@@ -359,6 +359,7 @@ BoardPanel::BoardPanel (QWidget *parent)
         lbTempMin.setText("");
         lbTempMax.setText("");
         lbCloud.setText("");
+        lbCloudLayers.setText("");
         lbHumid.setText("");
         lbDewPoint.setText("");
         lbWaterTemp.setText("");
@@ -367,19 +368,15 @@ BoardPanel::BoardPanel (QWidget *parent)
         lbCAPEsfc.setText("");
         lbCINsfc.setText("");
         // added by david
+        for (const FieldRow &row : fieldRows)
+            row.value->setText("");
         lbReflect.setText("");
         lbGUSTsfc.setText("");
         lbCurrentDir.setText("");
         lbCurrentSpeed.setText("");
         lbAltTitle.setText("");
-        lb925.setText("");
-        lb850.setText("");
-        lb700.setText("");
-        lb600.setText("");
-        lb500.setText("");
-        lb400.setText("");
-        lb300.setText("");
-        lb200.setText("");
+        for (QLabel &label : lbLevel)
+            label.setText("");
     
 }
 //---------------------------------------------------------------
@@ -422,6 +419,17 @@ void BoardPanel::updateLabelsSizes()
     lbTempMax.setFrameStyle(style);
     lbCloud.setMinimumWidth( fmt.horizontalAdvance(strlong) );
     lbCloud.setFrameStyle(style);
+    lbCloudLayers.setMinimumWidth( fmt.horizontalAdvance("100 / 100 / 100 %") );
+    lbCloudLayers.setFrameStyle(style);
+    for (const FieldRow &row : fieldRows) {
+        int width = fmt.horizontalAdvance(strlong);
+        if (ForecastFields::all().at(row.index).dataType == GRB_WEATHER)
+            for (int ww=0; ww<100; ww++)
+                width = qMax (width, fmt.horizontalAdvance(
+                                        ForecastFields::weatherText (ww) + "0"));
+        row.value->setMinimumWidth (width);
+        row.value->setFrameStyle(style);
+    }
     lbHumid.setMinimumWidth( fmt.horizontalAdvance(strlong) );
     lbHumid.setFrameStyle(style);
     lbDewPoint.setMinimumWidth( fmt.horizontalAdvance(strlong) );
@@ -461,31 +469,19 @@ void BoardPanel::updateLabelsSizes()
     //DBG("%d %d", qApp->font().pointSize(),sz);	
     
     lbAltTitle.setFont (fontAltTitle);
-    lb925.setFont (fontAlt);
-    lb850.setFont (fontAlt);
-    lb700.setFont (fontAlt);
-    lb600.setFont (fontAlt);
-    lb500.setFont (fontAlt);
-    lb400.setFont (fontAlt);
-    lb300.setFont (fontAlt);
-    lb200.setFont (fontAlt);
+    for (QLabel &label : lbLevel)
+        label.setFont (fontAlt);
     
     QFontMetrics fmtAlt (fontAlt);
     QFontMetrics fmtAltTitle (fontAltTitle);
     
-    strlong = "hPa  altitude   temp     θe";
+    strlong = " hPa  altitude   temp     θe";
     lbAltTitle.setMinimumWidth (fmtAltTitle.horizontalAdvance(strlong));
     
-    strlong = "999 99999 gpft -99.9°C 100% 99.9°C (-99.9)";
+    strlong = "9999 99999 gpft -99.9°C 100% 99.9°C (-99.9)";
     int wmin = fmtAlt.horizontalAdvance(strlong);
-    lb925.setMinimumWidth (wmin);
-    lb850.setMinimumWidth (wmin);
-    lb700.setMinimumWidth (wmin);
-    lb600.setMinimumWidth (wmin);
-    lb500.setMinimumWidth (wmin);
-    lb400.setMinimumWidth (wmin);
-    lb300.setMinimumWidth (wmin);
-    lb200.setMinimumWidth (wmin);
+    for (QLabel &label : lbLevel)
+        label.setMinimumWidth (wmin);
 
     //---------------------------------------
     lbWaves_sig.setFont (fontAlt);
@@ -566,12 +562,17 @@ void BoardPanel::createMenuPopup ()
     addAction (tr("Temperature")+" "+tr("Min")+" "+tr("Max"),"boardTempMinMax", cellTempMinMax);
     addAction (tr("Precipitation"), "boardPanelRain", cellRain);
     addAction (tr("Cloud cover"),  "boardPanelClouds", cellClouds);
+    addAction (tr("Low/mid/high clouds"), "boardPanelCloudLayers", cellCloudLayers);
     addAction (tr("Relative humidity"), "boardPanelHumidity", cellHumidRel);
     addAction (tr("Isotherm 0°C"), "boardPanelIsotherm0", cellIsotherm0);
     addAction (tr("Snow (depth)"), "boardPanelSnowDepth", cellSnowDepth);
     addAction (tr("CAPE CIN"), "boardPanelCAPE", cellCAPECIN);
     // added by david
     addAction (tr("Reflectivity"), "boardPanelReflect", cellReflect);
+    for (const FieldRow &row : fieldRows) {
+        const ForecastField &field = ForecastFields::all().at(row.index);
+        addAction (field.title(), QString("boardPanel_") + field.id, row.cell);
+    }
     addAction (tr("Altitude"), "boardPanelAltitudeData", cellAltitude);
     addAction (tr("Waves"), "boardPanelWaves", cellWaves);
 
@@ -629,6 +630,13 @@ void BoardPanel::updateAvailableRows ()
     cellTempMinMax->setAvailable (has ({GRB_TMIN, GRB_TMAX}));
     cellRain->setAvailable (has ({GRB_PRECIP_TOT, GRB_PRECIP_RATE}));
     cellClouds->setAvailable (has ({GRB_CLOUD_TOT}, LV_ATMOS_ALL));
+    cellCloudLayers->setAvailable (has ({GRB_CLOUD_TOT}, LV_CLOUD_LOW_LAYER)
+                         || has ({GRB_CLOUD_TOT}, LV_CLOUD_MID_LAYER)
+                         || has ({GRB_CLOUD_TOT}, LV_CLOUD_HIG_LAYER));
+    for (const FieldRow &row : fieldRows) {
+        const ForecastField &field = ForecastFields::all().at(row.index);
+        row.cell->setAvailable (has ({field.dataType}, field.levelType, field.levelValue));
+    }
     cellHumidRel->setAvailable (has ({GRB_HUMID_REL}, LV_ABOV_GND, 2));
     cellIsotherm0->setAvailable (has ({GRB_GEOPOT_HGT}, LV_ISOTHERM0));
     cellSnowDepth->setAvailable (has ({GRB_SNOW_DEPTH}));
@@ -636,11 +644,9 @@ void BoardPanel::updateAvailableRows ()
     cellCAPECIN->setAvailable (has ({GRB_CAPE, GRB_CIN}));
 
     bool altitude = false;
-    QLabel * const levels [GEOPOTsize] =
-            { &lb925, &lb850, &lb700, &lb600, &lb500, &lb400, &lb300, &lb200 };
     for (int i=0; i<GEOPOTsize; i++) {
         const bool b = has (altitudeTypes, LV_ISOBARIC, GEOPOThgt(i));
-        levels[i]->setVisible (b);
+        lbLevel[i].setVisible (b);
         altitude = altitude || b;
     }
     cellAltitude->setAvailable (altitude);
@@ -719,12 +725,25 @@ void BoardPanel::createInterface ()
     cellTempMinMax = new BoardPanelCell (mainFrame, mainFrameLay);
     cellRain = new BoardPanelCell (mainFrame, mainFrameLay);
     cellClouds = new BoardPanelCell (mainFrame, mainFrameLay);
+    cellCloudLayers = new BoardPanelCell (mainFrame, mainFrameLay);
     cellHumidRel = new BoardPanelCell (mainFrame, mainFrameLay);
     cellIsotherm0 = new BoardPanelCell (mainFrame, mainFrameLay);
     cellSnowDepth = new BoardPanelCell (mainFrame, mainFrameLay);
     // added by david
     cellReflect = new BoardPanelCell (mainFrame, mainFrameLay);
     cellCAPECIN = new BoardPanelCell (mainFrame, mainFrameLay);
+    for (size_t i=0; i<ForecastFields::all().size(); i++) {
+        const ForecastField &field = ForecastFields::all().at(i);
+        if (! field.isIn (ForecastField::PANEL))
+            continue;
+        BoardPanelCell *cell = new BoardPanelCell (mainFrame, mainFrameLay);
+        QLabel *value = new QLabel ("0");
+        hlay = newQHBoxLayout ();
+        hlay->addWidget(new QLabel(field.title()), 10, Qt::AlignRight);
+        hlay->addWidget(value, 0, Qt::AlignRight);
+        cell->setLayout(hlay);
+        fieldRows.push_back ({(int) i, cell, value});
+    }
     cellAltitude = new BoardPanelCell (mainFrame, mainFrameLay);
     cellWaves = new BoardPanelCell (mainFrame, mainFrameLay);
         
@@ -793,6 +812,11 @@ void BoardPanel::createInterface ()
         cellClouds->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
+        hlay->addWidget(new QLabel(tr("Low/mid/high clouds")), 10, Qt::AlignRight);
+        hlay->addWidget(&lbCloudLayers, 0, Qt::AlignRight);
+        cellCloudLayers->setLayout(hlay);
+
+    hlay = newQHBoxLayout ();
         hlay->addWidget(new QLabel(tr("Relative humidity")+" (2 m)"), 10, Qt::AlignRight);
         hlay->addWidget(&lbHumid, 0, Qt::AlignRight);
         cellHumidRel->setLayout(hlay);
@@ -827,14 +851,8 @@ void BoardPanel::createInterface ()
     //--------------------------
     QVBoxLayout *vlay = newQVBoxLayout ();
         vlay->addWidget (&lbAltTitle);
-        vlay->addWidget (&lb200);
-        vlay->addWidget (&lb300);
-        vlay->addWidget (&lb400);
-        vlay->addWidget (&lb500);
-        vlay->addWidget (&lb600);
-        vlay->addWidget (&lb700);
-        vlay->addWidget (&lb850);
-        vlay->addWidget (&lb925);
+        for (int i=GEOPOTsize-1; i>=0; i--)
+            vlay->addWidget (&lbLevel[i]);
         cellAltitude->setLayout (vlay);
 
 

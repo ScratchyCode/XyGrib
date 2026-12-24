@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 #include <QFile>
 
+#include "ForecastFields.h"
 #include "MenuBar.h"
 #include "Font.h"
 #include "Util.h"
@@ -102,6 +103,18 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                     tr("Quit"), "Ctrl+Q",
                     tr("Bye"), Util::pathIcon("exit"));
                 
+    // Same order as GEOPOTlevels
+    static const char *levelNames [GEOPOTsize] = {
+            QT_TR_NOOP("1000 hpa"), QT_TR_NOOP("925 hpa"), QT_TR_NOOP("850 hpa"),
+            QT_TR_NOOP("700 hpa"),  QT_TR_NOOP("600 hpa"), QT_TR_NOOP("500 hpa"),
+            QT_TR_NOOP("400 hpa"),  QT_TR_NOOP("300 hpa"), QT_TR_NOOP("250 hpa"),
+            QT_TR_NOOP("200 hpa") };
+    static const char *altitudeNames [GEOPOTsize] = {
+            QT_TR_NOOP("1000 hPa (≈ 110 m)"), QT_TR_NOOP("925 hPa (≈ 760 m)"),
+            QT_TR_NOOP("850 hPa (≈ 1460 m)"), QT_TR_NOOP("700 hPa (≈ 3000 m)"),
+            QT_TR_NOOP("600 hPa (≈ 4200 m)"), QT_TR_NOOP("500 hPa (≈ 5600 m)"),
+            QT_TR_NOOP("400 hPa (≈ 7200 m)"), QT_TR_NOOP("300 hPa (≈ 9200 m)"),
+            QT_TR_NOOP("250 hPa (≈ 10400 m)"), QT_TR_NOOP("200 hPa (≈ 11800 m)") };
     //======================================================================
     menuColorMap = new QMenu(tr("Weather map"));
     //======================================================================
@@ -122,6 +135,15 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
             acView_ReflectColors = addGroup (acView_GroupColorMap, menuColorMap, tr("Reflectivity"), "", "");
             acView_ThetaEColors = addGroup (acView_GroupColorMap, menuColorMap, tr("Theta-e"), "", tr("Equivalent potential temperature"));
         //--------------------------------
+        menuMoreData = new QMenu (tr("More data"));
+        for (const ForecastField &field : ForecastFields::all()) {
+            if (field.startsGroup)
+                menuMoreData->addSeparator();
+            acView_Fields.push_back (addGroup (acView_GroupColorMap, menuMoreData,
+                                               field.title(), "", ""));
+        }
+        menuColorMap->addMenu (menuMoreData);
+
         menuColorMap->addSeparator();
         acView_WindArrow = addActionCheck (menuColorMap, tr("Wind arrows"), "Ctrl+J",
                     tr("Show wind arrows"));
@@ -170,14 +192,8 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
             acAlt_GND_2m = addGroup (acAlt_GroupAltitude, menuAltitude, tr("2 m above ground"), "", "");
             acAlt_GND_3m = addGroup (acAlt_GroupAltitude, menuAltitude, tr("3 m above ground"), "", "");
             acAlt_GND_10m = addGroup (acAlt_GroupAltitude, menuAltitude, tr("10 m above ground"), "", "");
-            acAlt_925hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("925 hPa (≈ 760 m)"), "", "");
-            acAlt_850hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("850 hPa (≈ 1460 m)"), "", "");
-            acAlt_700hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("700 hPa (≈ 3000 m)"), "", "");
-            acAlt_600hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("600 hPa (≈ 4200 m)"), "", "");
-            acAlt_500hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("500 hPa (≈ 5600 m)"), "", "");
-            acAlt_400hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("400 hPa (≈ 7200 m)"), "", "");
-            acAlt_300hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("300 hPa (≈ 9200 m)"), "", "");
-            acAlt_200hpa = addGroup (acAlt_GroupAltitude, menuAltitude, tr("200 hPa (≈ 11800 m)"), "", "");
+            for (int i=0; i<GEOPOTsize; i++)
+                acAlt_hpa [i] = addGroup (acAlt_GroupAltitude, menuAltitude, tr(altitudeNames[i]), "", "");
             acAlt_Atmosphere = addGroup (acAlt_GroupAltitude, menuAltitude, tr("Atmosphere"), "", "");
     //======================================================================
     menuIsolines = new QMenu (tr("Isolines"));
@@ -218,14 +234,8 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         menuIsolines->addMenu (menuIsotherms);
         groupIsotherms = new ZeroOneActionGroup (menuIsotherms);
             acView_Isotherms_2m = addGroup (groupIsotherms, menuIsotherms, tr("2 m"), "", "");
-            acView_Isotherms_925hpa = addGroup (groupIsotherms, menuIsotherms, tr("925 hpa"), "", "");
-            acView_Isotherms_850hpa = addGroup (groupIsotherms, menuIsotherms, tr("850 hpa"), "", "");
-            acView_Isotherms_700hpa = addGroup (groupIsotherms, menuIsotherms, tr("700 hpa"), "", "");
-            acView_Isotherms_600hpa = addGroup (groupIsotherms, menuIsotherms, tr("600 hpa"), "", "");
-            acView_Isotherms_500hpa = addGroup (groupIsotherms, menuIsotherms, tr("500 hpa"), "", "");
-            acView_Isotherms_400hpa = addGroup (groupIsotherms, menuIsotherms, tr("400 hpa"), "", "");
-            acView_Isotherms_300hpa = addGroup (groupIsotherms, menuIsotherms, tr("300 hpa"), "", "");
-            acView_Isotherms_200hpa = addGroup (groupIsotherms, menuIsotherms, tr("200 hpa"), "", "");
+            for (int i=0; i<GEOPOTsize; i++)
+                acView_Isotherms_hpa [i] = addGroup (groupIsotherms, menuIsotherms, tr(levelNames[i]), "", "");
         menuIsotherms_Step = new QMenu(tr("Isotherms spacing (°C)"));
         groupIsotherms_Step = new QActionGroup(menuIsotherms_Step);
             acView_Isotherms_Step1 = addGroup (groupIsotherms_Step, menuIsotherms_Step, tr("1"), "", "");
@@ -239,14 +249,8 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         menuGeopotLine = new QMenu (tr("Geopotential altitude"));
         menuIsolines->addMenu (menuGeopotLine);
         acAlt_GroupGeopotLine = new ZeroOneActionGroup (menuGeopotLine);
-            acAlt_GeopotLine_925hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("925 hpa"), "", "");
-            acAlt_GeopotLine_850hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("850 hpa"), "", "");
-            acAlt_GeopotLine_700hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("700 hpa"), "", "");
-            acAlt_GeopotLine_600hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("600 hpa"), "", "");
-            acAlt_GeopotLine_500hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("500 hpa"), "", "");
-            acAlt_GeopotLine_400hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("400 hpa"), "", "");
-            acAlt_GeopotLine_300hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("300 hpa"), "", "");
-            acAlt_GeopotLine_200hpa = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr("200 hpa"), "", "");
+            for (int i=0; i<GEOPOTsize; i++)
+                acAlt_GeopotLine_hpa [i] = addGroup (acAlt_GroupGeopotLine, menuGeopotLine, tr(levelNames[i]), "", "");
             menuGeopotStep = new QMenu(tr("Geopotentials spacing (m)"));
             acAlt_GroupGeopotStep = new QActionGroup (menuGeopotStep);
                 acAlt_GeopotStep_1  = addGroup (acAlt_GroupGeopotStep, menuGeopotStep, tr("1"), "", "");
@@ -263,14 +267,8 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         menuLinesThetaE = new QMenu (tr("Theta-e (altitude)"));
         menuIsolines->addMenu (menuLinesThetaE);
         groupLinesThetaE = new ZeroOneActionGroup (menuLinesThetaE);
-            acView_LinesThetaE_925hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("925 hpa"), "", "");
-            acView_LinesThetaE_850hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("850 hpa"), "", "");
-            acView_LinesThetaE_700hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("700 hpa"), "", "");
-            acView_LinesThetaE_600hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("600 hpa"), "", "");
-            acView_LinesThetaE_500hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("500 hpa"), "", "");
-            acView_LinesThetaE_400hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("400 hpa"), "", "");
-            acView_LinesThetaE_300hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("300 hpa"), "", "");
-            acView_LinesThetaE_200hpa = addGroup (groupLinesThetaE, menuLinesThetaE, tr("200 hpa"), "", "");
+            for (int i=0; i<GEOPOTsize; i++)
+                acView_LinesThetaE_hpa [i] = addGroup (groupLinesThetaE, menuLinesThetaE, tr(levelNames[i]), "", "");
         menuLinesThetaE_Step = new QMenu(tr("Theta-e spacing (°C)"));
         groupLinesThetaE_Step = new QActionGroup(menuLinesThetaE_Step);
             acView_LinesThetaE_Step1 = addGroup (groupLinesThetaE_Step, menuLinesThetaE_Step, tr("1"), "", "");

@@ -583,7 +583,9 @@ bool Grib2Record::decodeIconField (gribfield *gfld)
             g2float &v = gfld->fld[k];
             if (! GribDataIsDef (v))
                 continue;
-            if (v < f.min || v > f.max)
+            if (v < f.min || v > f.max
+                    // written where it is not computed, along the borders
+                    || (f.dataType == GRB_CEILING && v == 0))
                 v = GRIB_NOTDEF;
             else if (f.scale != 1)
                 v *= f.scale;

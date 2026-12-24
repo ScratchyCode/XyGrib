@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "Util.h"
 #include "DataPointInfo.h"
+#include "ForecastFields.h"
 
 #include <cmath>
 
@@ -212,6 +213,10 @@ DataPointInfo::DataPointInfo (GriddedReader *reader,
         }
     }
     //-------------------------------------------------------------
+    for (const ForecastField &field : ForecastFields::all())
+        fieldValues.push_back (getValue (field.code()));
+
+    //-------------------------------------------------------------
     // Data in altitude
     //-----------------------------------------
     if (reader && reader->hasAltitudeData())
@@ -220,7 +225,7 @@ DataPointInfo::DataPointInfo (GriddedReader *reader,
         int P, i;
         for (i=0; i<GEOPOTsize; i++)
         {
-            P = GEOPOThgt(i);	// 925 850 700 600 500 400 300 200
+            P = GEOPOThgt(i);
             T = reader->getDateInterpolatedValue (DataCode(GRB_TEMP,LV_ISOBARIC,P), x,y,date);
             RH = reader->getDateInterpolatedValue (DataCode(GRB_HUMID_REL,LV_ISOBARIC,P), x,y,date);
             hThetae [i] = Therm::thetaEfromHR (T, P, RH);
@@ -263,6 +268,9 @@ DataPointInfo::DataPointInfo (GriddedReader *reader,
 //------------------------------------------------------------------
 float DataPointInfo::getDataValue (const DataCode &dtc) const
 {
+    const int field = ForecastFields::indexOf (dtc);
+    if (field >= 0)
+        return getFieldValue (field);
     switch (dtc.dataType) {
         case GRB_CAPE 		  : 
             return CAPEsfc;

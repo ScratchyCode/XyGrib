@@ -211,7 +211,11 @@ void MeteoTableWidget::createTable()
         int levelType  = gr->dtc.levelType;
         int levelValue = gr->dtc.levelValue;
         
-        if (dataType==GRB_PRV_WIND_XY2D) {
+        const ForecastField *field = ForecastFields::find (gr->dtc);
+        if (field != nullptr && field->isIn (ForecastField::TABLE)) {
+            addLine_Field (*field, lig++);
+        }
+        else if (dataType==GRB_PRV_WIND_XY2D) {
             Altitude alt (levelType, levelValue);
             addLine_Wind (alt, lig++);
         }
@@ -844,6 +848,33 @@ void MeteoTableWidget::addLine_Rain(int lig)
         else
             bgColor = Qt::white;
         addCell_content (txt, layout,lig,col, 1,1, bgColor);
+    }
+}
+//-----------------------------------------------------------------
+void MeteoTableWidget::addLine_Field (const ForecastField &field, int lig)
+{
+    const DataCode dtc = field.code ();
+    const int index = ForecastFields::indexOf (dtc);
+    int col = 0;
+    addCell_title_dataline (field.title (), true, lig,col);
+    col ++;
+    for (const DataPointInfo *pinfo : lspinfos)
+    {
+        const float v = pinfo->getFieldValue (index);
+        const QString txt = ForecastFields::format (dtc, v);
+        QColor bgColor = Qt::white;
+        if (GribDataIsDef(v)) {
+            // The colours of the map; where it has none the cell stays white.
+            const QRgb c = plotter->getDataCodeColor (dtc, v, true);
+            if (qAlpha (c) > 0)
+                bgColor = QColor (c);
+        }
+        if (field.dataType == GRB_CLOUD_TOT)
+            addCell_content (txt, layout,lig,col, 1,1, bgColor,
+                             MTABLE_CLOUD_CELL, GribDataIsDef(v) ? v : 0);
+        else
+            addCell_content (txt, layout,lig,col, 1,1, bgColor);
+        col ++;
     }
 }
 //-----------------------------------------------------------------

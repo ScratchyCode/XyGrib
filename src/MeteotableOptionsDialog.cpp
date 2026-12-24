@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QColorDialog>
 #include <QFontDialog>
 
+#include "ForecastFields.h"
 #include "MeteotableOptionsDialog.h"
 #include "DataQString.h"
 #include "Util.h"
@@ -273,6 +274,7 @@ void DialogMeteotableOptions::createDataLists()
     addData (tr("SkewT-LogP"), 	GRB_TEMP,LV_ATMOS_ALL,0, defaultvis,defaultpos++);
     //----------------------------------
     addData (tr("Wind")+" ("+tr("surface")+")", GRB_PRV_WIND_XY2D,LV_GND_SURF,0, defaultvis,defaultpos++);
+    addData (tr("Wind (1000 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,1000, defaultvis,defaultpos++);
     addData (tr("Wind (925 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,925, defaultvis,defaultpos++);
     addData (tr("Wind (850 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,850, defaultvis,defaultpos++);
     addData (tr("Wind (700 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,700, defaultvis,defaultpos++);
@@ -280,7 +282,9 @@ void DialogMeteotableOptions::createDataLists()
     addData (tr("Wind (500 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,500, defaultvis,defaultpos++);
     addData (tr("Wind (400 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,400, defaultvis,defaultpos++);
     addData (tr("Wind (300 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,300, defaultvis,defaultpos++);
+    addData (tr("Wind (250 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,250, defaultvis,defaultpos++);
     addData (tr("Wind (200 hPa)"), GRB_PRV_WIND_XY2D,LV_ISOBARIC,200, defaultvis,defaultpos++);
+    addData (tr("Temperature (1000 hPa)"), GRB_TEMP,LV_ISOBARIC,1000, defaultvis,defaultpos++);
     addData (tr("Temperature (925 hPa)"), GRB_TEMP,LV_ISOBARIC,925, defaultvis,defaultpos++);
     addData (tr("Temperature (850 hPa)"), GRB_TEMP,LV_ISOBARIC,850, defaultvis,defaultpos++);
     addData (tr("Temperature (700 hPa)"), GRB_TEMP,LV_ISOBARIC,700, defaultvis,defaultpos++);
@@ -288,7 +292,9 @@ void DialogMeteotableOptions::createDataLists()
     addData (tr("Temperature (500 hPa)"), GRB_TEMP,LV_ISOBARIC,500, defaultvis,defaultpos++);
     addData (tr("Temperature (400 hPa)"), GRB_TEMP,LV_ISOBARIC,400, defaultvis,defaultpos++);
     addData (tr("Temperature (300 hPa)"), GRB_TEMP,LV_ISOBARIC,300, defaultvis,defaultpos++);
+    addData (tr("Temperature (250 hPa)"), GRB_TEMP,LV_ISOBARIC,250, defaultvis,defaultpos++);
     addData (tr("Temperature (200 hPa)"), GRB_TEMP,LV_ISOBARIC,200, defaultvis,defaultpos++);
+    addData (tr("Theta-e (1000 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,1000, defaultvis,defaultpos++);
     addData (tr("Theta-e (925 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,925, defaultvis,defaultpos++);
     addData (tr("Theta-e (850 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,850, defaultvis,defaultpos++);
     addData (tr("Theta-e (700 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,700, defaultvis,defaultpos++);
@@ -296,7 +302,9 @@ void DialogMeteotableOptions::createDataLists()
     addData (tr("Theta-e (500 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,500, defaultvis,defaultpos++);
     addData (tr("Theta-e (400 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,400, defaultvis,defaultpos++);
     addData (tr("Theta-e (300 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,300, defaultvis,defaultpos++);
+    addData (tr("Theta-e (250 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,250, defaultvis,defaultpos++);
     addData (tr("Theta-e (200 hPa)"), GRB_PRV_THETA_E,LV_ISOBARIC,200, defaultvis,defaultpos++);
+    addData (tr("Relative humidity")+" (1000 hPa)", GRB_HUMID_REL,LV_ISOBARIC,1000, defaultvis,defaultpos++);
     addData (tr("Relative humidity")+" (925 hPa)", GRB_HUMID_REL,LV_ISOBARIC,925, defaultvis,defaultpos++);
     addData (tr("Relative humidity")+" (850 hPa)", GRB_HUMID_REL,LV_ISOBARIC,850, defaultvis,defaultpos++);
     addData (tr("Relative humidity")+" (700 hPa)", GRB_HUMID_REL,LV_ISOBARIC,700, defaultvis,defaultpos++);
@@ -304,7 +312,9 @@ void DialogMeteotableOptions::createDataLists()
     addData (tr("Relative humidity")+" (500 hPa)", GRB_HUMID_REL,LV_ISOBARIC,500, defaultvis,defaultpos++);
     addData (tr("Relative humidity")+" (400 hPa)", GRB_HUMID_REL,LV_ISOBARIC,400, defaultvis,defaultpos++);
     addData (tr("Relative humidity")+" (300 hPa)", GRB_HUMID_REL,LV_ISOBARIC,300, defaultvis,defaultpos++);
+    addData (tr("Relative humidity")+" (250 hPa)", GRB_HUMID_REL,LV_ISOBARIC,250, defaultvis,defaultpos++);
     addData (tr("Relative humidity")+" (200 hPa)", GRB_HUMID_REL,LV_ISOBARIC,200, defaultvis,defaultpos++);
+    addData (tr("Geopotential altitude")+" (1000 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,1000, defaultvis,defaultpos++);
     addData (tr("Geopotential altitude")+" (925 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,925, defaultvis,defaultpos++);
     addData (tr("Geopotential altitude")+" (850 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,850, defaultvis,defaultpos++);
     addData (tr("Geopotential altitude")+" (700 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,700, defaultvis,defaultpos++);
@@ -312,6 +322,7 @@ void DialogMeteotableOptions::createDataLists()
     addData (tr("Geopotential altitude")+" (500 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,500, defaultvis,defaultpos++);
     addData (tr("Geopotential altitude")+" (400 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,400, defaultvis,defaultpos++);
     addData (tr("Geopotential altitude")+" (300 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,300, defaultvis,defaultpos++);
+    addData (tr("Geopotential altitude")+" (250 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,250, defaultvis,defaultpos++);
     addData (tr("Geopotential altitude")+" (200 hPa)", GRB_GEOPOT_HGT,LV_ISOBARIC,200, defaultvis,defaultpos++);
     //----------------------------------
     addData (tr("Water temperature (surface)"),         GRB_WTMP,LV_GND_SURF,0, defaultvis,defaultpos++);
@@ -325,6 +336,11 @@ void DialogMeteotableOptions::createDataLists()
     type = GRB_PRV_WAV_PRIM; addData (tr("Waves")+": "+DataCodeStr::toString(type), type,LV_GND_SURF,0, defaultvis,defaultpos++);
     type = GRB_PRV_WAV_SCDY; addData (tr("Waves")+": "+DataCodeStr::toString(type), type,LV_GND_SURF,0, defaultvis,defaultpos++);
     type = GRB_WAV_WHITCAP_PROB; addData (tr("Waves")+": "+DataCodeStr::toString(type), type,LV_GND_SURF,0, defaultvis,defaultpos++);
+    //----------------------------------
+    for (const ForecastField &field : ForecastFields::all())
+        if (field.isIn (ForecastField::TABLE))
+            addData (field.title(), field.dataType,field.levelType,field.levelValue,
+                     defaultvis,defaultpos++);
     //----------------------------------
 
     updateListWidgetsItems ();

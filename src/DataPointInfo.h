@@ -19,6 +19,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef GRIBPOINTINFO_H
 #define GRIBPOINTINFO_H
 
+#include <vector>
+
 #include "GriddedReader.h"
 
 class DataPointInfo
@@ -29,6 +31,8 @@ class DataPointInfo
         bool isOk ()     const {return reader!=NULL;}
         
         float getDataValue (const DataCode &dtc) const;
+        // Value of a field of ForecastFields::all(), by its position there.
+        float getFieldValue (int index) const  {return fieldValues.at (index);}
         
         bool hasPressureMSL() const {return GribDataIsDef(pressureMSL);}
         bool hasTemp()     const {return GribDataIsDef(temp);}
@@ -125,7 +129,9 @@ class DataPointInfo
         float   compReflect;
         float   GUSTsfc;
 
-        // data at 925 850 700 600 500 400 300 200 hPa
+        // data at the levels of GEOPOTlevels
+        std::vector<float> fieldValues;     // as in ForecastFields::all()
+
         bool    hasAltitudeData;
         float  hThetae [GEOPOTsize];
         float  hGeopot [GEOPOTsize];

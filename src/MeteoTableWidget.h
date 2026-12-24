@@ -22,6 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QGridLayout>
 #include <QLabel>
 
+#include "ForecastFields.h"
 #include "GriddedPlotter.h"
 #include "DataPointInfo.h"
 #include "SkewT.h"
@@ -213,6 +214,7 @@ class MeteoTableWidget : public QWidget
         void  addLine_Current     (const Altitude &alt, int lig);
         void  addLine_Temperature (const Altitude &alt, uchar type, int lig);
         void  addLine_HumidRel    (const Altitude &alt, int lig);
+        void addLine_Field (const ForecastField &field, int lig);
         void  addLine_CloudCover  (int lig);
         void  addLine_Rain        (int lig);
         void  addLine_DewPoint    (const Altitude &alt, int lig);

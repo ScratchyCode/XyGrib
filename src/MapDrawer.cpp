@@ -196,6 +196,10 @@ void MapDrawer::setGeopotentialData (const DataCode &dtc)
     if (dtc.getAltitude().levelType == LV_ISOBARIC) {
         geopotentialData = dtc;
         switch (dtc.getAltitude().levelValue) {
+            case 1000:
+                geopotentialMin = -500;
+                geopotentialMax = 1000;
+                break;
             case 925:
                 geopotentialMin = 250;
                 geopotentialMax = 2000;
@@ -223,6 +227,10 @@ void MapDrawer::setGeopotentialData (const DataCode &dtc)
             case 300:
                 geopotentialMin = 7000;
                 geopotentialMax = 11000;
+                break;
+            case 250:
+                geopotentialMin = 8000;
+                geopotentialMax = 13000;
                 break;
             case 200:
                 geopotentialMin = 8000;

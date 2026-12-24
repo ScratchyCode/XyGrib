@@ -159,7 +159,7 @@ void SkewT::initFromGriddedReader (GriddedReader *reader, double lon, double lat
     QVector <int> allAlts;
     double rh, temp, dewp;
     allAlts <<1000<<975<<950<<925<<900<<875<<850<<825<<800
-                <<775<<750<<725<<700<<650<<600<<550<<500<<400<<300<<200<<100;
+                <<775<<750<<725<<700<<650<<600<<550<<500<<400<<300<<250<<200<<150<<100;
 
     foreach (int alt, allAlts) {
         GriddedRecord *rect = reader->getRecord (DataCode(GRB_TEMP,LV_ISOBARIC,alt), date);

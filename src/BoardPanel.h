@@ -19,6 +19,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef BOARDTOOLBAR_H
 #define BOARDTOOLBAR_H
 
+#include <vector>
+
 #include <QApplication>
 #include <QToolBar>
 #include <QScrollBar>
@@ -101,6 +103,7 @@ class BoardPanel : public QDockWidget
         BoardPanelCell *cellTempMinMax;
         BoardPanelCell *cellRain;
         BoardPanelCell *cellClouds;
+        BoardPanelCell *cellCloudLayers;
         BoardPanelCell *cellHumidRel;
         BoardPanelCell *cellIsotherm0;
         BoardPanelCell *cellSnowDepth;
@@ -111,6 +114,14 @@ class BoardPanel : public QDockWidget
 
         BoardPanelCell *cellWaterTemp;
         BoardPanelCell *cellWaves;
+
+        // One row for each field of ForecastFields with a place in the panel.
+        struct FieldRow {
+            int             index;      // in ForecastFields::all()
+            BoardPanelCell *cell;
+            QLabel         *value;
+        };
+        std::vector<FieldRow> fieldRows;
 
         QMenu    *menuPopup;
         
@@ -127,6 +138,7 @@ class BoardPanel : public QDockWidget
         QLabel     lbCurrentSpeed;
         QLabel     lbRain;
         QLabel     lbCloud;
+        QLabel     lbCloudLayers;
         QLabel     lbHumid;
         QLabel     lbDewPoint;
         QLabel     lbIsotherm0HGT;
@@ -141,14 +153,7 @@ class BoardPanel : public QDockWidget
         QLabel     lbWindTitle;
         QLabel     lbTempTitle;
         QLabel     lbAltTitle;
-        QLabel     lb925;
-        QLabel     lb850;
-        QLabel     lb700;
-        QLabel     lb600;
-        QLabel     lb500;
-        QLabel     lb400;
-        QLabel     lb300;	
-        QLabel     lb200;	
+        QLabel     lbLevel [GEOPOTsize];
         
         QLabel     lbWaterTemp;
         QLabel     lbWaves_sig;	

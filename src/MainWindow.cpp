@@ -32,6 +32,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProcess>
 
 #include "MainWindow.h"
+#include "ForecastFields.h"
 #include "MeteoTable.h"
 #include "POI_Editor.h"
 #include "Font.h"
@@ -44,6 +45,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "DialogDownloadMaps.h"
 #include "DataQString.h"
 //#include "CurveDrawer.h"
+
+//-------------------------------------------------
+// Settings of the isolines on the pressure levels, like showIsotherms_925hpa.
+static QString levelSetting (const char *name, int index)
+{
+    return QString ("%1_%2hpa").arg (name).arg (GEOPOThgt (index));
+}
 #include <queue>
 
 //-----------------------------------------------------------
@@ -134,27 +142,15 @@ void MainWindow::InitActionsStatus ()
     menuBar->acView_Isotherms_Labels->setChecked (Util::getSetting("showIsotherms_Labels", false).toBool());
     
     menuBar->acView_Isotherms_2m->setChecked (Util::getSetting("showIsotherms_2m", false).toBool());
-    menuBar->acView_Isotherms_925hpa->setChecked (Util::getSetting("showIsotherms_925hpa", false).toBool());
-    menuBar->acView_Isotherms_850hpa->setChecked (Util::getSetting("showIsotherms_850hpa", false).toBool());
-    menuBar->acView_Isotherms_700hpa->setChecked (Util::getSetting("showIsotherms_700hpa", false).toBool());
-    menuBar->acView_Isotherms_500hpa->setChecked (Util::getSetting("showIsotherms_600hpa", false).toBool());
-    menuBar->acView_Isotherms_500hpa->setChecked (Util::getSetting("showIsotherms_500hpa", false).toBool());
-    menuBar->acView_Isotherms_500hpa->setChecked (Util::getSetting("showIsotherms_400hpa", false).toBool());
-    menuBar->acView_Isotherms_300hpa->setChecked (Util::getSetting("showIsotherms_300hpa", false).toBool());
-    menuBar->acView_Isotherms_200hpa->setChecked (Util::getSetting("showIsotherms_200hpa", false).toBool());
+    for (int i=0; i<GEOPOTsize; i++)
+        menuBar->acView_Isotherms_hpa[i]->setChecked (Util::getSetting (levelSetting ("showIsotherms", i), false).toBool());
     //--------------------------------------------
     menuBar->setLinesThetaE_Step (Util::getSetting("linesThetaE_Step", 2).toDouble());
     terre->setLinesThetaE_Step (Util::getSetting("linesThetaE_Step", 2).toDouble());
     menuBar->acView_LinesThetaE_Labels->setChecked (Util::getSetting("showLinesThetaE_Labels", false).toBool());
     
-    menuBar->acView_LinesThetaE_925hpa->setChecked (Util::getSetting("showLinesThetaE_925hpa", false).toBool());
-    menuBar->acView_LinesThetaE_850hpa->setChecked (Util::getSetting("showLinesThetaE_850hpa", false).toBool());
-    menuBar->acView_LinesThetaE_700hpa->setChecked (Util::getSetting("showLinesThetaE_700hpa", false).toBool());
-    menuBar->acView_LinesThetaE_600hpa->setChecked (Util::getSetting("showLinesThetaE_600hpa", false).toBool());
-    menuBar->acView_LinesThetaE_500hpa->setChecked (Util::getSetting("showLinesThetaE_500hpa", false).toBool());
-    menuBar->acView_LinesThetaE_400hpa->setChecked (Util::getSetting("showLinesThetaE_400hpa", false).toBool());
-    menuBar->acView_LinesThetaE_300hpa->setChecked (Util::getSetting("showLinesThetaE_300hpa", false).toBool());
-    menuBar->acView_LinesThetaE_200hpa->setChecked (Util::getSetting("showLinesThetaE_200hpa", false).toBool());
+    for (int i=0; i<GEOPOTsize; i++)
+        menuBar->acView_LinesThetaE_hpa[i]->setChecked (Util::getSetting (levelSetting ("showLinesThetaE", i), false).toBool());
     //--------------------------------------------
     menuBar->acView_GribGrid->setChecked(Util::getSetting("showGribGrid", false).toBool());
     menuBar->acView_TemperatureLabels->setChecked(Util::getSetting("showTemperatureLabels", false).toBool());
@@ -743,6 +739,9 @@ void MainWindow::disableMenubarItems()
     menuBar->acView_ThinWindArrows->setEnabled(false);
 
     menuBar->acView_GustColors->setEnabled(false);
+    for (QAction *act : menuBar->acView_Fields)
+        act->setEnabled (false);
+    menuBar->menuMoreData->setEnabled (false);
 
     menuBar->acView_RainColors->setEnabled(false);
     menuBar->acView_RainColors->setEnabled(false);
@@ -761,40 +760,22 @@ void MainWindow::disableMenubarItems()
     menuBar->menuIsotherms0Step->setEnabled(false);
     //------------------------------------------------
     menuBar->acView_Isotherms_2m->setEnabled (false);
-    menuBar->acView_Isotherms_925hpa->setEnabled (false);
-    menuBar->acView_Isotherms_850hpa->setEnabled (false);
-    menuBar->acView_Isotherms_700hpa->setEnabled (false);
-    menuBar->acView_Isotherms_500hpa->setEnabled (false);
-    menuBar->acView_Isotherms_300hpa->setEnabled (false);
-    menuBar->acView_Isotherms_200hpa->setEnabled (false);
-    menuBar->acView_Isotherms_400hpa->setEnabled (false);
-    menuBar->acView_Isotherms_600hpa->setEnabled (false);
+    for (QAction *act : menuBar->acView_Isotherms_hpa)
+        act->setEnabled (false);
     menuBar->menuIsotherms->setEnabled (false);
     menuBar->acView_Isotherms_Labels->setEnabled (false);
     menuBar->menuIsotherms_Step->setEnabled (false);
 
     // Set altitude menus
-    menuBar->acAlt_GeopotLine_925hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_850hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_700hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_500hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_300hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_200hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_400hpa->setEnabled (false);
-    menuBar->acAlt_GeopotLine_600hpa->setEnabled (false);
+    for (QAction *act : menuBar->acAlt_GeopotLine_hpa)
+        act->setEnabled (false);
     menuBar->menuGeopotLine->setEnabled (false);
     menuBar->menuGeopotStep->setEnabled (false);
     menuBar->acAlt_GeopotLabels->setEnabled (false);
 
     // Theta-e menu
-    menuBar->acView_LinesThetaE_925hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_850hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_700hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_500hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_300hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_200hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_400hpa->setEnabled (false);
-    menuBar->acView_LinesThetaE_600hpa->setEnabled (false);
+    for (QAction *act : menuBar->acView_LinesThetaE_hpa)
+        act->setEnabled (false);
     menuBar->menuLinesThetaE->setEnabled (false);
     menuBar->menuLinesThetaE_Step->setEnabled (false);
     menuBar->acView_LinesThetaE_Labels->setEnabled (false);
@@ -828,6 +809,13 @@ void MainWindow::setMenubarItems()
 
     menuBar->menuColorMap->setEnabled (true);
     menuBar->menuIsolines->setEnabled (true);
+    for (size_t i=0; i<menuBar->acView_Fields.size(); i++) {
+        const ForecastField &field = ForecastFields::all().at(i);
+        if (plotter->hasData (field.dataType, field.levelType, field.levelValue)) {
+            menuBar->acView_Fields[i]->setEnabled (true);
+            menuBar->menuMoreData->setEnabled (true);
+        }
+    }
  
     if (plotter->hasDataType(GRB_TEMP)) menuBar->acView_TempColors->setEnabled(true);
 
@@ -867,7 +855,7 @@ void MainWindow::setMenubarItems()
     ok = plotter->hasDataType (GRB_PRECIP_TOT) || plotter->hasDataType (GRB_PRECIP_RATE);
     if (ok) menuBar->acView_RainColors->setEnabled( true);
 
-    if (plotter->hasDataType (GRB_CLOUD_TOT)) menuBar->acView_CloudColors->setEnabled(true);
+    if (plotter->hasData (GRB_CLOUD_TOT,LV_ATMOS_ALL,0)) menuBar->acView_CloudColors->setEnabled(true);
     if (plotter->hasDataType (GRB_HUMID_REL)) menuBar->acView_HumidColors->setEnabled(true);
 
     // DEW is only at LV_ABOV_GND 2 level
@@ -889,35 +877,22 @@ void MainWindow::setMenubarItems()
         menuBar->menuIsotherms0Step->setEnabled(true);
     }
     //------------------------------------------------
-    bool ok2,ok3,ok4,ok5,ok6,ok7,ok8,ok9,ok10,ok11;
-    ok2 = plotter->hasData (GRB_TEMP,LV_ABOV_GND,2);
-    if (ok2) menuBar->acView_Isotherms_2m->setEnabled (ok2);
-
-    ok3 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,925);
-    if (ok3) menuBar->acView_Isotherms_925hpa->setEnabled (ok3);
-
-    ok4 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,850);
-    if (ok4) menuBar->acView_Isotherms_850hpa->setEnabled (ok4);
-
-    ok5 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,700);
-    if (ok5) menuBar->acView_Isotherms_700hpa->setEnabled (ok5);
-
-    ok6 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,500);
-    if (ok6) menuBar->acView_Isotherms_500hpa->setEnabled (ok6);
-
-    ok7 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,300);
-    if (ok7) menuBar->acView_Isotherms_300hpa->setEnabled (ok7);
-
-    ok8 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,200);
-    if (ok8) menuBar->acView_Isotherms_200hpa->setEnabled (ok8);
-
-    ok9 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,400);
-    if (ok9) menuBar->acView_Isotherms_400hpa->setEnabled (ok9);
-
-    ok10 = plotter->hasData (GRB_TEMP,LV_ISOBARIC,600);
-    if (ok10) menuBar->acView_Isotherms_600hpa->setEnabled (ok10);
-
-    ok = ok2 || ok3 || ok4 || ok5 || ok6 || ok7 || ok8 || ok9 || ok10;
+    // Enable the levels that the file has; true if there is one.
+    auto enableLevels = [plotter] (int dataType, QAction * const *actions) {
+        bool found = false;
+        for (int i=0; i<GEOPOTsize; i++) {
+            if (plotter->hasData (dataType, LV_ISOBARIC, GEOPOThgt(i))) {
+                actions[i]->setEnabled (true);
+                found = true;
+            }
+        }
+        return found;
+    };
+    ok = enableLevels (GRB_TEMP, menuBar->acView_Isotherms_hpa);
+    if (plotter->hasData (GRB_TEMP,LV_ABOV_GND,2)) {
+        menuBar->acView_Isotherms_2m->setEnabled (true);
+        ok = true;
+    }
     if (ok) {
         menuBar->menuIsotherms->setEnabled (ok);
         menuBar->acView_Isotherms_Labels->setEnabled (ok);
@@ -925,31 +900,7 @@ void MainWindow::setMenubarItems()
     }
 
     // Set altitude menus
-    ok9 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,925);
-    if (ok9) menuBar->acAlt_GeopotLine_925hpa->setEnabled (ok9);
-
-    ok8 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,850);
-    if (ok8) menuBar->acAlt_GeopotLine_850hpa->setEnabled (ok8);
-
-    ok7 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,700);
-    if (ok7) menuBar->acAlt_GeopotLine_700hpa->setEnabled (ok7);
-
-    ok5 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,500);
-    if (ok5) menuBar->acAlt_GeopotLine_500hpa->setEnabled (ok5);
-
-    ok3 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,300);
-    if (ok3) menuBar->acAlt_GeopotLine_300hpa->setEnabled (ok3);
-
-    ok2 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,200);
-    if (ok2) menuBar->acAlt_GeopotLine_200hpa->setEnabled (ok2);
-
-    ok10 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,400);
-    if (ok10) menuBar->acAlt_GeopotLine_400hpa->setEnabled (ok10);
-
-    ok11 = plotter->hasData (GRB_GEOPOT_HGT,LV_ISOBARIC,600);
-    if (ok11) menuBar->acAlt_GeopotLine_600hpa->setEnabled (ok11);
-
-    ok = ok9 || ok8 || ok7 || ok5 || ok3 || ok2 || ok10 || ok11;
+    ok = enableLevels (GRB_GEOPOT_HGT, menuBar->acAlt_GeopotLine_hpa);
     if (ok) {
         menuBar->menuGeopotLine->setEnabled (ok);
         menuBar->menuGeopotStep->setEnabled (ok);
@@ -957,31 +908,7 @@ void MainWindow::setMenubarItems()
     }
 
     // Set Theta-e menus
-    ok3 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,925);
-    if (ok3) menuBar->acView_LinesThetaE_925hpa->setEnabled (ok3);
-
-    ok4 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,850);
-    if (ok4) menuBar->acView_LinesThetaE_850hpa->setEnabled (ok4);
-
-    ok5 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,700);
-    if (ok5) menuBar->acView_LinesThetaE_700hpa->setEnabled (ok5);
-
-    ok6 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,500);
-    if (ok6) menuBar->acView_LinesThetaE_500hpa->setEnabled (ok6);
-
-    ok7 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,300);
-    if (ok7) menuBar->acView_LinesThetaE_300hpa->setEnabled (ok7);
-
-    ok8 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,200);
-    if (ok8) menuBar->acView_LinesThetaE_200hpa->setEnabled (ok8);
-
-    ok9 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,400);
-    if (ok9) menuBar->acView_LinesThetaE_400hpa->setEnabled (ok9);
-
-    ok10 = plotter->hasData (GRB_PRV_THETA_E,LV_ISOBARIC,600);
-    if (ok10) menuBar->acView_LinesThetaE_600hpa->setEnabled (ok10);
-
-    ok = ok3 || ok4 || ok5 || ok6 || ok7 || ok8 || ok9 || ok10;
+    ok = enableLevels (GRB_PRV_THETA_E, menuBar->acView_LinesThetaE_hpa);
     if (ok) {
         menuBar->menuLinesThetaE->setEnabled (ok);
         menuBar->acView_LinesThetaE_Labels->setEnabled (ok);
@@ -1574,51 +1501,19 @@ void MainWindow::slotGroupLinesThetaE_Step ()
 void MainWindow::slotGroupIsotherms (QAction *ac)
 {
     Util::setSetting ("showIsotherms_2m", false, false);
-    Util::setSetting ("showIsotherms_925hpa", false, false);
-    Util::setSetting ("showIsotherms_850hpa", false, false);
-    Util::setSetting ("showIsotherms_700hpa", false, false);
-    Util::setSetting ("showIsotherms_600hpa", false, false);
-    Util::setSetting ("showIsotherms_500hpa", false, false);
-    Util::setSetting ("showIsotherms_400hpa", false, false);
-    Util::setSetting ("showIsotherms_300hpa", false);
+    for (int i=0; i<GEOPOTsize; i++)
+        Util::setSetting (levelSetting ("showIsotherms", i), false, i==GEOPOTsize-1);
     if (ac && ac->isChecked()) {
         Altitude alt;
-        Util::setSetting ("showIsotherms_200hpa", false, false);
         if (ac == menuBar->acView_Isotherms_2m) {
             alt = Altitude (LV_ABOV_GND,2);
             Util::setSetting ("showIsotherms_2m", true);
         }
-        else if (ac == menuBar->acView_Isotherms_925hpa) {
-            alt = Altitude (LV_ISOBARIC,925);
-            Util::setSetting ("showIsotherms_925hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_850hpa) {
-            alt = Altitude (LV_ISOBARIC,850);
-            Util::setSetting ("showIsotherms_850hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_700hpa) {
-            alt = Altitude (LV_ISOBARIC,700);
-            Util::setSetting ("showIsotherms_700hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_600hpa) {
-            alt = Altitude (LV_ISOBARIC,600);
-            Util::setSetting ("showIsotherms_600hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_500hpa) {
-            alt = Altitude (LV_ISOBARIC,500);
-            Util::setSetting ("showIsotherms_500hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_400hpa) {
-            alt = Altitude (LV_ISOBARIC,400);
-            Util::setSetting ("showIsotherms_400hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_300hpa) {
-            alt = Altitude (LV_ISOBARIC,300);
-            Util::setSetting ("showIsotherms_300hpa", true);
-        }
-        else if (ac == menuBar->acView_Isotherms_200hpa) {
-            alt = Altitude (LV_ISOBARIC,200);
-            Util::setSetting ("showIsotherms_200hpa", true);
+        for (int i=0; i<GEOPOTsize; i++) {
+            if (ac == menuBar->acView_Isotherms_hpa[i]) {
+                alt = Altitude (LV_ISOBARIC, GEOPOThgt(i));
+                Util::setSetting (levelSetting ("showIsotherms", i), true);
+            }
         }
         terre->setIsotherms_Altitude (alt);
         terre->setDrawIsotherms (true);
@@ -1631,47 +1526,15 @@ void MainWindow::slotGroupIsotherms (QAction *ac)
 //-------------------------------------------------
 void MainWindow::slotGroupLinesThetaE (QAction *ac)
 {
-    Util::setSetting ("showLinesThetaE_925hpa", false, false);
-    Util::setSetting ("showLinesThetaE_850hpa", false, false);
-    Util::setSetting ("showLinesThetaE_700hpa", false, false);
-    Util::setSetting ("showLinesThetaE_600hpa", false, false);
-    Util::setSetting ("showLinesThetaE_500hpa", false, false);
-    Util::setSetting ("showLinesThetaE_400hpa", false, false);
-    Util::setSetting ("showLinesThetaE_300hpa", false, false);
-    Util::setSetting ("showLinesThetaE_200hpa", false);
+    for (int i=0; i<GEOPOTsize; i++)
+        Util::setSetting (levelSetting ("showLinesThetaE", i), false, i==GEOPOTsize-1);
     if (ac && ac->isChecked()) {
         Altitude alt;
-        if (ac == menuBar->acView_LinesThetaE_925hpa) {
-            alt = Altitude (LV_ISOBARIC,925);
-            Util::setSetting ("showLinesThetaE_925hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_850hpa) {
-            alt = Altitude (LV_ISOBARIC,850);
-            Util::setSetting ("showLinesThetaE_850hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_700hpa) {
-            alt = Altitude (LV_ISOBARIC,700);
-            Util::setSetting ("showLinesThetaE_700hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_600hpa) {
-            alt = Altitude (LV_ISOBARIC,600);
-            Util::setSetting ("showLinesThetaE_600hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_500hpa) {
-            alt = Altitude (LV_ISOBARIC,500);
-            Util::setSetting ("showLinesThetaE_500hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_400hpa) {
-            alt = Altitude (LV_ISOBARIC,400);
-            Util::setSetting ("showLinesThetaE_400hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_300hpa) {
-            alt = Altitude (LV_ISOBARIC,300);
-            Util::setSetting ("showLinesThetaE_300hpa", true);
-        }
-        else if (ac == menuBar->acView_LinesThetaE_200hpa) {
-            alt = Altitude (LV_ISOBARIC,200);
-            Util::setSetting ("showLinesThetaE_200hpa", true);
+        for (int i=0; i<GEOPOTsize; i++) {
+            if (ac == menuBar->acView_LinesThetaE_hpa[i]) {
+                alt = Altitude (LV_ISOBARIC, GEOPOThgt(i));
+                Util::setSetting (levelSetting ("showLinesThetaE", i), true);
+            }
         }
         terre->setLinesThetaE_Altitude (alt);
         terre->setDrawLinesThetaE (true);
@@ -2108,7 +1971,10 @@ void MainWindow::setMenubarColorMapData (const DataCode &dtc, bool trigAction)
 {
     MenuBar  *mb = menuBar;
     QAction  *act = nullptr;
-    switch (dtc.dataType)
+    const int field = ForecastFields::indexOf (dtc);
+    if (field >= 0)
+        act = mb->acView_Fields.at (field);
+    else switch (dtc.dataType)
     {
         case GRB_WIND_GUST :
             act = mb->acView_GustColors;
@@ -2182,7 +2048,7 @@ preferedIsobaricLevel(int dataType, GriddedReader *reader)
 {
     DataCode dtc;
     dtc.set (GRB_TYPE_NOT_DEFINED, LV_TYPE_NOT_DEFINED, 0);
-    for (auto level : {925, 850, 700, 600, 500, 400, 300, 200 } ) {
+    for (auto level : {925, 850, 700, 600, 500, 400, 300, 250, 200, 1000 } ) {
         dtc.set (dataType, LV_ISOBARIC, level);
         if (reader->hasData(dtc))
             break;
@@ -2316,6 +2182,9 @@ void MainWindow::slot_GroupColorMap (QAction *act)
     //-----------------------------------
     else
         dtc.set (GRB_TYPE_NOT_DEFINED);
+    for (size_t i=0; i<mb->acView_Fields.size(); i++)
+        if (act == mb->acView_Fields[i])
+            dtc = ForecastFields::all().at(i).code();
 
     setMenubarAltitudeData (dtc);
     terre->setColorMapData (dtc);
@@ -2345,26 +2214,13 @@ void MainWindow::slot_GroupAltitude (QAction *act)
         dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ABOV_GND, 3);
     else if (act == mb->acAlt_GND_10m)
         dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ABOV_GND, 10);
-    else if (act == mb->acAlt_925hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 925);
-    else if (act == mb->acAlt_850hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 850);
-    else if (act == mb->acAlt_700hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 700);
-    else if (act == mb->acAlt_600hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 600);
-    else if (act == mb->acAlt_500hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 500);
-    else if (act == mb->acAlt_400hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 400);
-    else if (act == mb->acAlt_300hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 300);
-    else if (act == mb->acAlt_200hpa)
-        dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, 200);
     else if (act == mb->acAlt_Atmosphere)
         dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ATMOS_ALL, 0);
     else
         dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_TYPE_NOT_DEFINED, 0);
+    for (int i=0; i<GEOPOTsize; i++)
+        if (act == mb->acAlt_hpa[i])
+            dtcaltitude.set (GRB_TYPE_NOT_DEFINED, LV_ISOBARIC, GEOPOThgt(i));
 
     DataCode dctactual = terre->getColorMapData ();
     
@@ -2372,6 +2228,7 @@ void MainWindow::slot_GroupAltitude (QAction *act)
                   dtcaltitude.levelType, dtcaltitude.levelValue);
     
     setMenubarAltitudeData (dtc);
+    setMenubarColorMapData (dtc, false);    // a level can have its own entry
     terre->setColorMapData (dtc);
     if (colorScaleWidget && terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk()) {
         colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
@@ -2386,6 +2243,9 @@ void MainWindow::setMenubarAltitudeData (DataCode dtc)
     MenuBar  *mb = menuBar;
     GriddedReader *reader = terre->getGriddedPlotter()->getReader();
     
+    // the current one may have none of these altitudes (cloud layers)
+    if (QAction *checked = mb->acAlt_GroupAltitude->checkedAction ())
+        checked->setChecked (false);
     mb->acAlt_MSL->setEnabled (false);
     mb->acAlt_sigma995 ->setEnabled (false);
     mb->acAlt_GND ->setEnabled (false);
@@ -2393,19 +2253,16 @@ void MainWindow::setMenubarAltitudeData (DataCode dtc)
     mb->acAlt_GND_2m ->setEnabled (false);
     mb->acAlt_GND_3m ->setEnabled (false);
     mb->acAlt_GND_10m ->setEnabled (false);
-    mb->acAlt_925hpa ->setEnabled (false);
-    mb->acAlt_850hpa ->setEnabled (false);
-    mb->acAlt_700hpa ->setEnabled (false);
-    mb->acAlt_600hpa ->setEnabled (false);
-    mb->acAlt_500hpa ->setEnabled (false);
-    mb->acAlt_400hpa ->setEnabled (false);
-    mb->acAlt_300hpa ->setEnabled (false);
-    mb->acAlt_200hpa ->setEnabled (false);
+    for (QAction *act : mb->acAlt_hpa)
+        act->setEnabled (false);
     mb->acAlt_Atmosphere ->setEnabled (false);
 
     if (dtc.dataType == GRB_PRV_WIND_JET) {
         dtc.dataType = GRB_PRV_WIND_XY2D;
     }
+    // The heights of the pressure levels are not what the map shows.
+    if (dtc.dataType == GRB_GEOPOT_HGT)
+        return;
     std::set<Altitude> setalt = reader->getAllAltitudes (dtc.dataType);
     
     for (auto alt : setalt) {
@@ -2416,14 +2273,8 @@ void MainWindow::setMenubarAltitudeData (DataCode dtc)
         checkAltitude (LV_ABOV_GND,10, mb->acAlt_GND_10m, alt, dtc);
         checkAltitude (LV_MSL,0, mb->acAlt_MSL, alt, dtc);
         checkAltitude (LV_SIGMA,9950, mb->acAlt_sigma995, alt, dtc);
-        checkAltitude (LV_ISOBARIC,925, mb->acAlt_925hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,850, mb->acAlt_850hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,700, mb->acAlt_700hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,600, mb->acAlt_600hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,500, mb->acAlt_500hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,400, mb->acAlt_400hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,300, mb->acAlt_300hpa, alt, dtc);
-        checkAltitude (LV_ISOBARIC,200, mb->acAlt_200hpa, alt, dtc);
+        for (int i=0; i<GEOPOTsize; i++)
+            checkAltitude (LV_ISOBARIC,GEOPOThgt(i), mb->acAlt_hpa[i], alt, dtc);
         checkAltitude (LV_ATMOS_ALL,0, mb->acAlt_Atmosphere, alt, dtc);
     }
 }
@@ -2449,32 +2300,9 @@ void MainWindow::setMenuBarGeopotentialLines (
                 int  step )
 {
     MenuBar  *mb = menuBar; 
-    if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,925) && drawGeopot)
-        mb->acAlt_GeopotLine_925hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,850) && drawGeopot)
-        mb->acAlt_GeopotLine_850hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,700) && drawGeopot)
-        mb->acAlt_GeopotLine_700hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,600) && drawGeopot)
-        mb->acAlt_GeopotLine_600hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,500) && drawGeopot)
-        mb->acAlt_GeopotLine_500hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,400) && drawGeopot)
-        mb->acAlt_GeopotLine_400hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,300) && drawGeopot)
-        mb->acAlt_GeopotLine_300hpa->setChecked (true);
-    else if (dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,200) && drawGeopot)
-        mb->acAlt_GeopotLine_200hpa->setChecked (true);
-    else {
-        mb->acAlt_GeopotLine_925hpa->setChecked (false);
-        mb->acAlt_GeopotLine_850hpa->setChecked (false);
-        mb->acAlt_GeopotLine_700hpa->setChecked (false);
-        mb->acAlt_GeopotLine_600hpa->setChecked (false);
-        mb->acAlt_GeopotLine_500hpa->setChecked (false);
-        mb->acAlt_GeopotLine_400hpa->setChecked (false);
-        mb->acAlt_GeopotLine_300hpa->setChecked (false);
-        mb->acAlt_GeopotLine_200hpa->setChecked (false);
-    }
+    for (int i=0; i<GEOPOTsize; i++)
+        mb->acAlt_GeopotLine_hpa[i]->setChecked (drawGeopot
+                        && dtc.equals (GRB_GEOPOT_HGT,LV_ISOBARIC,GEOPOThgt(i)));
     switch (step) {
         case 1 :
             mb->acAlt_GeopotStep_1->setChecked (true); break;
@@ -2498,25 +2326,11 @@ void MainWindow::slot_GroupGeopotentialLines (QAction *act)
 {
     MenuBar  *mb = menuBar;
     DataCode dtc;
-    if (act == mb->acAlt_GeopotLine_925hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,925);
-    else if (act == mb->acAlt_GeopotLine_850hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,850);
-    else if (act == mb->acAlt_GeopotLine_700hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,700);
-    else if (act == mb->acAlt_GeopotLine_600hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,600);
-    else if (act == mb->acAlt_GeopotLine_500hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,500);
-    else if (act == mb->acAlt_GeopotLine_400hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,400);
-    else if (act == mb->acAlt_GeopotLine_300hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,300);
-    else if (act == mb->acAlt_GeopotLine_200hpa)
-        dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,200);
-    else
-        dtc.set (GRB_TYPE_NOT_DEFINED,LV_TYPE_NOT_DEFINED,0);
-    
+    dtc.set (GRB_TYPE_NOT_DEFINED,LV_TYPE_NOT_DEFINED,0);
+    for (int i=0; i<GEOPOTsize; i++)
+        if (act == mb->acAlt_GeopotLine_hpa[i])
+            dtc.set (GRB_GEOPOT_HGT,LV_ISOBARIC,GEOPOThgt(i));
+
     if (dtc.dataType != GRB_TYPE_NOT_DEFINED) {
         terre->setGeopotentialData (dtc);
         terre->setDrawGeopotential (act->isChecked());

@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include "MeteoTable.h"
+#include "ForecastFields.h"
 #include "GribPlot.h"
 #include "Util.h"
 #include "Settings.h"
@@ -489,8 +490,9 @@ int MeteoTableDialog::SYLK_addData_gen (SylkFile &slk, int lig,int col, DataCode
     //-----------------------------------------------------------------------
     // Data Type ; Altitude ; Unit
     //-----------------------------------------------------------------------
+    const bool isField = ForecastFields::find (dtc) != nullptr;
     slk.addCell (lig, col, DataCodeStr::toString_name(dtc));
-    slk.addCell (lig, col+1, AltitudeStr::toString(dtc.getAltitude()));
+    slk.addCell (lig, col+1, isField ? QString() : AltitudeStr::toString(dtc.getAltitude()));
     slk.addCell (lig, col+2, Util::getDataUnit(dtc));
         
 // 	DBG ("%d %s",dtc.dataType,qPrintable(DataCodeStr::toString(dtc.dataType)));
@@ -500,7 +502,10 @@ int MeteoTableDialog::SYLK_addData_gen (SylkFile &slk, int lig,int col, DataCode
         DataPointInfo *pinfo = *itp;
         float val = pinfo->getDataValue (dtc);
         QString txt = "";
-        if (GribDataIsDef(val)) {
+        if (GribDataIsDef(val) && isField) {
+            slk.addCell (lig, row, ForecastFields::format (dtc, val, false));
+        }
+        else if (GribDataIsDef(val)) {
             switch (dtc.dataType) {
                 case GRB_SNOW_CATEG   : 
                 case GRB_FRZRAIN_CATEG: 
