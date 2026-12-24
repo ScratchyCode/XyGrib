@@ -45,9 +45,9 @@ bytes of the file currently in flight.
 | NAM CONUS / CACBN / Pacific | yes | NOAA NOMADS |
 | WW3, GWAM | yes | wave fields, same host |
 | ICON (global) | yes | DWD open data, hourly; +180 h on 00/12Z runs, +120 h on 06/18Z runs |
-| ICON-EU | yes | DWD open data, hourly to +120 h |
+| ICON-EU | yes | DWD open data, hourly to +78 h, then every 3 h to +120 h; levels 1000 to 200 hPa and the fields of the "More data" tab |
 | ICON-D2 | yes | DWD open data, 2.2 km central Europe, runs every 3 h, hourly to +48 h; no 925 hPa level |
-| ICON-2I | yes | ItaliaMeteo/ARPAE open data, Italy and central Mediterranean on a regular 0.025 x 0.02 deg grid, runs 00/12Z, hourly to +72 h. One whole-domain file per parameter/level holds every forecast step (~85 MB per file), so there is no server-side crop; pressure levels are 500/700/850/925 hPa (upstream also publishes 250/1000 hPa, which the viewer does not display) |
+| ICON-2I | yes | ItaliaMeteo/ARPAE open data, Italy and central Mediterranean on a regular 0.025 x 0.02 deg grid, runs 00/12Z, hourly to +72 h. One whole-domain file per parameter/level holds every forecast step (~85 MB per file), so there is no server-side crop; the steps out of the selected days and interval are dropped after the download. Pressure levels 1000/925/850/700/500/250 hPa and the fields of the "More data" tab |
 | EWAM | yes | DWD open-data waves, Europe 0.05x0.1 deg, runs 00/12Z, hourly to +78 h |
 | CWAM | yes | DWD open-data waves, German Bight ~900 m, runs 00/12Z, hourly to +78 h |
 | ECMWF | yes | ECMWF open data 0.25 deg, runs 00/06/12/18Z; per-step files hold every public parameter (~100 MB), so fields are pulled individually via the `.index` byte-range descriptors |
@@ -72,6 +72,7 @@ lat/lon grid over Italy and the central Mediterranean, so no client-side resampl
 needed. The upstream tree stores one whole-domain GRIB2 file per parameter and level
 with every hourly forecast step already concatenated inside, so the provider requests
 one file per selected field and deduplicates URLs; it cannot crop by area or step.
+`ItaliaMeteoProvider::selectMessages()` then keeps the requested steps only.
 `GribRecord` normalizes centre-80 fields for the viewer: total cloud is moved from the
 surface to the whole-atmosphere level, CAPE/CIN multi-layer surface codes become
 surface fields, and isobaric geopotential (FI, m²/s²) is converted to geopotential

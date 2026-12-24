@@ -210,11 +210,11 @@ must land it where `findAppDataDir()` looks, or set the `appDataDir` setting.
 
 This is the actively-developed area. How it works:
 
-1. `DialogLoadGRIB::slotBtOK()` calls `FileLoaderGRIB::getGribFile(...)` with the
-   dialog's model string and parameter booleans.
-2. `getGribFile` → `buildLocalParams` (translates widget flags into
+1. `DialogLoadGRIB::requestParams()` translates the widgets into a
    `GribRequestParams`: `model`, `waveModel`, `cycle`, bbox, `resolution`, `interval`,
-   `days`, and the legacy single-letter `atmParams` / `waveParams` alphabet) →
+   `days`, and the `atmParams` / `waveParams` codes (single letters of the old broker,
+   words for the "More data" tab; see the comment in `GribProvider.h`).
+2. `DialogLoadGRIB::slotBtOK()` gives it to `FileLoaderGRIB::getGribFile(p)` →
    `startLocalDownload`.
 3. `startLocalDownload` asks a provider for the list of URLs, then `fetchNextLocalUrl`
    fetches them **one at a time, sequentially**, concatenating GRIB2 bodies (a GRIB2
@@ -251,6 +251,16 @@ handling.
 A new atmospheric provider registers in `atmosphericProviderFor`, a new wave
 provider in `waveProviderFor` — no other wiring needed.
 
+Optional overrides: `moreData(model)` (which boxes of the "More data" tab are
+enabled), `estimateSize(p)` (real size of whole-domain files, instead of a guess
+from the selected area), `selectMessages(body, p)` (drop what a file holds
+besides the request; ICON-2I steps).
+
+To add a field: its code in the provider's `paramsFor()` and `moreData()`, a label
+in `DialogLoadGRIB.cpp`, its decoding in `Grib2Record::decodeIconField()`, one line
+in `ForecastFields.cpp` (menu, data panel and weather table follow from it), its
+colours in `DataColors`. `tests/tst_forecastdata.cpp` checks URLs and decoding.
+
 Index-based providers (ECMWF) additionally override `buildIndexUrls` /
 `expandIndex`: the loader fetches the small descriptor files first (resolve
 phase, "Resolving field offsets…"), expands each into `GribRangeTask`
@@ -272,8 +282,8 @@ Data notes:
 |---|---|---|
 | GFS, NAM CONUS/CACBN/Pacific | NOAA NOMADS GRIB filter (server-side crop) | done |
 | WW3 | NOAA NOMADS (`filter_gfswave.pl`) | done. GWAM is **not** offered: NOMADS removed `filter_gwam.pl` in 2026-12 (every GWAM URL 404s at the web server); the reader still labels already-downloaded GWAM files (local model 199). |
-| ICON, ICON-EU, ICON-D2 | DWD open data `v1` native-icosahedral (+ libaec) | done — D2 runs 3-hourly, no 925 hPa |
-| ICON-2I | ItaliaMeteo/ARPAE `meteohub.agenziaitaliameteo.it` | done — `ItaliaMeteoProvider`: regular 0.025 x 0.02 deg Italy/central Mediterranean, runs 00/12Z, hourly to +72 h; one whole-domain file per parameter/level containing every step (~85 MB), so no crop and URLs deduplicate; pressure levels exposed are 500/700/850/925 hPa (upstream also has 250/1000, not displayed). `GribRecord` centre-80 branch converts FI m²/s²→gpm and normalizes CLCT/CAPE/CIN levels |
+| ICON, ICON-EU, ICON-D2 | DWD open data `v1` native-icosahedral (+ libaec) | done — D2 runs 3-hourly, no 925 hPa. ICON-EU also has the "More data" fields (`GribProvider::moreData`) and 1000/250 hPa; steps are 3-hourly after +78 h |
+| ICON-2I | ItaliaMeteo/ARPAE `meteohub.agenziaitaliameteo.it` | done — `ItaliaMeteoProvider`: regular 0.025 x 0.02 deg Italy/central Mediterranean, runs 00/12Z, hourly to +72 h; one whole-domain file per parameter/level containing every step (~85 MB), so no crop and URLs deduplicate; `selectMessages()` drops the steps not requested; pressure levels 1000/925/850/700/500/250 hPa; "More data" fields. `GribRecord` centre-80 branch converts FI m²/s²→gpm and normalizes CLCT/CAPE/CIN levels |
 | EWAM, CWAM | DWD open data `weather/maritime/wave_models/` (`.grib2.bz2`) | done — `DwdWaveProvider`; bzip2 unpacked in `FileLoaderGRIB` |
 | ECMWF | ECMWF open data `data.ecmwf.int/forecasts/...` | done — `EcmwfProvider`: 0.25 deg only; per-step files (~100 MB, all params) are pulled field-by-field via `.index` + HTTP byte ranges (two-phase resolve in `FileLoaderGRIB`); CCSDS via libaec; ECMWF-local parameter codes mapped centre-98-only in `Grib2Record` with unit rescaling (precip m→kg/m², cloud fraction→%) |
 | Arpege, Arpege-EU, Arome 0.025° | Météo-France "API Ciblée" WCS (`public-api.meteofrance.fr`) | done — `MeteoFranceProvider`: free-account API key entered via the download dialog's **API keys...** button (setting `mfApiKey`, sent as `apikey` query param). Catalogue-driven: `GetCapabilities` is the index; only coverage ids that exist are requested, so name-vocabulary drift degrades to skipped fields, not 404s. **Untested against a live authenticated response** — first real download with a valid key is the acceptance test; pressure-subset unit (Pa vs hPa) is the most likely fix point. |

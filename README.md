@@ -19,6 +19,8 @@ Changes in version 1.3.0 (release candidate)
     to +72 h). Upstream serves one whole-domain file per parameter and
     level containing every forecast step (~85 MB per file), so downloads
     are not cropped and large selections can be hundreds of megabytes.
+  - ICON-EU and ICON-2I also have a "More data" tab: weather type, cloud
+    layers, snow limit, lightning, supercells, radiation and others.
   - EWAM, CWAM: DWD open-data wave models (bzip2-compressed, unpacked on
     the fly)
   - ECMWF: the ECMWF open-data archive; only the requested fields are

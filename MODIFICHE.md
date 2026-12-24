@@ -1,6 +1,41 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Dati nuovi di ICON-EU e ICON-2I
+Finestra di download, scheda "Altri dati". Sono spenti all'inizio, perché ogni
+voce aggiunge molti megabyte; la dimensione stimata è in fondo alla finestra.
+
+| Dato | ICON-EU | ICON-2I |
+|---|---|---|
+| Tipo di tempo (nebbia, pioggia, neve, temporale...) | sì | sì |
+| Nubi basse, medie e alte | sì | sì |
+| Base delle nubi | sì | |
+| Punto di rugiada, temperatura del suolo | sì | sì |
+| Temperatura minima e massima | sì | |
+| Radiazione solare (diretta e diffusa insieme) | sì | sì |
+| Limite delle nevicate, neve caduta | sì | sì |
+| Neve tonda | | sì |
+| Potenziale di fulmini | sì | sì |
+| Supercelle (indice SDI, elicità), wind shear 0-6 km | | sì |
+| Vapore acqueo nella colonna d'aria | sì | sì |
+
+- Livelli in quota di 1000 e 250 hPa, per entrambi i modelli.
+- ICON-EU: attivati i livelli in quota, il sondaggio (Skew-T), l'isoterma 0 °C e
+  il CIN. Il DWD li pubblica, ma nella finestra erano spenti.
+- ICON-2I: ogni file contiene tutte le ore fino a +72. Ora si conservano solo i
+  giorni e l'intervallo scelti, così il file salvato è più piccolo e leggero.
+- Dove si vedono: menu "Mappa meteo", "Altri dati"; pannello di sinistra; tabella
+  meteo (le righe nuove si aggiungono con il pulsante "Opzioni").
+- Non inclusi: flussi di calore e di quantità di moto, suolo in profondità,
+  deflusso, campi costanti e livelli interni del modello, immagini satellitari
+  simulate. XyGrib non ha un modo utile di mostrarli.
+
 ## Difetti corretti
+- **ICON, ICON-EU e ICON-D2** erano disegnati su una griglia di 1 grado (circa
+  100 km), qualunque fosse il modello. Ora hanno la loro risoluzione: 0,125,
+  0,0625 e 0,02 gradi. Con poca memoria la griglia diventa meno fitta.
+- ICON globale: l'isoterma 0 °C si poteva scegliere ma non veniva scaricata.
+- Blocco del programma aprendo alcuni file con dati satellitari.
+- Le impostazioni delle isoterme a 600 e 400 hPa cambiavano quelle a 500 hPa.
 - **OpenGL** (menu Opzioni, resta "beta" e spento all'inizio): vento senza
   colori, temperatura nera, Antartide tagliata. Il risultato ora è uguale alla
   mappa classica.
