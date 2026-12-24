@@ -30,6 +30,24 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 DialogLoadGRIB *globalDial;
 
+// Tab "More data", in this order. Codes: see GribProvider::moreData().
+static const struct { const char *code; const char *label; } moreDataLabels [] = {
+    { "weather",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Weather type") },
+    { "cloudlayers", QT_TRANSLATE_NOOP("DialogLoadGRIB", "Low, middle and high clouds") },
+    { "ceiling",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Cloud ceiling") },
+    { "dew",         QT_TRANSLATE_NOOP("DialogLoadGRIB", "Dew point (2 m)") },
+    { "tminmax",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Minimum and maximum temperature") },
+    { "tground",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Surface temperature") },
+    { "sun",         QT_TRANSLATE_NOOP("DialogLoadGRIB", "Solar radiation") },
+    { "snowlimit",   QT_TRANSLATE_NOOP("DialogLoadGRIB", "Snow limit") },
+    { "snowfall",    QT_TRANSLATE_NOOP("DialogLoadGRIB", "Snowfall (water)") },
+    { "graupel",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Snow pellets (water)") },
+    { "lightning",   QT_TRANSLATE_NOOP("DialogLoadGRIB", "Lightning potential") },
+    { "supercell",   QT_TRANSLATE_NOOP("DialogLoadGRIB", "Supercells (index, updraft helicity)") },
+    { "shear",       QT_TRANSLATE_NOOP("DialogLoadGRIB", "Wind shear (0-6 km)") },
+    { "vapour",      QT_TRANSLATE_NOOP("DialogLoadGRIB", "Water vapour (column)") },
+};
+
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *parent,
                         double x0, double y0, double x1, double y1)
@@ -122,7 +140,6 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
     connect(chkPressure, SIGNAL(stateChanged(int)), this,  SLOT(slotParameterUpdated()));
     connect(chkRain, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
     connect(chkCloud, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
-    // connect(chkCloudLayers, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
     connect(chkTemp, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
     connect(chkHumid, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
     connect(chkIsotherm0, SIGNAL(stateChanged(int)), this,  SLOT(slotParameterUpdated()));
@@ -137,16 +154,14 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
     connect(chkReflectivity, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     connect(chkGUSTsfc, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
     
-    connect(chkAltitude_All, SIGNAL(stateChanged(int)), this, SLOT(slotAltitude_All()));
-    connect(chkAltitude200, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude300, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude400, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude500, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude600, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude700, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude850, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude925, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
+    connect(chkAltitude_All, SIGNAL(clicked()), this, SLOT(slotAltitude_All()));
+    for (QCheckBox *box : altitudeBoxes)
+        connect(box, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
     connect(chkAltitude_SkewT, SIGNAL(stateChanged(int)), this, SLOT(slotAltSkew()));
+
+    connect(chkMoreData_All, SIGNAL(clicked()), this, SLOT(slotMoreData_All()));
+    for (const MoreData &data : moreData)
+        connect(data.box, SIGNAL(stateChanged(int)), this, SLOT(slotParameterUpdated()));
     
     connect(chkWaveSig, SIGNAL(stateChanged(int)),this, SLOT(slotParameterUpdated()));
     connect(chkWaveSwell, SIGNAL(stateChanged(int)),this, SLOT(slotParameterUpdated()));
@@ -155,34 +170,42 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotAltitude_All ()
 {
-    bool check = chkAltitude_All->isChecked ();
-    chkAltitude200->setChecked (check);
-    chkAltitude300->setChecked (check);
-    chkAltitude400->setChecked (check);
-    chkAltitude500->setChecked (check);
-    chkAltitude600->setChecked (check);
-    chkAltitude700->setChecked (check);
-    chkAltitude850->setChecked (check);
-    chkAltitude925->setChecked (check);
+    const bool check = chkAltitude_All->isChecked ();
+    for (QCheckBox *box : altitudeBoxes)
+        box->setChecked (check && box->isEnabled ());
+}
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::slotMoreData_All ()
+{
+    const bool check = chkMoreData_All->isChecked ();
+    for (const MoreData &data : moreData)
+        data.box->setChecked (check && data.box->isEnabled ());
+}
+//-------------------------------------------------------------------------------
+// Offers the data of the selected model, with the choice made for them before.
+void DialogLoadGRIB::updateMoreData ()
+{
+    const QStringList available = FileLoaderGRIB::moreData (cbModel->currentText ());
+    for (MoreData &data : moreData) {
+        if (data.box->isEnabled ())
+            data.wanted = data.box->isChecked ();
+        const bool enable = available.contains (data.code);
+        const bool wanted = data.wanted;
+        data.box->setEnabled (enable);
+        data.box->setChecked (enable && wanted);
+    }
+    chkMoreData_All->setEnabled (! available.isEmpty ());
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotAltSelections()
 // individual altitude selection boxes need to be mutually exclusive
 // with skewt selection box
 {
-     if ( chkAltitude200->isChecked()
-          || chkAltitude300->isChecked()
-          || chkAltitude400->isChecked()
-          || chkAltitude500->isChecked()
-          || chkAltitude600->isChecked()
-          || chkAltitude700->isChecked()
-          || chkAltitude850->isChecked()
-          || chkAltitude925->isChecked()
-             )
-    {
-        chkAltitude_SkewT->setChecked(false);
+    for (QCheckBox *box : altitudeBoxes) {
+        if (box->isChecked())
+            chkAltitude_SkewT->setChecked(false);
     }
-     slotParameterUpdated();
+    slotParameterUpdated();
 
 }
 void DialogLoadGRIB::slotAltSkew()
@@ -191,15 +214,8 @@ void DialogLoadGRIB::slotAltSkew()
 {
     if (chkAltitude_SkewT->isChecked())
     {
-        chkAltitude200->setChecked(false);
-        chkAltitude300->setChecked(false);
-        chkAltitude400->setChecked(false);
-        chkAltitude500->setChecked(false);
-        chkAltitude600->setChecked(false);
-        chkAltitude700->setChecked(false);
-        chkAltitude850->setChecked(false);
-        chkAltitude925->setChecked(false);
-        chkAltitude_All->setChecked(false);
+        for (QCheckBox *box : altitudeBoxes)
+            box->setChecked(false);
     }
     slotParameterUpdated();
 
@@ -347,7 +363,6 @@ void DialogLoadGRIB::saveParametersSettings ()
     h.insert("downloadPressure", pressure);
     h.insert("downloadRain",  rain);
     h.insert("downloadCloud", cloud);
-    h.insert("downloadCloudLayers", cloudLayers);
     h.insert("downloadTemp",  temp);
     h.insert("downloadHumid", humid);
     h.insert("downloadIsotherm0", isotherm0);
@@ -364,6 +379,7 @@ void DialogLoadGRIB::saveParametersSettings ()
 //	Util::setSetting("downloadSUNSDsfc", SUNSDsfc);
     
     h.insert("downloadAltitudeData200",  chkAltitude200->isChecked());
+    h.insert("downloadAltitudeData250",  chkAltitude250->isChecked());
     h.insert("downloadAltitudeData300",  chkAltitude300->isChecked());
     h.insert("downloadAltitudeData400",  chkAltitude400->isChecked());
     h.insert("downloadAltitudeData500",  chkAltitude500->isChecked());
@@ -371,7 +387,12 @@ void DialogLoadGRIB::saveParametersSettings ()
     h.insert("downloadAltitudeData700",  chkAltitude700->isChecked());
     h.insert("downloadAltitudeData850",  chkAltitude850->isChecked());
     h.insert("downloadAltitudeData925",  chkAltitude925->isChecked());
+    h.insert("downloadAltitudeData1000",  chkAltitude1000->isChecked());
     h.insert("downloadSkewtData",  chkAltitude_SkewT->isChecked());
+
+    for (const MoreData &data : moreData)
+        h.insert("downloadMore_"+data.code,
+                 data.box->isEnabled() ? data.box->isChecked() : data.wanted);
     
     h.insert("downoadWaveSig",  chkWaveSig->isChecked());
     h.insert("downloadWaveSwell",  chkWaveSwell->isChecked());
@@ -438,8 +459,6 @@ void DialogLoadGRIB::updateParameters ()
     pressure = chkPressure->isChecked();
     rain     = chkRain->isChecked();
     cloud    = chkCloud->isChecked();
-    cloudLayers    = false;
-//     cloudLayers    = chkCloudLayers->isChecked();
     temp     = chkTemp->isChecked();
     humid    = chkHumid->isChecked();
     isotherm0    = chkIsotherm0->isChecked();
@@ -459,6 +478,59 @@ void DialogLoadGRIB::updateParameters ()
 }
 
 //-------------------------------------------------------------------------------
+// The choices of the dialog, for the providers (codes: see GribRequestParams).
+//-------------------------------------------------------------------------------
+GribRequestParams DialogLoadGRIB::requestParams () const
+{
+    GribRequestParams p;
+    p.model      = atmosphericModel;
+    p.waveModel  = waveModel;
+    p.cycle      = cycle;
+    p.x0 = xmin;  p.x1 = xmax;
+    p.y0 = ymin;  p.y1 = ymax;
+    p.resolution = resolution;
+    p.interval   = interval;
+    p.days       = days;
+
+    const auto addAtm = [&p] (bool selected, const QString &code) {
+        if (selected)
+            p.atmParams << code;
+    };
+    addAtm (wind,         "W");
+    addAtm (pressure,     "P");
+    addAtm (rain,         "R");
+    addAtm (cloud,        "C");
+    addAtm (temp,         "T");
+    addAtm (humid,        "H");
+    addAtm (isotherm0,    "I");
+    addAtm (snowDepth,    "S");
+    addAtm (snowCateg,    "s");
+    addAtm (frzRainCateg, "Z");
+    addAtm (CAPEsfc,      "c");
+    addAtm (CINsfc,       "i");
+    addAtm (reflectivity, "r");
+    addAtm (GUSTsfc,      "G");
+    addAtm (chkAltitude200->isChecked(),  "2");
+    addAtm (chkAltitude250->isChecked(),  "250");
+    addAtm (chkAltitude300->isChecked(),  "3");
+    addAtm (chkAltitude400->isChecked(),  "4");
+    addAtm (chkAltitude500->isChecked(),  "5");
+    addAtm (chkAltitude600->isChecked(),  "6");
+    addAtm (chkAltitude700->isChecked(),  "7");
+    addAtm (chkAltitude850->isChecked(),  "8");
+    addAtm (chkAltitude925->isChecked(),  "9");
+    addAtm (chkAltitude1000->isChecked(), "1000");
+    addAtm (chkAltitude_SkewT->isChecked(), "skewt");
+    for (const MoreData &data : moreData)
+        addAtm (data.box->isChecked(), data.code);
+
+    if (chkWaveSig->isChecked())    p.waveParams << "s";
+    if (chkWaveSwell->isChecked())  p.waveParams << "H" << "D" << "P";
+    if (chkWaveWind->isChecked())   p.waveParams << "h" << "d" << "p";
+    return p;
+}
+
+//-------------------------------------------------------------------------------
 // sets allowed meta data values in dialog and activates relevent parameter choices
 //-------------------------------------------------------------------------------
 // Shows the source-specific note for the selected atmospheric model. DWD
@@ -475,7 +547,7 @@ void DialogLoadGRIB::updateSourceNote ()
     const bool icon2i  = (m == "ICON-2I");
     lblSourceNote->setVisible (dwdIcon || icon2i);
     if (icon2i)
-        lblSourceNote->setText (tr("Note: ItaliaMeteo publishes ICON-2I as one whole-domain file per parameter and level, containing every hourly forecast step to +72 h (roughly 85 MB per file). Downloads are not cropped to the zone; humidity also fetches 2 m temperature (relative humidity is derived from specific humidity), and selecting a pressure level fetches all five pressure fields (T, U, V, RH, geopotential) separately, so large selections can be hundreds of megabytes."));
+        lblSourceNote->setText (tr("Note: ItaliaMeteo publishes one file of about 85 MB, with the whole area and every hour to +72 h, for each parameter and level; an altitude level takes five of them. They are downloaded whole, then only the days and the interval selected here are kept."));
     else if (dwdIcon)
         lblSourceNote->setText (tr("Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - large areas or long horizons simply take longer. The zone box only crops providers that subset server-side (NOMADS, Météo-France, ECMWF)."));
 }
@@ -870,7 +942,7 @@ void DialogLoadGRIB::slotAtmModelSettings()
         cbResolution->addItems(QStringList()<< "0.06");
         cbResolution->setEnabled(false);
         cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
+        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5");
         ind = Util::getSetting("downloadIndNbDays", 4).toInt();
         ind = Util::inRange(ind, 0, cbDays->count()-1);
         cbDays->setCurrentIndex(ind);
@@ -900,6 +972,8 @@ void DialogLoadGRIB::slotAtmModelSettings()
         chkHumid->setEnabled(true);
         chkRain->setEnabled(true);
         chkSnowDepth->setEnabled(true);
+        chkIsotherm0->setEnabled(true);
+        chkCINsfc->setEnabled(true);
 
         chkAltitude200->setEnabled(true);
         chkAltitude300->setEnabled(true);
@@ -916,23 +990,7 @@ void DialogLoadGRIB::slotAtmModelSettings()
         // deactivate unvalid parameters
         chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
         chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
         chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(false); chkAltitude500->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(false); chkAltitude700->setChecked(false);
-        chkAltitude850->setEnabled(false); chkAltitude850->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-        chkAltitude_All->setEnabled(false); chkAltitude_All->setChecked(false);
-        chkAltitude_SkewT->setEnabled(false); chkAltitude_SkewT->setChecked(false);
-
-
     }
     else if (amod == "ICON-D2")
     {
@@ -1013,10 +1071,11 @@ void DialogLoadGRIB::slotAtmModelSettings()
         cbDays->setCurrentIndex(ind);
         ind = 0;
         cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1");
+        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6");
         cbInterval->setMinimumWidth(0);
-        cbInterval->setCurrentIndex(0);
-        cbInterval->setEnabled(false);
+        ind = Util::getSetting("downloadIndInterval", 0).toInt();
+        ind = Util::inRange(ind, 0, cbInterval->count()-1);
+        cbInterval->setCurrentIndex(ind);
         ind = 0;
         cbRunCycle->clear();
         cbRunCycle->insertItem(ind++, tr("Last"), "last");
@@ -1036,9 +1095,7 @@ void DialogLoadGRIB::slotAtmModelSettings()
         chkIsotherm0->setEnabled(true);
         chkSnowDepth->setEnabled(true);
 
-        // ICON-2I publishes 250/500/700/850/925/1000 hPa; the app only
-        // displays levels that GribReader accepts, so 200/300/400/600 are
-        // unavailable and 500/700/850/925 are offered.
+        // ICON-2I publishes 250/500/700/850/925/1000 hPa (250 and 1000: below)
         chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
         chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
         chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
@@ -1235,6 +1292,14 @@ void DialogLoadGRIB::slotAtmModelSettings()
         setWaveSelectors();
     }
 
+    const bool has1000and250 = (amod == "ICON-EU" || amod == "ICON-2I");
+    for (QCheckBox *box : { chkAltitude1000, chkAltitude250 }) {
+        box->setEnabled(has1000and250);
+        if (! has1000and250)
+            box->setChecked(false);
+    }
+    updateMoreData ();
+
     // propagate the change
     slotParameterUpdated ();
 
@@ -1325,15 +1390,47 @@ void DialogLoadGRIB::setWaveSelectors ()
     cbInterval->setMinimumWidth (0);
 }
 //-------------------------------------------------------------------------------
+// "All" is checked when every box available is.
+static void updateAllBox (QCheckBox *all, const QList<QCheckBox *> &boxes)
+{
+    int available = 0, checked = 0;
+    for (const QCheckBox *box : boxes) {
+        if (box->isEnabled ()) {
+            available ++;
+            if (box->isChecked ())
+                checked ++;
+        }
+    }
+    all->setChecked (available > 0 && checked == available);
+}
+//-------------------------------------------------------------------------------
+static QString formatSize (double bytes)
+{
+    const double kb = bytes / 1024.0;
+    if (kb <= 100)
+        return QString("%1 KB").arg(kb,0,'f',2);
+    if (kb <= 1024)
+        return QString("%1 KB").arg(kb,0,'f',1);
+    if (kb <= 1024*1024)
+        return QString("%1 MB").arg(kb/1024.0,0,'f',1);
+    return QString("%1 GB").arg(kb/1024.0/1024.0,0,'f',1);
+}
+//-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotParameterUpdated ()
 {
     // propage the change
     updateParameters();
 
+    updateAllBox (chkAltitude_All, altitudeBoxes);
+    QList<QCheckBox *> moreDataBoxes;
+    for (const MoreData &data : moreData)
+        moreDataBoxes << data.box;
+    updateAllBox (chkMoreData_All, moreDataBoxes);
+
     // then start to calculate the size of the request
 
     // number of points according to atmospheric resolution
-    int npts = (int) (  ceil(fabs(xmax-xmin)/resolution)
+    qint64 npts = (qint64) (  ceil(fabs(xmax-xmin)/resolution)
                        * ceil(fabs(ymax-ymin)/resolution) );
 
 
@@ -1344,7 +1441,6 @@ void DialogLoadGRIB::slotParameterUpdated ()
     int nbWind  = wind     ?  2*nbrec : 0;
     int nbRain  = rain     ?  nbrec-1 : 0;
     int nbCloud = cloud    ?  nbrec-1 : 0;
-    int nbCloudLayers = cloudLayers  ?  nbrec-1 : 0;
     int nbTemp  = temp     ?  nbrec   : 0;
     int nbHumid = humid    ?  nbrec   : 0;
     int nbIsotherm0 = isotherm0    ?  nbrec   : 0;
@@ -1361,7 +1457,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
 //    int nbSUNSDsfc  = SUNSDsfc ?  nbrec : 0;
     
     int head = 179;
-    int estimate = 0;
+    qint64 estimate = 0;
     int nbits;  // this can vary when c3 packing is used. Average numbers are used here
     
     nbits = 12;
@@ -1381,7 +1477,6 @@ void DialogLoadGRIB::slotParameterUpdated ()
 
     nbits = 7;
     estimate += nbCloud*(head+24+(nbits*npts)/8+2 );
-    estimate += 9*nbCloudLayers*(head+(nbits*npts)/8+2 );
 
     nbits = 8;
     estimate += nbSnowDepth*(head+(nbits*npts)/8+2 );
@@ -1406,14 +1501,8 @@ void DialogLoadGRIB::slotParameterUpdated ()
 //    estime += nbSUNSDsfc*(head+(nbits*npts)/8+2 );
 
     int nbalt = 0;
-    if (chkAltitude200->isChecked()) nbalt++;
-    if (chkAltitude300->isChecked()) nbalt++;
-    if (chkAltitude400->isChecked()) nbalt++;
-    if (chkAltitude500->isChecked()) nbalt++;
-    if (chkAltitude600->isChecked()) nbalt++;
-    if (chkAltitude700->isChecked()) nbalt++;
-    if (chkAltitude850->isChecked()) nbalt++;
-    if (chkAltitude925->isChecked()) nbalt++;
+    for (const QCheckBox *box : altitudeBoxes)
+        if (box->isChecked()) nbalt++;
 
     nbits = 12;
     if (atmosphericModel == "ECMWF")
@@ -1425,31 +1514,29 @@ void DialogLoadGRIB::slotParameterUpdated ()
     if (chkAltitude_SkewT->isChecked())
     {
         if (atmosphericModel == "GFS") nbskewt = 70;
-        if (atmosphericModel == "ICON") nbskewt = 26;
-        if (atmosphericModel == "ICON-2I") nbskewt = 10;
         if (atmosphericModel == "Arpege") nbskewt = 66;
         estimate += nbrec*nbskewt*(head+(nbits*npts)/8+2 );
     }
     // keep a record of the atmosphere estimate. if 0 nothing was selected
-    int atmEstimate = estimate;
+    qint64 atmEstimate = estimate;
 
     // and now the wave estimate
     // recalculate number of points based on which model is used
     if (waveModel == "WW3") // 0.5 deg
     {
-        npts = (int) (  ceil(fabs(xmax-xmin)/0.5)
+        npts = (qint64) (  ceil(fabs(xmax-xmin)/0.5)
                                * ceil(fabs(ymax-ymin)/0.5) );
         nbrec = (int) fmin(8,days)*24/interval +1;
     }
     if (waveModel == "EWAM") // 0.1 x 0.05 deg
     {
-        npts = (int) (  ceil(fabs(xmax-xmin)/0.05)
+        npts = (qint64) (  ceil(fabs(xmax-xmin)/0.05)
                                * ceil(fabs(ymax-ymin)/0.1) );
         nbrec = (int) fmin(4,days)*24/interval +1;
     }
     if (waveModel == "CWAM") // German Bight, ~0.01 deg
     {
-        npts = (int) (  ceil(fabs(xmax-xmin)/0.01)
+        npts = (qint64) (  ceil(fabs(xmax-xmin)/0.01)
                                * ceil(fabs(ymax-ymin)/0.015) );
         nbrec = (int) fmin(3,days)*24/interval +1;
     }
@@ -1483,23 +1570,35 @@ void DialogLoadGRIB::slotParameterUpdated ()
 
     }
 
-    int wavEstimate = estimate - atmEstimate;
+    qint64 wavEstimate = estimate - atmEstimate;
     // reduce wave estimate due to land overlapping by average of 40%
     wavEstimate = wavEstimate * 0.6;
-    // now adjusted estimate is
-    estimate = atmEstimate + wavEstimate;
+    // now adjusted estimate is, with packing ~ 65%
+    // (the size of the files is known better for some models)
+    GribSizeEstimate atmSize;
+    QString sizeNote;
+    if (FileLoaderGRIB::estimateSize (requestParams (), atmSize)) {
+        atmEstimate = atmSize.download;
+        estimate = atmEstimate + qint64 (wavEstimate * 0.65);
+        if (atmSize.file < atmSize.download)
+            sizeNote += tr(" (saved file: ≃ %1)").arg (formatSize (
+                            atmSize.file + wavEstimate * 0.65));
+        // The reader makes the grid of ICON coarser beyond a third of the memory.
+        const double available = Util::physicalMemory () / 3;
+        if (atmSize.memory > available)
+            sizeNote += (atmSize.adaptsToMemory
+                ? tr(" - NOTE: too much for the memory of this computer in full "
+                     "detail (%1 once open), the grid will be coarser. Select "
+                     "fewer data or days, or a longer interval.")
+                : tr(" - NOTE: %1 of memory needed once open, a lot for this "
+                     "computer. Select fewer data or days, or a longer interval."))
+                        .arg (formatSize (atmSize.memory));
+    }
+    else {
+        estimate = (atmEstimate + wavEstimate) * 0.65;
+    }
 
-    // adjust for packing ~ 65%
-    estimate = estimate * 0.65;
-
-    double estKB = estimate/1024.0;	// size in kb
-    QString ssz;
-    if (estKB <= 100)
-        ssz = QString("%1 KB").arg(estKB,0,'f',2);
-    else if (estKB <= 1024)
-        ssz = QString("%1 KB").arg(estKB,0,'f',1);
-    else
-        ssz = QString("%1 MB").arg(estKB/1024.0,0,'f',1);
+    QString ssz = formatSize (estimate) + sizeNote;
 
     // Providers serving native unstructured grids or global index files
     // cannot crop server-side: say so instead of silently delivering the
@@ -1554,28 +1653,7 @@ void DialogLoadGRIB::slotBtOK()
             this,  SLOT(slotGribMessage(QString)));
     connect(loadgrib, SIGNAL(signalGribStartLoadData()),
             this,  SLOT(slotGribStartLoadData()));
-    loadgrib->getGribFile (atmosphericModel,
-                    xmin, xmax, ymin, ymax,
-                    resolution, interval, days, cycle,
-                    wind, pressure, rain, cloud, temp, humid, isotherm0,
-                    snowDepth, snowCateg, frzRainCateg,
-                    CAPEsfc, CINsfc, reflectivity,
-                    chkAltitude200->isChecked(),
-                    chkAltitude300->isChecked(),
-                    chkAltitude400->isChecked(),
-                    chkAltitude500->isChecked(),
-                    chkAltitude600->isChecked(),
-                    chkAltitude700->isChecked(),
-                    chkAltitude850->isChecked(),
-                    chkAltitude925->isChecked(),
-                    chkAltitude_SkewT->isChecked(),
-                    GUSTsfc,
-                    waveModel,
-                    chkWaveSig->isChecked(),
-                    chkWaveSwell->isChecked(),
-                    chkWaveWind->isChecked()
-
-                );
+    loadgrib->getGribFile (requestParams ());
 }
 
 //-------------------------------------------------------------------------------
@@ -1745,8 +1823,6 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     assert(chkRain);
     chkCloud     = new QCheckBox(tr("Cloud cover")+" ("+tr("total")+")");
     assert(chkCloud);
-    chkCloudLayers     = new QCheckBox(tr("Cloud cover")+" ("+tr("layers")+")");
-    assert(chkCloudLayers);
     chkTemp     = new QCheckBox(tr("Temperature (2 m)"));
     assert(chkTemp);
     chkHumid    = new QCheckBox(tr("Relative humidity (2 m)"));
@@ -1780,7 +1856,6 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     chkPressure->setChecked(Util::getSetting("downloadPressure", true).toBool());
     chkRain->setChecked    (Util::getSetting("downloadRain", true).toBool());
     chkCloud->setChecked   (Util::getSetting("downloadCloud", true).toBool());
-    chkCloudLayers->setChecked   (Util::getSetting("downloadCloudLayers", true).toBool());
     chkTemp->setChecked    (Util::getSetting("downloadTemp", true).toBool());
     chkHumid->setChecked   (Util::getSetting("downloadHumid", true).toBool());
     chkIsotherm0->setChecked  (Util::getSetting("downloadIsotherm0", true).toBool());
@@ -1796,6 +1871,9 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     chkGUSTsfc->setChecked  (Util::getSetting("downloadGUSTsfc", true).toBool());
 //    chkSUNSDsfc->setChecked (Util::getSetting("downloadSUNSDsfc", false).toBool());
     //----------------------------------------------------------------
+    chkAltitude1000  = new QCheckBox ("1000 "+tr("mb"));
+    assert (chkAltitude1000);
+    chkAltitude1000->setChecked  (Util::getSetting("downloadAltitudeData1000", false).toBool());
     chkAltitude925  = new QCheckBox ("925 "+tr("mb"));
     assert (chkAltitude925);
     chkAltitude925->setChecked  (Util::getSetting("downloadAltitudeData925", false).toBool());
@@ -1822,6 +1900,9 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     chkAltitude300  = new QCheckBox ("300 "+tr("mb"));
     assert (chkAltitude300);
     chkAltitude300->setChecked  (Util::getSetting("downloadAltitudeData300", false).toBool());
+    chkAltitude250  = new QCheckBox ("250 "+tr("mb"));
+    assert (chkAltitude250);
+    chkAltitude250->setChecked  (Util::getSetting("downloadAltitudeData250", false).toBool());
     chkAltitude200  = new QCheckBox ("200 "+tr("mb"));
     assert (chkAltitude200);
     chkAltitude200->setChecked  (Util::getSetting("downloadAltitudeData200", false).toBool());
@@ -1832,11 +1913,22 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
 
     chkAltitude_All = new QCheckBox (tr("All"));
     assert (chkAltitude_All);
-    chkAltitude_All->setChecked  (
-              chkAltitude200->isChecked() && chkAltitude300->isChecked() && chkAltitude400->isChecked() 
-           && chkAltitude500->isChecked() && chkAltitude600->isChecked() && chkAltitude700->isChecked() 
-           && chkAltitude850->isChecked() && chkAltitude925->isChecked()
-        );
+    altitudeBoxes << chkAltitude1000 << chkAltitude925 << chkAltitude850
+                  << chkAltitude700 << chkAltitude600 << chkAltitude500
+                  << chkAltitude400 << chkAltitude300 << chkAltitude250
+                  << chkAltitude200;
+    //----------------------------------------------------------------
+    // More data
+    //----------------------------------------------------------------
+    for (const auto &label : moreDataLabels) {
+        MoreData data;
+        data.code   = label.code;
+        data.box    = new QCheckBox (tr(label.label));
+        data.wanted = Util::getSetting("downloadMore_"+data.code, false).toBool();
+        data.box->setEnabled (false);           // see updateMoreData()
+        moreData << data;
+    }
+    chkMoreData_All = new QCheckBox (tr("All"));
     //----------------------------------------------------------------
     // Waves
     //----------------------------------------------------------------
@@ -1986,6 +2078,23 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
         tgrid->addWidget( chkFrzRainCateg , lig++, col, Qt::AlignLeft);
     tabWidget->addTab (ftmp, tr("Surface Data"));
     //-------------------------------------------
+    // More data TAB
+    //-------------------------------------------
+    ftmp = new QFrame (this);
+    tgrid = new QGridLayout (ftmp);
+    tgrid->setContentsMargins (4,2,4,2);
+    tgrid->setSpacing (2);
+    tgrid->addWidget (new QLabel (
+            tr("Published by ICON-EU and ICON-2I, not all of them by both models.")),
+            0, 0, 1, 2);
+    {
+        const int nbrows = (moreData.size() + 1) / 2;
+        for (int i=0; i < moreData.size(); i++)
+            tgrid->addWidget (moreData.at(i).box, 1 + i%nbrows, i/nbrows, Qt::AlignLeft);
+        tgrid->addWidget (chkMoreData_All, 1 + nbrows, 0, Qt::AlignLeft);
+    }
+    tabWidget->addTab (ftmp, tr("More Data"));
+    //-------------------------------------------
     // Altitude TAB
     //-------------------------------------------
     tabbox = new QWidget (ftmp);
@@ -2007,15 +2116,8 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
         QGridLayout *gtmp = new QGridLayout (fgrid);
         assert (gtmp);
         gtmp->setContentsMargins (0,0,0,0);
-            gtmp->addWidget (chkAltitude925, 0,0);
-            gtmp->addWidget (chkAltitude850, 0,1);
-            gtmp->addWidget (chkAltitude700, 0,2);
-            gtmp->addWidget (chkAltitude600, 0,3);
-            
-            gtmp->addWidget (chkAltitude400, 1,0);
-            gtmp->addWidget (chkAltitude500, 1,1);
-            gtmp->addWidget (chkAltitude300, 1,2);
-            gtmp->addWidget (chkAltitude200, 1,3);
+            for (int i=0; i < altitudeBoxes.size(); i++)
+                gtmp->addWidget (altitudeBoxes.at(i), i/5, i%5);
         tlay->addWidget (fgrid);
         addSeparator (tlay, 'V'); 
         tlay->addWidget (chkAltitude_All);
@@ -2067,6 +2169,7 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     }
     //-------------------------
     labelMsg = new QLabel();
+    labelMsg->setWordWrap(true);
     lay->addWidget( labelMsg );
     //-------------------------
     addSeparator (lay, 'H');

@@ -24,6 +24,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSet>
 #include <QTime>
 #include <QTimeZone>
+#include <QtEndian>
+
+#include <cstring>
+
+// Last forecast hour of a run.
+static const int LAST_HOUR = 72;
 
 //---------------------------------------------------------------------------
 ItaliaMeteoProvider::ItaliaMeteoProvider ()
@@ -82,9 +88,20 @@ QDateTime ItaliaMeteoProvider::resolveRun (const QString& requested)
 }
 
 //---------------------------------------------------------------------------
-// Translate the dialog's single-letter parameter alphabet to ICON-2I's
-// upstream parameter directories. Letters with no upstream equivalent
-// (snow/freezing-rain categories, reflectivity) are dropped.
+QStringList ItaliaMeteoProvider::moreData (const QString& model) const
+{
+    if (! supportsModel (model))
+        return QStringList ();
+    return QStringList () << "weather" << "cloudlayers" << "dew" << "tground"
+                          << "snowlimit" << "snowfall" << "graupel"
+                          << "lightning" << "supercell" << "shear"
+                          << "vapour" << "sun";
+}
+
+//---------------------------------------------------------------------------
+// Translate the parameters of the dialog (see GribRequestParams) to ICON-2I's
+// upstream parameter directories. Those with no upstream equivalent
+// (snow/freezing-rain categories, reflectivity, ...) are dropped.
 //---------------------------------------------------------------------------
 QList<ItaliaMeteoProvider::ParamSpec> ItaliaMeteoProvider::paramsFor (
         const GribRequestParams& p)
@@ -127,12 +144,43 @@ QList<ItaliaMeteoProvider::ParamSpec> ItaliaMeteoProvider::paramsFor (
     if (a.contains ("i"))   add ("CIN_ML", 0, "atmML-0");
     if (a.contains ("G"))   add ("VMAX_10M", 0, "heightAboveGround-10");
 
+    if (a.contains ("weather"))   add ("WW", 0, "surface-0");
+    if (a.contains ("cloudlayers")) {
+        add ("CLCL", 0, "isobaricLayer-800");
+        add ("CLCM", 0, "isobaricLayer-400");
+        add ("CLCH", 0, "isobaricLayer-0");
+    }
+    if (a.contains ("dew"))       add ("TD_2M", 0, "heightAboveGround-2");
+    if (a.contains ("tground"))   add ("T_G", 0, "surface-0");
+    if (a.contains ("snowlimit")) add ("SNOWLMT", 0, "isothermZero-0");
+    if (a.contains ("snowfall")) {
+        add ("SNOW_GSP", 0, "surface-0");
+        add ("SNOW_CON", 0, "surface-0");
+    }
+    if (a.contains ("graupel"))   add ("GRAU_GSP", 0, "surface-0");
+    if (a.contains ("lightning")) add ("LPI", 0, "surface-0");
+    if (a.contains ("supercell")) {
+        add ("SDI_2", 0, "surface-0");
+        add ("UH_MAX", 0, "heightAboveSeaLayer-2000");
+    }
+    if (a.contains ("shear")) {
+        add ("WSHEAR_U", 0, "heightAboveGroundLayer-6000");
+        add ("WSHEAR_V", 0, "heightAboveGroundLayer-6000");
+    }
+    if (a.contains ("vapour"))    add ("TQV", 0, "surface-0");
+    if (a.contains ("sun")) {
+        add ("ASWDIR_S", 0, "surface-0");
+        add ("ASWDIFD_S", 0, "surface-0");
+    }
+
     // Pressure levels exposed by the dialog that ICON-2I actually publishes.
     QList<int> fullLevels;
+    if (a.contains ("250")) fullLevels << 250;
     if (a.contains ("5")) fullLevels << 500;
     if (a.contains ("7")) fullLevels << 700;
     if (a.contains ("8")) fullLevels << 850;
     if (a.contains ("9")) fullLevels << 925;
+    if (a.contains ("1000")) fullLevels << 1000;
 
     for (int i = 0; i < fullLevels.size (); i++) {
         const int hpa = fullLevels.at (i);
@@ -144,20 +192,110 @@ QList<ItaliaMeteoProvider::ParamSpec> ItaliaMeteoProvider::paramsFor (
         add ("FI", hpa, tag);
     }
 
-    // Skew-T only consumes temperature and relative humidity. Request those
-    // at every published level XyGrib can load, including 1000 hPa which has
-    // no altitude checkbox in the dialog.
+    // The sounding uses temperature, humidity and wind on every level, and the
+    // values near the ground.
     if (a.contains ("skewt")) {
-        const int skewLevels[] = { 1000, 925, 850, 700, 500 };
-        for (size_t i = 0; i < sizeof (skewLevels) / sizeof (skewLevels[0]); i++) {
-            const int hpa = skewLevels[i];
+        for (int hpa : { 1000, 925, 850, 700, 500, 250 }) {
             const QString tag = QString ("isobaricInhPa-%1").arg (hpa);
             add ("T", hpa, tag);
             add ("RELHUM", hpa, tag);
+            add ("U", hpa, tag);
+            add ("V", hpa, tag);
         }
+        add ("PS", 0, "surface-0");
+        add ("T_2M", 0, "heightAboveGround-2");
+        add ("TD_2M", 0, "heightAboveGround-2");
     }
 
     return out;
+}
+
+//---------------------------------------------------------------------------
+// One uncompressed message per hour, all of the same size.
+//---------------------------------------------------------------------------
+bool ItaliaMeteoProvider::estimateSize (const GribRequestParams& p,
+                                        GribSizeEstimate& size) const
+{
+    const qint64 points = 761 * 761;
+    const qint64 messageSize = points * 2 + 207;
+    const qint64 nbFiles = paramsFor (p).size ();
+    const qint64 nbKept  = qMin (p.days * 24, LAST_HOUR) / qMax (p.interval, 1) + 1;
+    size = GribSizeEstimate ();
+    size.download = nbFiles * (LAST_HOUR + 1) * messageSize;
+    size.file     = nbFiles * nbKept * messageSize;
+    size.memory   = nbFiles * nbKept * points * qint64 (sizeof (float));
+    return true;
+}
+
+//---------------------------------------------------------------------------
+// Forecast hour of a GRIB2 message: end of the period for an accumulation, a
+// mean or an extreme. -1 when it can't be read.
+//---------------------------------------------------------------------------
+static qint64 forecastHour (const uchar* msg, qint64 length)
+{
+    // Octets first..first+6 of a section: year (2), month, day, h, min, s.
+    const auto dateAt = [] (const uchar* s) {
+        return QDateTime (QDate (qFromBigEndian<quint16> (s), s[2], s[3]),
+                          QTime (s[4], s[5], s[6]), QTimeZone::utc ());
+    };
+
+    QDateTime reference;
+    qint64 pos = 16;                                // after section 0
+    while (pos + 5 <= length - 4) {
+        const uchar* s = msg + pos;
+        const qint64 size = qFromBigEndian<quint32> (s);
+        if (size < 5 || size > length - 4 - pos)
+            return -1;
+        if (s[4] == 1 && size >= 19) {
+            reference = dateAt (s + 12);
+        }
+        else if (s[4] == 4 && size >= 22) {
+            const int product = qFromBigEndian<quint16> (s + 7);
+            if (product == 8 || product == 11) {    // over a period
+                const qint64 end = (product == 8) ? 34 : 37;
+                if (size < end + 7)
+                    return -1;
+                const QDateTime endTime = dateAt (s + end);
+                if (! reference.isValid () || ! endTime.isValid ())
+                    return -1;
+                return reference.secsTo (endTime) / 3600;
+            }
+            if (product != 0 && product != 1)
+                return -1;
+            const quint32 time = qFromBigEndian<quint32> (s + 18);
+            switch (s[17]) {
+                case 0:  return time / 60;
+                case 1:  return time;
+                default: return -1;
+            }
+        }
+        pos += size;
+    }
+    return -1;
+}
+
+//---------------------------------------------------------------------------
+QByteArray ItaliaMeteoProvider::selectMessages (const QByteArray& body,
+                                                const GribRequestParams& p) const
+{
+    const int lastHour = p.days * 24;
+    if (lastHour >= LAST_HOUR && p.interval <= 1)
+        return body;
+
+    QByteArray kept;
+    const uchar* data = reinterpret_cast<const uchar*> (body.constData ());
+    qint64 pos = 0;
+    while (pos + 16 <= body.size ()) {
+        const qint64 length = qint64 (qFromBigEndian<quint64> (data + pos + 8));
+        if (memcmp (data + pos, "GRIB", 4) != 0 || data[pos + 7] != 2
+            || length < 16 || length > body.size () - pos)
+            return body;                            // not as expected: keep all
+        const qint64 hour = forecastHour (data + pos, length);
+        if (hour < 0 || (hour <= lastHour && hour % qMax (p.interval, 1) == 0))
+            kept.append (body.constData () + pos, length);
+        pos += length;
+    }
+    return kept;
 }
 
 //---------------------------------------------------------------------------

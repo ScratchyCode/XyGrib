@@ -20,9 +20,12 @@ get_target_property(XYGRIB_TEST_LIBS xygribcore LINK_LIBRARIES)
 
 xygrib_test(tst_mapdata)
 xygrib_test(tst_rendering)
+xygrib_test(tst_forecastdata)
 
 add_test(NAME mapdata COMMAND tst_mapdata)
 set_tests_properties(mapdata PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_test(NAME forecastdata COMMAND tst_forecastdata)
 
 # The same drawing tests at 100 % and on a high density screen.
 add_test(NAME rendering COMMAND tst_rendering)

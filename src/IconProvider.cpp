@@ -126,14 +126,25 @@ QDateTime IconProvider::resolveRun (const QString& requested,
 }
 
 //---------------------------------------------------------------------------
-// Translate the dialog's single-letter parameter alphabet to DWD v1 names.
-// Letters with no v1 equivalent (0C isotherm, categorical snow/freezing rain,
-// CIN, reflectivity) are deliberately dropped rather than producing 404s.
+QStringList IconProvider::moreData (const QString& model) const
+{
+    if (model != "ICON-EU")
+        return QStringList ();
+    return QStringList () << "weather" << "cloudlayers" << "ceiling" << "dew"
+                          << "tminmax" << "tground" << "snowlimit"
+                          << "snowfall" << "lightning" << "vapour" << "sun";
+}
+
+//---------------------------------------------------------------------------
+// Translate the parameters of the dialog (see GribRequestParams) to DWD v1
+// names. Those with no v1 equivalent (categorical snow/freezing rain,
+// reflectivity, ...) are deliberately dropped rather than producing 404s.
 //---------------------------------------------------------------------------
 QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams& p)
 {
     QList<ParamSpec> out;
     const QStringList& a = p.atmParams;
+    const bool isEU = (p.model == "ICON-EU");
 
     const auto add = [&out] (const QString& name, int levelPa) {
         for (int i = 0; i < out.size (); i++) {
@@ -155,6 +166,25 @@ QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams&
     if (a.contains ("S"))   add ("H_SNOW", 0);
     if (a.contains ("c"))   add ("CAPE_ML", 0);
     if (a.contains ("G"))   add ("VMAX_10M", 0);
+    if (a.contains ("I") && p.model != "ICON-D2")
+        add ("HZEROCL", 0);
+
+    if (isEU) {
+        if (a.contains ("i"))         add ("CIN_ML", 0);
+        if (a.contains ("weather"))   add ("WW", 0);
+        if (a.contains ("cloudlayers")) {
+            add ("CLCL", 0); add ("CLCM", 0); add ("CLCH", 0);
+        }
+        if (a.contains ("ceiling"))   add ("CEILING", 0);
+        if (a.contains ("dew"))       add ("TD_2M", 0);
+        if (a.contains ("tminmax")) { add ("TMAX_2M", 0); add ("TMIN_2M", 0); }
+        if (a.contains ("tground"))   add ("T_G", 0);
+        if (a.contains ("snowlimit")) add ("SNOWLMT", 0);
+        if (a.contains ("snowfall")) { add ("SNOW_GSP", 0); add ("SNOW_CON", 0); }
+        if (a.contains ("lightning")) add ("LPI_CON_MAX", 0);
+        if (a.contains ("vapour"))    add ("TQV", 0);
+        if (a.contains ("sun"))     { add ("ASWDIR_S", 0); add ("ASWDIFD_S", 0); }
+    }
 
     static const struct { const char* code; int pa; } levels[] = {
         { "2", 20000 }, { "3", 30000 }, { "4", 40000 }, { "5", 50000 },
@@ -166,7 +196,28 @@ QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams&
         if (a.contains (levels[i].code))
             wantedLevels << levels[i].pa;
     }
-    if (a.contains ("skewt") && wantedLevels.isEmpty ()) {
+    if (isEU) {
+        if (a.contains ("250"))  wantedLevels << 25000;
+        if (a.contains ("1000")) wantedLevels << 100000;
+    }
+
+    if (a.contains ("skewt") && isEU) {
+        // The sounding uses temperature and humidity on many levels, winds on
+        // some, and the values near the ground.
+        for (int hpa : { 1000, 950, 925, 900, 850, 800, 700, 600, 500, 400,
+                         300, 250, 200 }) {
+            add ("T", hpa * 100);
+            add ("RELHUM", hpa * 100);
+        }
+        for (int hpa : { 1000, 925, 850, 700, 500, 300, 200 }) {
+            add ("U", hpa * 100);
+            add ("V", hpa * 100);
+        }
+        add ("PS", 0);
+        add ("T_2M", 0);
+        add ("TD_2M", 0);
+    }
+    else if (a.contains ("skewt") && wantedLevels.isEmpty ()) {
         for (size_t i = 0; i < sizeof (levels) / sizeof (levels[0]); i++)
             wantedLevels << levels[i].pa;
     }
@@ -181,6 +232,77 @@ QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams&
     }
 
     return out;
+}
+
+//---------------------------------------------------------------------------
+QList<int> IconProvider::forecastHours (const GribRequestParams& p)
+{
+    int maxHour = p.days * 24;
+    if (p.model == "ICON-EU")
+        maxHour = qMin (maxHour, 120);
+    const int step = (p.interval > 0) ? p.interval : 3;
+    const int lastHourly = (p.model == "ICON-D2") ? maxHour : 78;
+
+    QList<int> hours;
+    for (int h = 0; h <= maxHour; h += step) {
+        if (h <= lastHourly || h % 3 == 0)
+            hours << h;
+    }
+    return hours;
+}
+
+bool IconProvider::existsAt (const QString& model, const QString& name, int hour)
+{
+    if (hour > 0)
+        return true;
+    // The gust series of the global model starts at +1 h. Extremes and means
+    // since the start of the run have no value to show at the start.
+    if (name == "VMAX_10M")
+        return model != "ICON";
+    return name != "TMAX_2M" && name != "TMIN_2M" && name != "LPI_CON_MAX"
+           && name != "ASWDIR_S" && name != "ASWDIFD_S";
+}
+
+//---------------------------------------------------------------------------
+IconProvider::ModelGrid IconProvider::modelGrid (const QString& model)
+{
+    if (model == "ICON-EU")
+        return ModelGrid { 768608, 1433 * 751 };
+    if (model == "ICON-D2")
+        return ModelGrid { 542040, 1215 * 746 };
+    return ModelGrid { 2949120, 2880 * 1441 };
+}
+
+// Averages measured on files of ICON-EU (December 2026).
+double IconProvider::bytesPerCell (const QString& name)
+{
+    if (name == "H_SNOW" || name == "SNOW_GSP" || name == "SNOW_CON"
+        || name == "LPI_CON_MAX")
+        return 0.16;
+    if (name == "TOT_PREC")
+        return 0.6;
+    if (name == "CAPE_ML" || name == "CIN_ML" || name == "CLCH" || name == "WW")
+        return 0.83;
+    return 1.25;
+}
+
+bool IconProvider::estimateSize (const GribRequestParams& p,
+                                 GribSizeEstimate& size) const
+{
+    size = GribSizeEstimate ();
+    size.adaptsToMemory = true;
+    const ModelGrid grid = modelGrid (p.model);
+    const QList<ParamSpec> params = paramsFor (p);
+    for (int h : forecastHours (p)) {
+        for (const ParamSpec& s : params) {
+            if (existsAt (p.model, s.name, h)) {
+                size.download += qint64 (bytesPerCell (s.name) * grid.cells);
+                size.memory   += qint64 (grid.drawnPoints) * sizeof (float);
+            }
+        }
+    }
+    size.file = size.download;
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -205,23 +327,13 @@ QStringList IconProvider::buildUrls (const GribRequestParams& p) const
     urls << base + "CLAT/r/" + run + "/s/PT000H00M.grib2";
     urls << base + "CLON/r/" + run + "/s/PT000H00M.grib2";
 
-    // Honor the requested horizon exactly; do not impose an artificial cap.
-    // Fields that the run does not publish simply return 404 and are skipped.
-    const int maxHour = p.days * 24;
-    int step = (p.interval > 0) ? p.interval : 3;
-    if (step <= 0)
-        step = 3;
-
-    for (int h = 0; h <= maxHour; h += step) {
+    for (int h : forecastHours (p)) {
         const QString stamp = QString ("PT%1H%2M")
                                   .arg (h, 3, 10, QChar ('0'))
                                   .arg (0, 2, 10, QChar ('0'));
         for (int k = 0; k < params.size (); k++) {
             const ParamSpec& s = params.at (k);
-            // The global model has no VMAX_10M analysis field; its gust
-            // series starts at +1h.  Skip PT000 so the whole download is not
-            // aborted by one 404.
-            if (p.model == "ICON" && s.name == "VMAX_10M" && h == 0)
+            if (! existsAt (p.model, s.name, h))
                 continue;
             QString u = base + s.name + "/";
             if (s.levelPa > 0)

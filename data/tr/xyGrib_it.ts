@@ -338,6 +338,10 @@
         <source>Sea temp.</source>
         <translation>Temp. del mare</translation>
     </message>
+    <message>
+        <source>Low/mid/high clouds</source>
+        <translation>Nubi basse/medie/alte</translation>
+    </message>
 </context>
 <context>
     <name>ColorEditorWidget</name>
@@ -897,10 +901,6 @@ I file vengono installati in
         <translation>totale</translation>
     </message>
     <message>
-        <source>layers</source>
-        <translation>strati</translation>
-    </message>
-    <message>
         <source>Isotherm 0°C</source>
         <translation>Isoterma 0°C</translation>
     </message>
@@ -1077,10 +1077,6 @@ I file vengono installati in
         <translation>File %1 di %2      Scaricati: %3 kB a %4 %5</translation>
     </message>
     <message>
-        <source>Note: ItaliaMeteo publishes ICON-2I as one whole-domain file per parameter and level, containing every hourly forecast step to +72 h (roughly 85 MB per file). Downloads are not cropped to the zone; humidity also fetches 2 m temperature (relative humidity is derived from specific humidity), and selecting a pressure level fetches all five pressure fields (T, U, V, RH, geopotential) separately, so large selections can be hundreds of megabytes.</source>
-        <translation>Nota: ItaliaMeteo pubblica ICON-2I in un file per ogni parametro e livello, che copre tutto il dominio e contiene tutte le scadenze orarie fino a +72 h (circa 85 MB per file). Il download non viene ritagliato sull&apos;area; l&apos;umidità scarica anche la temperatura a 2 m (l&apos;umidità relativa si calcola da quella specifica) e ogni livello di pressione scarica separatamente i cinque campi (T, U, V, UR, geopotenziale): una selezione ampia può arrivare a centinaia di megabyte.</translation>
-    </message>
-    <message>
         <source>Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - large areas or long horizons simply take longer. The zone box only crops providers that subset server-side (NOMADS, Météo-France, ECMWF).</source>
         <translation>Nota: dopo un po&apos; il DWD limita i download di ICON a circa 320 kbit/s e fornisce i file con l&apos;intera griglia (senza ritaglio dal server), quindi viene sempre scaricata tutta la griglia dei parametri scelti: aree grandi o scadenze lunghe richiedono solo più tempo. Il riquadro dell&apos;area ritaglia solo i dati dei fornitori che lo permettono (NOMADS, Météo-France, ECMWF).</translation>
     </message>
@@ -1123,6 +1119,86 @@ I file vengono installati in
     <message>
         <source>This file :</source>
         <translation>Questo file :</translation>
+    </message>
+    <message>
+        <source>Weather type</source>
+        <translation>Tipo di tempo</translation>
+    </message>
+    <message>
+        <source>Low, middle and high clouds</source>
+        <translation>Nubi basse, medie e alte</translation>
+    </message>
+    <message>
+        <source>Cloud ceiling</source>
+        <translation>Base delle nubi</translation>
+    </message>
+    <message>
+        <source>Dew point (2 m)</source>
+        <translation>Punto di rugiada (2 m)</translation>
+    </message>
+    <message>
+        <source>Minimum and maximum temperature</source>
+        <translation>Temperatura minima e massima</translation>
+    </message>
+    <message>
+        <source>Surface temperature</source>
+        <translation>Temperatura del suolo</translation>
+    </message>
+    <message>
+        <source>Solar radiation</source>
+        <translation>Radiazione solare</translation>
+    </message>
+    <message>
+        <source>Snow limit</source>
+        <translation>Limite delle nevicate</translation>
+    </message>
+    <message>
+        <source>Snowfall (water)</source>
+        <translation>Neve caduta (acqua)</translation>
+    </message>
+    <message>
+        <source>Snow pellets (water)</source>
+        <translation>Neve tonda (acqua)</translation>
+    </message>
+    <message>
+        <source>Lightning potential</source>
+        <translation>Potenziale di fulmini</translation>
+    </message>
+    <message>
+        <source>Supercells (index, updraft helicity)</source>
+        <translation>Supercelle (indice, elicità)</translation>
+    </message>
+    <message>
+        <source>Wind shear (0-6 km)</source>
+        <translation>Wind shear (0-6 km)</translation>
+    </message>
+    <message>
+        <source>Water vapour (column)</source>
+        <translation>Vapore acqueo (colonna)</translation>
+    </message>
+    <message>
+        <source>Note: ItaliaMeteo publishes one file of about 85 MB, with the whole area and every hour to +72 h, for each parameter and level; an altitude level takes five of them. They are downloaded whole, then only the days and the interval selected here are kept.</source>
+        <translation>Nota: ItaliaMeteo pubblica un file di circa 85 MB, con tutta l&apos;area e ogni ora fino a +72 h, per ogni parametro e livello; un livello in quota ne richiede cinque. I file vengono scaricati interi, poi si conservano solo i giorni e l&apos;intervallo scelti qui.</translation>
+    </message>
+    <message>
+        <source> (saved file: ≃ %1)</source>
+        <translation> (file salvato: ≃ %1)</translation>
+    </message>
+    <message>
+        <source> - NOTE: too much for the memory of this computer in full detail (%1 once open), the grid will be coarser. Select fewer data or days, or a longer interval.</source>
+        <translation> - NOTA: troppi dati per la memoria di questo computer con il massimo dettaglio (%1 una volta aperti), la griglia sarà meno fitta. Scegliere meno dati o meno giorni, o un intervallo più lungo.</translation>
+    </message>
+    <message>
+        <source> - NOTE: %1 of memory needed once open, a lot for this computer. Select fewer data or days, or a longer interval.</source>
+        <translation> - NOTA: servono %1 di memoria una volta aperto il file, molta per questo computer. Scegliere meno dati o meno giorni, o un intervallo più lungo.</translation>
+    </message>
+    <message>
+        <source>Published by ICON-EU and ICON-2I, not all of them by both models.</source>
+        <translation>Pubblicati da ICON-EU e ICON-2I, non tutti da entrambi i modelli.</translation>
+    </message>
+    <message>
+        <source>More Data</source>
+        <translation>Altri dati</translation>
     </message>
 </context>
 <context>
@@ -1334,6 +1410,30 @@ I file vengono installati in
     <message>
         <source>Water temperature (surface)</source>
         <translation>Temperatura dell&apos;acqua (superficie)</translation>
+    </message>
+    <message>
+        <source>Wind (1000 hPa)</source>
+        <translation>Vento (1000 hPa)</translation>
+    </message>
+    <message>
+        <source>Wind (250 hPa)</source>
+        <translation>Vento (250 hPa)</translation>
+    </message>
+    <message>
+        <source>Temperature (1000 hPa)</source>
+        <translation>Temperatura (1000 hPa)</translation>
+    </message>
+    <message>
+        <source>Temperature (250 hPa)</source>
+        <translation>Temperatura (250 hPa)</translation>
+    </message>
+    <message>
+        <source>Theta-e (1000 hPa)</source>
+        <translation>Theta-e (1000 hPa)</translation>
+    </message>
+    <message>
+        <source>Theta-e (250 hPa)</source>
+        <translation>Theta-e (250 hPa)</translation>
     </message>
 </context>
 <context>
@@ -1733,6 +1833,226 @@ Riprovare o interrompere il download?</translation>
     <message>
         <source>Choose a font</source>
         <translation>scegliere un carattere</translation>
+    </message>
+</context>
+<context>
+    <name>ForecastFields</name>
+    <message>
+        <source>fog</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>nebb</translation>
+    </message>
+    <message>
+        <source>Fog</source>
+        <translation>Nebbia</translation>
+    </message>
+    <message>
+        <source>drizz</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>piov.</translation>
+    </message>
+    <message>
+        <source>Drizzle</source>
+        <translation>Pioviggine</translation>
+    </message>
+    <message>
+        <source>rain-</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>piog-</translation>
+    </message>
+    <message>
+        <source>Light rain</source>
+        <translation>Pioggia debole</translation>
+    </message>
+    <message>
+        <source>rain</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>piog</translation>
+    </message>
+    <message>
+        <source>Rain</source>
+        <translation>Pioggia</translation>
+    </message>
+    <message>
+        <source>rain+</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>piog+</translation>
+    </message>
+    <message>
+        <source>Heavy rain</source>
+        <translation>Pioggia forte</translation>
+    </message>
+    <message>
+        <source>icing</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>gelo</translation>
+    </message>
+    <message>
+        <source>Freezing rain</source>
+        <translation>Pioggia che gela</translation>
+    </message>
+    <message>
+        <source>snow-</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>neve-</translation>
+    </message>
+    <message>
+        <source>Light snow</source>
+        <translation>Neve debole</translation>
+    </message>
+    <message>
+        <source>snow</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>neve</translation>
+    </message>
+    <message>
+        <source>Snow</source>
+        <translation>Neve</translation>
+    </message>
+    <message>
+        <source>snow+</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>neve+</translation>
+    </message>
+    <message>
+        <source>Heavy snow</source>
+        <translation>Neve forte</translation>
+    </message>
+    <message>
+        <source>showr</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>rov.</translation>
+    </message>
+    <message>
+        <source>Rain showers</source>
+        <translation>Rovesci di pioggia</translation>
+    </message>
+    <message>
+        <source>sn.sh</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>r.nev</translation>
+    </message>
+    <message>
+        <source>Snow showers</source>
+        <translation>Rovesci di neve</translation>
+    </message>
+    <message>
+        <source>storm</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>tuoni</translation>
+    </message>
+    <message>
+        <source>Thunderstorm</source>
+        <translation>Temporale</translation>
+    </message>
+    <message>
+        <source>hail</source>
+        <comment>colour scale: 5 letters at most</comment>
+        <translation>grand</translation>
+    </message>
+    <message>
+        <source>Hailstorm</source>
+        <translation>Temporale con grandine</translation>
+    </message>
+    <message>
+        <source>Weather type</source>
+        <translation>Tipo di tempo</translation>
+    </message>
+    <message>
+        <source>Low clouds</source>
+        <translation>Nubi basse</translation>
+    </message>
+    <message>
+        <source>Middle clouds</source>
+        <translation>Nubi medie</translation>
+    </message>
+    <message>
+        <source>High clouds</source>
+        <translation>Nubi alte</translation>
+    </message>
+    <message>
+        <source>Cloud ceiling (MSL)</source>
+        <translation>Base delle nubi (s.l.m.)</translation>
+    </message>
+    <message>
+        <source>Maximum temperature (2 m)</source>
+        <translation>Temperatura massima (2 m)</translation>
+    </message>
+    <message>
+        <source>Minimum temperature (2 m)</source>
+        <translation>Temperatura minima (2 m)</translation>
+    </message>
+    <message>
+        <source>Dew point (2 m)</source>
+        <translation>Punto di rugiada (2 m)</translation>
+    </message>
+    <message>
+        <source>Surface temperature</source>
+        <translation>Temperatura del suolo</translation>
+    </message>
+    <message>
+        <source>Height of 0°C</source>
+        <translation>Quota dello zero termico</translation>
+    </message>
+    <message>
+        <source>Snow limit</source>
+        <translation>Limite delle nevicate</translation>
+    </message>
+    <message>
+        <source>Snowfall (water)</source>
+        <translation>Neve caduta (acqua)</translation>
+    </message>
+    <message>
+        <source>Snow pellets (water)</source>
+        <translation>Neve tonda (acqua)</translation>
+    </message>
+    <message>
+        <source>Lightning potential</source>
+        <translation>Potenziale di fulmini</translation>
+    </message>
+    <message>
+        <source>Supercells (SDI)</source>
+        <translation>Supercelle (SDI)</translation>
+    </message>
+    <message>
+        <source>Updraft helicity</source>
+        <translation>Elicità ascensionale</translation>
+    </message>
+    <message>
+        <source>Wind shear (0-6 km)</source>
+        <translation>Wind shear (0-6 km)</translation>
+    </message>
+    <message>
+        <source>Water vapour (column)</source>
+        <translation>Vapore acqueo (colonna)</translation>
+    </message>
+    <message>
+        <source>Solar radiation</source>
+        <translation>Radiazione solare</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Sereno</translation>
+    </message>
+    <message>
+        <source>Mostly clear</source>
+        <translation>Poco nuvoloso</translation>
+    </message>
+    <message>
+        <source>Partly cloudy</source>
+        <translation>Parzialmente nuvoloso</translation>
+    </message>
+    <message>
+        <source>Overcast</source>
+        <translation>Coperto</translation>
+    </message>
+    <message>
+        <source>Rime fog</source>
+        <translation>Nebbia che gela</translation>
+    </message>
+    <message>
+        <source>Snow grains</source>
+        <translation>Neve granulosa</translation>
     </message>
 </context>
 <context>
@@ -3113,6 +3433,26 @@ Riprovare o interrompere il download?</translation>
     <message>
         <source>High-resolution maps</source>
         <translation>Mappe ad alta risoluzione</translation>
+    </message>
+    <message>
+        <source>1000 hpa</source>
+        <translation>1000 hPa</translation>
+    </message>
+    <message>
+        <source>250 hpa</source>
+        <translation>250 hPa</translation>
+    </message>
+    <message>
+        <source>1000 hPa (≈ 110 m)</source>
+        <translation>1000 hPa (≈ 110 m)</translation>
+    </message>
+    <message>
+        <source>250 hPa (≈ 10400 m)</source>
+        <translation>250 hPa (≈ 10400 m)</translation>
+    </message>
+    <message>
+        <source>More data</source>
+        <translation>Altri dati</translation>
     </message>
 </context>
 <context>

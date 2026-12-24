@@ -40,10 +40,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // The provider deduplicates URLs when several dialog parameters map to the
 // same upstream file.
 //
-// Available pressure levels are 250, 500, 700, 850, 925 and 1000 hPa; the
-// dialog exposes the levels XyGrib can display (500, 700, 850, 925 hPa).
+// Available pressure levels are 250, 500, 700, 850, 925 and 1000 hPa.
 // Parameters without an upstream equivalent are dropped rather than fetched
-// as guaranteed 404s.
+// as guaranteed 404s. A file always holds every hour to +72 h: the messages
+// out of the requested days and interval are dropped after the download.
 //---------------------------------------------------------------------------
 class ItaliaMeteoProvider : public GribProvider
 {
@@ -57,6 +57,11 @@ class ItaliaMeteoProvider : public GribProvider
         // Whole-domain parameter files: the upstream product cannot be
         // cropped server-side, so the requested zone is ignored.
         bool supportsCrop () const override {return false;}
+        QStringList moreData (const QString& model) const override;
+        bool estimateSize (const GribRequestParams& p,
+                           GribSizeEstimate& size) const override;
+        QByteArray selectMessages (const QByteArray& body,
+                                   const GribRequestParams& p) const override;
 
         static QStringList supportedModels ();
         static bool supportsModel (const QString& model);

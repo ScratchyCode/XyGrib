@@ -106,6 +106,21 @@ bool FileLoaderGRIB::waveModelSupportsCrop (const QString& waveModel)
 }
 
 //-------------------------------------------------------------------------------
+QStringList FileLoaderGRIB::moreData (const QString& model)
+{
+    const GribProvider* p = atmosphericProviderFor (model);
+    return p != nullptr ? p->moreData (model) : QStringList ();
+}
+
+//-------------------------------------------------------------------------------
+bool FileLoaderGRIB::estimateSize (const GribRequestParams& p,
+                                   GribSizeEstimate& size)
+{
+    const GribProvider* provider = atmosphericProviderFor (p.model);
+    return provider != nullptr && provider->estimateSize (p, size);
+}
+
+//-------------------------------------------------------------------------------
 // DWD wave products arrive bzip2-compressed (.grib2.bz2). Detected by magic
 // bytes rather than URL suffix so any re-encoding still works. libbz2's
 // streaming decompressor over the in-memory buffer (the project already links
@@ -156,6 +171,8 @@ FileLoaderGRIB::FileLoaderGRIB (QNetworkAccessManager *manager, QWidget *parent)
     localFetched = 0;
     localSkipped = 0;
     localCoordCount = 0;
+    localAtmProvider = nullptr;
+    localAtmCount = 0;
     localAttempt = 0;
     localCurDone = 0;
     localCurTotal = 0;
@@ -205,60 +222,20 @@ void FileLoaderGRIB::abort ()
 }
 
 //-------------------------------------------------------------------------------
-void FileLoaderGRIB::getGribFile(
-        const QString& atmModel,
-        float x0, float x1, float y0, float y1,
-        float resolution, int interval, int days,
-        const QString& cycle,
-        bool wind, bool pressure, bool rain,
-        bool cloud, bool temp, bool humid, bool isotherm0,
-        bool snowDepth,
-        bool snowCateg, bool frzRainCateg,
-        bool CAPEsfc, bool CINsfc, bool reflectivity,
-        bool altitudeData200,
-        bool altitudeData300,
-        bool altitudeData400,
-        bool altitudeData500,
-        bool altitudeData600,
-        bool altitudeData700,
-        bool altitudeData850,
-        bool altitudeData925,
-        bool skewTData,
-        bool GUSTsfc,
-        const QString& wvModel,
-        bool sgwh,
-        bool swell,
-        bool wwav
-    )
+void FileLoaderGRIB::getGribFile (const GribRequestParams& p)
 {
     // Nothing selected -> nothing to do. The dialog disables its Download
     // button in that case; this is the safety net.
-    const bool anyAtm = wind || pressure || rain || cloud || temp || humid ||
-            isotherm0 || snowDepth || snowCateg || frzRainCateg ||
-            CAPEsfc || CINsfc || reflectivity || GUSTsfc || skewTData ||
-            altitudeData200 || altitudeData300 || altitudeData400 ||
-            altitudeData500 || altitudeData600 || altitudeData700 ||
-            altitudeData850 || altitudeData925;
-    const bool anyWave = sgwh || swell || wwav;
-    if (! anyAtm && ! anyWave)
+    if (p.atmParams.isEmpty () && p.waveParams.isEmpty ())
     {
         emit signalGribLoadError (tr("No atmospheric or wave parameters were selected"));
         downloadError = true;
         return;
     }
+    startLocalDownload (p);
+}
 
-    GribRequestParams p = buildLocalParams (atmModel, x0, y0, x1, y1, resolution,
-                      interval, days, cycle,
-                      wind, pressure, rain, cloud, temp, humid, isotherm0,
-                      snowDepth, snowCateg, frzRainCateg, CAPEsfc, CINsfc,
-                      reflectivity,
-                      altitudeData200, altitudeData300, altitudeData400,
-                      altitudeData500, altitudeData600, altitudeData700,
-                      altitudeData850, altitudeData925,
-                      skewTData, GUSTsfc,
-                      wvModel, sgwh, swell, wwav);
-        startLocalDownload (p);
-}//-------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------
 void FileLoaderGRIB::slotNetworkError (QNetworkReply::NetworkError /*err*/)
 {
     if (downloadError)
@@ -363,72 +340,6 @@ void FileLoaderGRIB::askUserRetry (const QString& why)
 //===============================================================================
 
 //-------------------------------------------------------------------------------
-// Translate the dialog's widget flags into a plain request object. Kept
-// separate from getGribFile so the mapping is in one place and the URL builder
-// does not need to know about booleans.
-//-------------------------------------------------------------------------------
-GribRequestParams FileLoaderGRIB::buildLocalParams (const QString& atmModel,
-                                       float x0, float y0, float x1, float y1,
-                                       float resolution, int interval, int days,
-                                       const QString& cycle,
-                                       bool wind, bool pressure, bool rain,
-                                       bool cloud, bool temp, bool humid,
-                                       bool isotherm0, bool snowDepth,
-                                       bool snowCateg, bool frzRainCateg,
-                                       bool CAPEsfc, bool CINsfc,
-                                       bool reflectivity,
-                                       bool altitudeData200, bool altitudeData300,
-                                       bool altitudeData400, bool altitudeData500,
-                                       bool altitudeData600, bool altitudeData700,
-                                       bool altitudeData850, bool altitudeData925,
-                                       bool skewTData, bool GUSTsfc,
-                                       const QString& wvModel,
-                                       bool sgwh, bool swell, bool wwav)
-{
-    GribRequestParams p;
-    p.model      = atmModel;
-    p.waveModel  = wvModel;
-    p.cycle      = cycle;
-    p.x0 = x0; p.y0 = y0;
-    p.x1 = x1; p.y1 = y1;
-    p.resolution = resolution;
-    p.interval   = interval;
-    p.days       = days;
-
-    QStringList& a = p.atmParams;
-    if (wind)        a << "W";
-    if (pressure)    a << "P";
-    if (rain)        a << "R";
-    if (cloud)       a << "C";
-    if (temp)        a << "T";
-    if (humid)       a << "H";
-    if (isotherm0)   a << "I";
-    if (snowDepth)   a << "S";
-    if (snowCateg)   a << "s";
-    if (frzRainCateg) a << "Z";
-    if (CAPEsfc)     a << "c";
-    if (CINsfc)      a << "i";
-    if (reflectivity) a << "r";
-    if (GUSTsfc)     a << "G";
-    if (altitudeData200) a << "2";
-    if (altitudeData300) a << "3";
-    if (altitudeData400) a << "4";
-    if (altitudeData500) a << "5";
-    if (altitudeData600) a << "6";
-    if (altitudeData700) a << "7";
-    if (altitudeData850) a << "8";
-    if (altitudeData925) a << "9";
-    if (skewTData)   a << "skewt";
-
-    QStringList& w = p.waveParams;
-    if (sgwh)  w << "s";
-    if (swell) w << "H" << "D" << "P";
-    if (wwav)  w << "h" << "d" << "p";
-
-    return p;
-}
-
-//-------------------------------------------------------------------------------
 // A GRIB message always starts with the 4-byte magic "GRIB". Upstream returns
 // an HTML error page (with a non-200 status) for a cycle that is not published
 // yet, so checking the magic is how we tell a real file from an error body
@@ -466,6 +377,8 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
     localIndexQueue.clear ();
     localResolving      = false;
     localCurrentIsIndex = false;
+    localAtmProvider    = nullptr;
+    localAtmCount       = 0;
 
     if (hasAtm) {
         GribProvider* prov = atmosphericProviderFor (p.model);
@@ -508,6 +421,9 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
                 t.url = s;
                 tasks << t;
             }
+            localAtmProvider = prov;
+            localAtmCount    = tasks.size ();
+            localAtmRequest  = atm;
             // ICON's leading CLAT/CLON pair describes the native grid for the
             // reader and must never be skipped on 404.
             if (IconProvider::supportsModel (p.model) && u.size () >= 2
@@ -841,8 +757,10 @@ void FileLoaderGRIB::slotLocalStepFinished ()
         return;
     }
 
-    arrayContent.append (body);
     localDone += body.size ();
+    if (localAtmProvider != nullptr && localIndex < localAtmCount)
+        body = localAtmProvider->selectMessages (body, localAtmRequest);
+    arrayContent.append (body);
     localFetched++;
     localIndex++;
     localCurDone = 0;

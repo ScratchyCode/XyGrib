@@ -60,12 +60,27 @@ struct GribRequestParams
     int     interval = 3;   // hours between forecast steps
     int     days = 1;       // forecast horizon
 
-    // Atmospheric parameters, in the legacy single-letter alphabet used by
-    // the download dialog (see FileLoaderGRIB::getGribFile).
+    // Atmospheric parameters. Single letters, the alphabet of the old broker:
+    // W wind, G gust, P pressure, R rain, C clouds, T temperature, H humidity,
+    // I 0 degree isotherm, S snow depth, s/Z snow/freezing rain categories,
+    // c CAPE, i CIN, r reflectivity. Pressure levels: "2" to "9" for 200 to
+    // 925 hPa, "1000", "250", and "skewt" for a sounding. The other data have
+    // a word each, see GribProvider::moreData().
     QStringList atmParams;
     // Wave parameters: "s" (significant height), "H"/"D"/"P" (swell
     // height/direction/period), "h"/"d"/"p" (wind wave height/direction/period).
     QStringList waveParams;
+};
+
+//---------------------------------------------------------------------------
+// What a request costs, when the provider knows its files well enough.
+//---------------------------------------------------------------------------
+struct GribSizeEstimate
+{
+    qint64 download = 0;            // bytes to transfer
+    qint64 file     = 0;            // bytes of the GRIB file saved
+    qint64 memory   = 0;            // bytes once the file is open
+    bool   adaptsToMemory = false;  // the reader can take a coarser grid
 };
 
 //---------------------------------------------------------------------------
@@ -97,6 +112,29 @@ class GribProvider
         // cannot crop server-side and deliver the whole domain; the dialog
         // says so instead of silently downloading more than asked.
         virtual bool supportsCrop () const {return true;}
+
+        // The words of the "More data" tab this provider has for the model:
+        // "weather" weather type (WMO code), "cloudlayers" low, middle and
+        // high clouds, "ceiling" cloud ceiling, "dew" dew point, "tminmax"
+        // extreme temperatures, "tground" surface temperature, "snowlimit"
+        // snow limit, "snowfall" and "graupel" water equivalent of snow and
+        // snow pellets, "lightning" lightning potential, "supercell"
+        // supercell index and updraft helicity, "shear" wind shear, "vapour"
+        // water vapour column, "sun" solar radiation.
+        virtual QStringList moreData (const QString& model) const
+        { Q_UNUSED (model); return QStringList (); }
+
+        // False when the provider cannot tell; the dialog then guesses from
+        // the area and the number of fields.
+        virtual bool estimateSize (const GribRequestParams& p,
+                                   GribSizeEstimate& size) const
+        { Q_UNUSED (p); Q_UNUSED (size); return false; }
+
+        // For the upstream files that hold more than was asked: the part of a
+        // downloaded file worth keeping.
+        virtual QByteArray selectMessages (const QByteArray& body,
+                                           const GribRequestParams& p) const
+        { Q_UNUSED (p); return body; }
 
         // Which wave model, if any, this provider can supply for p.model.
         // Empty means the request has no wave component.

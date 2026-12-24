@@ -50,30 +50,13 @@ class FileLoaderGRIB : public QObject, FileLoader
         static bool atmModelSupportsCrop (const QString& model);
         static bool waveModelSupportsCrop (const QString& waveModel);
 
-        void getGribFile( const QString& atmModel,
-                float x0, float y0, float x1, float y1,
-                float resolution, int interval, int days,
-                const QString& cycle,
-                bool wind, bool pressure, bool rain,
-                bool cloud, bool temp, bool humid, bool isotherm0,
-                bool snowDepth,
-                bool snowCateg, bool frzRainCateg,
-                bool CAPEsfc, bool CINsfc, bool reflectivity,
-                bool altitudeData200,
-                bool altitudeData300,
-                bool altitudeData400,
-                bool altitudeData500,
-                bool altitudeData600,
-                bool altitudeData700,
-                bool altitudeData850,
-                bool altitudeData925,
-                bool skewTData,
-                bool GUSTsfc,
-                const QString& wvModel,
-                bool sgwh,
-                bool swell,
-                bool wwav
-            );
+        // What else than the usual data the provider of a model has, and what
+        // a request would cost (see GribProvider).
+        static QStringList moreData (const QString& model);
+        static bool estimateSize (const GribRequestParams& p,
+                                  GribSizeEstimate& size);
+
+        void getGribFile (const GribRequestParams& p);
         void stop();
         void abort();
 
@@ -91,6 +74,9 @@ class FileLoaderGRIB : public QObject, FileLoader
         int                     localFetched;   // GRIB bodies accepted
         int                     localSkipped;   // optional fields not published
         int                     localCoordCount;// leading CLAT/CLON URLs
+        const GribProvider*     localAtmProvider;   // of the first tasks...
+        int                     localAtmCount;      // ...this many
+        GribRequestParams       localAtmRequest;
         QString                 localSuggested; // suggested save name
         QString                 localSourceName;// provider label for messages
         QList<QNetworkReply *>  localReplies;   // everything outstanding
@@ -123,23 +109,6 @@ class FileLoaderGRIB : public QObject, FileLoader
         void retryCurrentStep ();
         void scheduleRetry (const QString& why);
         void askUserRetry (const QString& why);
-        GribRequestParams buildLocalParams (const QString& atmModel,
-                               float x0, float y0, float x1, float y1,
-                               float resolution, int interval, int days,
-                               const QString& cycle,
-                               bool wind, bool pressure, bool rain,
-                               bool cloud, bool temp, bool humid,
-                               bool isotherm0, bool snowDepth,
-                               bool snowCateg, bool frzRainCateg,
-                               bool CAPEsfc, bool CINsfc,
-                               bool reflectivity,
-                               bool altitudeData200, bool altitudeData300,
-                               bool altitudeData400, bool altitudeData500,
-                               bool altitudeData600, bool altitudeData700,
-                               bool altitudeData850, bool altitudeData925,
-                               bool skewTData, bool GUSTsfc,
-                               const QString& wvModel,
-                               bool sgwh, bool swell, bool wwav);
         static bool looksLikeGrib (const QByteArray& data);
         void emitDownloadProgress ();
 

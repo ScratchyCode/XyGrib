@@ -40,9 +40,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 // ICON global and ICON-EU run 00/06/12/18Z and are published roughly four
 // hours after the nominal run time; ICON-D2 runs every three hours and shows
-// up sooner (three hours of lag allowed). No artificial horizon cap is
-// applied: the requested range is used as-is and unavailable steps are
-// skipped on 404.
+// up sooner (three hours of lag allowed). Hourly steps end at +78 h for ICON
+// and ICON-EU, whose later steps are three hours apart; ICON-EU ends at
+// +120 h. Whatever else a run does not publish is skipped on 404.
 //---------------------------------------------------------------------------
 class IconProvider : public GribProvider
 {
@@ -57,6 +57,9 @@ class IconProvider : public GribProvider
         // product cannot be subset server-side, so a requested area is
         // ignored and the whole domain is delivered.
         bool supportsCrop () const override {return false;}
+        QStringList moreData (const QString& model) const override;
+        bool estimateSize (const GribRequestParams& p,
+                           GribSizeEstimate& size) const override;
 
         static QStringList supportedModels ();
         static bool supportsModel (const QString& model);
@@ -69,6 +72,20 @@ class IconProvider : public GribProvider
             QString name;   // DWD v1 parameter name, e.g. "T_2M"
             int     levelPa; // pressure level in Pa, 0 for a surface field
         };
+
+        // Native grid of a model, and the regular grid it is drawn on.
+        struct ModelGrid
+        {
+            int cells;
+            int drawnPoints;
+        };
+
+        static ModelGrid modelGrid (const QString& model);
+        // Forecast hours of the request that the model publishes.
+        static QList<int> forecastHours (const GribRequestParams& p);
+        // Fields that make no sense, or do not exist, at the start of the run.
+        static bool existsAt (const QString& model, const QString& name, int hour);
+        static double bytesPerCell (const QString& name);
 
         static QString modelDir (const QString& model);
         static int     modelLagHours (const QString& model);

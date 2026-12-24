@@ -63,6 +63,7 @@ class DialogLoadGRIB : public DialogBoxBase
         void slotWaveModelSettings();
         void slotParameterUpdated();
         void slotAltitude_All ();
+        void slotMoreData_All ();
 //        void slotFnmocWW3_All ();
         void slotFinished (int result);
         void slotAltSelections();
@@ -93,7 +94,6 @@ class DialogLoadGRIB : public DialogBoxBase
         QCheckBox *chkPressure;
         QCheckBox *chkRain;
         QCheckBox *chkCloud;
-        QCheckBox *chkCloudLayers;
         QCheckBox *chkTemp;
         QCheckBox *chkHumid;
         QCheckBox *chkIsotherm0;
@@ -111,6 +111,7 @@ class DialogLoadGRIB : public DialogBoxBase
         QCheckBox *chkAltitude_SkewT;
         QCheckBox *chkAltitude_All;
         QCheckBox *chkAltitude200;
+        QCheckBox *chkAltitude250;
         QCheckBox *chkAltitude300;
         QCheckBox *chkAltitude400;
         QCheckBox *chkAltitude500;
@@ -118,6 +119,19 @@ class DialogLoadGRIB : public DialogBoxBase
         QCheckBox *chkAltitude700;
         QCheckBox *chkAltitude850;
         QCheckBox *chkAltitude925;
+        QCheckBox *chkAltitude1000;
+        QList<QCheckBox *> altitudeBoxes;       // the ten above
+
+        // Tab "More data": what only some models have. The choice made is kept
+        // while a model without the data is selected.
+        struct MoreData
+        {
+            QString    code;                    // see GribProvider::moreData
+            QCheckBox *box;
+            bool       wanted;
+        };
+        QList<MoreData> moreData;
+        QCheckBox *chkMoreData_All;
         
 //        QCheckBox *chkWindAll;
         QCheckBox *chkWaveSig;
@@ -148,11 +162,13 @@ class DialogLoadGRIB : public DialogBoxBase
         bool    rain, cloud, pressure, wind, temp, humid, isotherm0;
 //        bool	tempMin, tempMax, snowDepth, snowCateg, frzRainCateg;
         bool	snowDepth, snowCateg, frzRainCateg;
-        bool 	CAPEsfc, CINsfc, cloudLayers;
+        bool 	CAPEsfc, CINsfc;
         bool 	reflectivity, GUSTsfc;
 //		bool 	SUNSDsfc;
         
         void    updateParameters();
+        GribRequestParams requestParams () const;
+        void    updateMoreData ();
         void    saveParametersSettings ();
         void    setWaveSelectors();
 

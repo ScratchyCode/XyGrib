@@ -208,6 +208,21 @@ void IconGrid::nearestRec (int node, double tx, double ty, double tz,
         nearestRec (farChild, tx, ty, tz, valid, bestIdx, bestDist);
 }
 
+double IconGrid::chordTo (int p, double lat, double lon) const
+{
+    double x, y, z;
+    toUnitVector (lat, lon, x, y, z);
+    x -= tree.px[p];
+    y -= tree.py[p];
+    z -= tree.pz[p];
+    return std::sqrt (x*x + y*y + z*z);
+}
+
+double IconGrid::cellsToChord (double cells) const
+{
+    return cells * targetSpacing * DEG2RAD;
+}
+
 int IconGrid::nearest (double lat, double lon, const g2int *valid,
                        double maxDist) const
 {
@@ -309,11 +324,15 @@ bool IconGrid::buildTarget (double maxCells)
     mapIndex.assign ((size_t)ni * (size_t)nj, -1);
     for (int j = 0; j < nj; j++) {
         const double lat = ymin + j * dj;
+        int idx = -1;
         for (int i = 0; i < ni; i++) {
             const double lon = xmin + i * di;
-            const size_t t = (size_t)j * ni + i;
             // the neighbour's point is a good start and saves half the time
-            mapIndex[t] = nearestFrom (i > 0 ? mapIndex[t-1] : -1, lat, lon);
+            idx = nearestFrom (idx, lat, lon);
+            // Nothing out of the domain, which is not a rectangle for all
+            // models; but its borders have to reach those of the grid.
+            if (idx >= 0 && chordTo (idx, lat, lon) <= cellsToChord (4))
+                mapIndex[(size_t)j * ni + i] = idx;
         }
     }
 
@@ -329,9 +348,6 @@ void IconGrid::resample (const g2float *values, const g2int *valid, int srcCount
     if (! values || ! isReady () || srcCount < srcN)
         return;
 
-    // One cell and a half, as a chord of the unit sphere.
-    const double maxGap = 1.5 * targetSpacing * DEG2RAD;
-
     for (int j = 0; j < nj; j++) {
         const double lat = ymin + j * dj;
         for (int i = 0; i < ni; i++) {
@@ -346,7 +362,7 @@ void IconGrid::resample (const g2float *values, const g2int *valid, int srcCount
                 // its neighbours, if they have some (edge of the land/sea
                 // mask). Further away the gap is real and must stay one.
                 const double lon = xmin + i * di;
-                idx = nearest (lat, lon, valid, maxGap);
+                idx = nearest (lat, lon, valid, cellsToChord (1.5));
                 if (idx < 0)
                     continue;
             }
