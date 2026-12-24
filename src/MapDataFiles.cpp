@@ -19,6 +19,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
 #include <QSaveFile>
 #include <bzlib.h>
 
@@ -99,6 +101,7 @@ QByteArray unpackMapDataFile (const MapDataFile& file,
 bool installMapDataFile (const QString& path, const QByteArray& contents,
                          QString *error)
 {
+    QDir ().mkpath (QFileInfo (path).path ());
     QSaveFile out (path);
     if (out.open (QIODevice::WriteOnly)
         && out.write (contents) == contents.size ()

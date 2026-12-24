@@ -1,0 +1,47 @@
+#ifndef TST_RENDERING_H
+#define TST_RENDERING_H
+
+#include <QImage>
+#include <QObject>
+#include <QTemporaryDir>
+#include <memory>
+
+class GshhsReader;
+class Projection;
+class Terrain;
+
+// Draws a small synthetic forecast (data/global.grb) and looks at the map.
+class TestRendering : public QObject
+{
+    Q_OBJECT
+
+    public:
+        TestRendering ();
+        ~TestRendering () override;
+
+    private slots:
+        void initTestCase ();
+        void init ();
+        void cleanup ();
+
+        void valuesAcrossGreenwich ();
+        void isobarsAcrossGreenwich ();
+        void isobarStepFollowsTheScale ();
+        void coloursCoverTheWholeWorld_data ();
+        void coloursCoverTheWholeWorld ();
+        void mapUsesEveryPixelOfTheScreen ();
+        void openGLMatchesRaster_data ();
+        void openGLMatchesRaster ();
+
+    private:
+        // The map as the user sees it, in device pixels.
+        QImage shot (bool openGL);
+        void   view (double lon, double lat, double scale);
+        void   openForecast ();
+
+        std::unique_ptr<Projection> proj;
+        std::unique_ptr<Terrain>    map;
+        std::shared_ptr<GshhsReader> gshhs;
+};
+
+#endif

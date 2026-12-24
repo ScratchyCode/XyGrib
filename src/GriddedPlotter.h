@@ -260,6 +260,8 @@ class GriddedPlotter :
         void collectCoveredZone (const Projection *proj,
                                  std::vector<LineInstance>& segs,
                                  std::vector<float>& fills);
+        // Extent of the data, x = longitude, y = latitude (south at the top).
+        std::vector<QRectF> coveredZones () const;
 
         void drawWindArrowWithBarbs (
                     QPainter &pnt, int i, int j,

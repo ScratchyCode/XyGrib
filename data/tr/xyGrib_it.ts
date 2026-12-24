@@ -752,7 +752,7 @@ I file vengono installati in
     <name>DialogFonts</name>
     <message>
         <source>Fonts</source>
-        <translation>caratteri</translation>
+        <translation>Caratteri</translation>
     </message>
     <message>
         <source>Ok</source>
@@ -776,7 +776,7 @@ I file vengono installati in
     </message>
     <message>
         <source>Status bar</source>
-        <translation>Status bar</translation>
+        <translation>Barra di stato</translation>
     </message>
     <message>
         <source>Cities (level 1)</source>
@@ -1728,7 +1728,7 @@ Riprovare o interrompere il download?</translation>
     <name>FontSelector</name>
     <message>
         <source>Reset</source>
-        <translation>Reset</translation>
+        <translation>Ripristina</translation>
     </message>
     <message>
         <source>Choose a font</source>
@@ -2416,7 +2416,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Save current image</source>
-        <translation>Save current image</translation>
+        <translation>Salva l&apos;immagine corrente</translation>
     </message>
     <message>
         <source>Gusts</source>
@@ -2480,7 +2480,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Geopotentials labels</source>
-        <translation>Etichette delle geopotenziale</translation>
+        <translation>Etichette dei geopotenziali</translation>
     </message>
     <message>
         <source>Sea</source>
@@ -2832,7 +2832,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Date selector</source>
-        <translation>Date selector</translation>
+        <translation>Cursore delle date</translation>
     </message>
     <message>
         <source>Units</source>
@@ -2840,7 +2840,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Fonts</source>
-        <translation>caratteri</translation>
+        <translation>Caratteri</translation>
     </message>
     <message>
         <source>Language</source>

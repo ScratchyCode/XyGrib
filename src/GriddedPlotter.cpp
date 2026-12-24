@@ -413,24 +413,31 @@ void GriddedPlotter::drawTriangle(QPainter &pnt, bool south,
 
 //==========================================================================
 // Rectangle translucide sur la zone couverte par les données
+//--------------------------------------------------------------------------
+// The zone, repeated one turn to the west. A global grid has no east nor west
+// side to show: a single rectangle, wider than any view.
+std::vector<QRectF> GriddedPlotter::coveredZones () const
+{
+    GriddedReader *reader = getReader ();
+    double x0,y0, x1,y1;
+    if (reader == nullptr || ! reader->getZoneExtension (&x0,&y0, &x1,&y1))
+        return {};
+    const GriddedRecord *rec = reader->getFirstRecord ();
+    if (rec != nullptr && rec->isEntireWorldInLongitude ())
+        return { QRectF (QPointF (-360.0, y0), QPointF (360.0, y1)) };
+    return { QRectF (QPointF (x0, y0), QPointF (x1, y1)),
+             QRectF (QPointF (x0-360.0, y0), QPointF (x1-360.0, y1)) };
+}
+//--------------------------------------------------------------------------
 void GriddedPlotter::draw_CoveredZone 
                         (QPainter &pnt, const Projection *proj)
 {
-    GriddedReader *reader = getReader ();
-    if (reader == nullptr) {
-        return;
-    }   
-    double x0,y0, x1,y1;
     int i, j, k,l;
-    if (reader->getZoneExtension(&x0,&y0, &x1,&y1))
-    {
-        pnt.setPen(QColor(120, 120,120));
-        pnt.setBrush(QColor(255,255,255,40));
-        proj->map2screen(x0,y0, &i, &j);
-        proj->map2screen(x1,y1, &k, &l);
-        pnt.drawRect(i, j, k-i, l-j);
-        proj->map2screen(x0-360.0,y0, &i, &j);
-        proj->map2screen(x1-360.0,y1, &k, &l);
+    pnt.setPen(QColor(120, 120,120));
+    pnt.setBrush(QColor(255,255,255,40));
+    for (const QRectF& zone : coveredZones ()) {
+        proj->map2screen(zone.left (), zone.top (), &i, &j);
+        proj->map2screen(zone.right (), zone.bottom (), &k, &l);
         pnt.drawRect(i, j, k-i, l-j);
     }
 }
@@ -445,20 +452,12 @@ void GriddedPlotter::collectCoveredZone (const Projection *proj,
                                          std::vector<LineInstance>& segs,
                                          std::vector<float>& fills)
 {
-    GriddedReader *reader = getReader ();
-    if (reader == nullptr)
-        return;
-    double x0, y0, x1, y1;
-    if (! reader->getZoneExtension (&x0, &y0, &x1, &y1))
-        return;
-
     const QColor fillCol (255, 255, 255, 40);
     const QColor lineCol (120, 120, 120);
-    for (int shift = 0; shift <= 1; shift++) {
-        const double sx = -360.0 * shift;
+    for (const QRectF& zone : coveredZones ()) {
         int i, j, k, l;
-        proj->map2screen (x0 + sx, y0, &i, &j);
-        proj->map2screen (x1 + sx, y1, &k, &l);
+        proj->map2screen (zone.left (), zone.top (), &i, &j);
+        proj->map2screen (zone.right (), zone.bottom (), &k, &l);
         double u0, v0, u1, v1;
         proj->screenToUnits (i, j, &u0, &v0);
         proj->screenToUnits (k, l, &u1, &v1);

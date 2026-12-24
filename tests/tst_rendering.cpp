@@ -1,0 +1,303 @@
+#include <QApplication>
+#include <QtTest>
+#include <cmath>
+
+#include "Font.h"
+#include "GribPlot.h"
+#include "GshhsReader.h"
+#include "IsoLine.h"
+#include "MapDrawer.h"
+#include "MapGLCanvas.h"
+#include "MapStyle.h"
+#include "Projection.h"
+#include "Settings.h"
+#include "Terrain.h"
+#include "Util.h"
+#include "tst_rendering.h"
+
+namespace {
+
+const QSize mapSize (700, 460);
+const DataCode temperature (GRB_TEMP, LV_ABOV_GND, 2);
+const DataCode pressure (GRB_PRESSURE_MSL, LV_MSL, 0);
+
+QString forecastFile ()
+{
+    return QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/global.grb");
+}
+
+// The analytic field of make_global_grib.py.
+double wave (double lon, double lat)
+{
+    return std::cos (qDegreesToRadians (lat)) * std::cos (qDegreesToRadians (lon));
+}
+
+bool isClose (QColor a, QColor b, int tolerance)
+{
+    return std::abs (a.red () - b.red ()) <= tolerance
+        && std::abs (a.green () - b.green ()) <= tolerance
+        && std::abs (a.blue () - b.blue ()) <= tolerance;
+}
+
+// Part of the pixels whose colours differ by more than the tolerance.
+double differentPart (const QImage& a, const QImage& b, int tolerance)
+{
+    qint64 n = 0;
+    for (int y = 0; y < a.height (); y++)
+        for (int x = 0; x < a.width (); x++)
+            if (! isClose (a.pixelColor (x, y), b.pixelColor (x, y), tolerance))
+                n++;
+    return double (n) / (qint64 (a.width ())*a.height ());
+}
+
+// Lines move by a fraction of a pixel between the two renderers: compare
+// the averages of small blocks.
+QImage blocks (const QImage& image)
+{
+    return image.scaled (image.size ()/8, Qt::IgnoreAspectRatio,
+                         Qt::SmoothTransformation);
+}
+
+} // namespace
+
+//-------------------------------------------------------------------------------
+TestRendering::TestRendering () = default;
+TestRendering::~TestRendering () = default;
+
+void TestRendering::initTestCase ()
+{
+    Settings::initializeSettingsDir ();
+    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME")),
+              "the tests must not touch the settings of the user");
+    Settings::setUserSetting ("appDataDir", QStringLiteral (XYGRIB_SOURCE_DIR));
+    QVERIFY (Settings::findAppDataDir ());
+    Font::loadAllFonts ();
+    gshhs = std::make_shared<GshhsReader> (Util::pathGshhs (), 0);
+}
+
+void TestRendering::init ()
+{
+    Util::setSetting ("mapUseOpenGL", false);
+    proj.reset (new Projection_ZYGRIB (mapSize.width (), mapSize.height (), 0, 0, 2));
+    map.reset (new Terrain (nullptr, proj.get (), gshhs));
+    map->resize (mapSize);
+    map->show ();
+    QVERIFY (QTest::qWaitForWindowExposed (map.get ()));
+}
+
+void TestRendering::cleanup ()
+{
+    map.reset ();
+    proj.reset ();
+}
+
+void TestRendering::view (double lon, double lat, double scale)
+{
+    proj->setScale (scale);
+    proj->setMapPointInScreen (lon, lat, mapSize.width ()/2, mapSize.height ()/2);
+    map->setProjection (proj.get ());
+}
+
+void TestRendering::openForecast ()
+{
+    QCOMPARE (map->loadMeteoDataFile (forecastFile (), false), DATATYPE_GRIB);
+    QVERIFY (map->getGriddedPlotter ()->isReaderOk ());
+}
+
+QImage TestRendering::shot (bool openGL)
+{
+    map->setUseOpenGL (openGL);
+    // The scene is drawn after a "please wait" frame, and OpenGL starts
+    // with the first frame that is really shown.
+    map->forceRedraw ();
+    QTest::qWait (600);
+    map->forceRedraw ();
+    QTest::qWait (300);
+    QImage image = map->grab ().toImage ().convertToFormat (QImage::Format_RGB32);
+    image.setDevicePixelRatio (1.0);
+    return image;
+}
+
+//-------------------------------------------------------------------------------
+// The grid ends at 355 E: the next column is the first one.
+void TestRendering::valuesAcrossGreenwich ()
+{
+    openForecast ();
+    GriddedReader *reader = map->getGriddedPlotter ()->getReader ();
+    GriddedRecord *rec = reader->getRecord (temperature, reader->getFirstDate ());
+    QVERIFY (rec != nullptr);
+    for (double lon : {-179.0, -90.0, -5.0, -4.0, -2.5, -0.1, 0.0, 0.1, 2.5,
+                       90.0, 179.9, 355.0, 357.5, 359.9})
+        for (double lat : {-60.0, 0.0, 45.0}) {
+            const double value = rec->getInterpolatedValue (lon, lat, true);
+            const double expected = 283.15 + 20*wave (lon, lat);
+            QVERIFY2 (std::fabs (value - expected) < 0.3,
+                      qPrintable (QString ("lon %1 lat %2: %3 instead of %4")
+                            .arg (lon).arg (lat).arg (value).arg (expected)));
+        }
+}
+
+// The highest pressure is on the Greenwich meridian: its isobars are closed
+// curves that cross it twice, with no gap.
+void TestRendering::isobarsAcrossGreenwich ()
+{
+    openForecast ();
+    GriddedReader *reader = map->getGriddedPlotter ()->getReader ();
+    GriddedRecord *rec = reader->getRecord (pressure, reader->getFirstDate ());
+    QVERIFY (rec != nullptr);
+    IsoLine line (103000, rec, 1, 1);
+    const double r = qRadiansToDegrees (std::acos (1700.0/2500.0));
+    int west = 0, east = 0;
+    for (const Segment *s : line.segments ()) {
+        QVERIFY (std::fabs (s->px1 - s->px2) <= 5.01);   // one cell
+        for (double lon : {(s->px1 + s->px2)/2}) {
+            lon = std::remainder (lon, 360.0);
+            QVERIFY (std::fabs (lon) < r + 1);
+            if (lon < 0 && lon > -5)
+                west ++;
+            if (lon > 0 && lon < 5)
+                east ++;
+        }
+    }
+    QVERIFY (east >= 2);
+    QCOMPARE (west, east);
+}
+
+void TestRendering::isobarStepFollowsTheScale ()
+{
+    MapDrawer drawer (gshhs);
+    Projection_ZYGRIB world (1200, 700, 0, 0, 3.3);
+    Projection_ZYGRIB country (1200, 700, 10, 45, 60);
+    QCOMPARE (drawer.visibleIsolineStep (4, 8, &world), 8.0);
+    QCOMPARE (drawer.visibleIsolineStep (4, 8, &country), 4.0);
+    // Never denser than what the user asked for.
+    QCOMPARE (drawer.visibleIsolineStep (10, 8, &world), 10.0);
+}
+
+//-------------------------------------------------------------------------------
+void TestRendering::coloursCoverTheWholeWorld_data ()
+{
+    QTest::addColumn<bool> ("openGL");
+    QTest::newRow ("raster") << false;
+    QTest::newRow ("OpenGL") << true;
+}
+
+// Greenwich in the middle of the view: no strip of bare map, and warm
+// colours in the centre, cold ones at the sides.
+void TestRendering::coloursCoverTheWholeWorld ()
+{
+    QFETCH (bool, openGL);
+    if (openGL && ! mapGLContextAvailable ())
+        QSKIP ("no OpenGL 3.3 here");
+    openForecast ();
+    map->setColorMapData (temperature);
+    map->setDrawIsobars (false);
+    map->setDrawWindArrows (false);
+    map->setDrawLonLatGrid (false);
+    view (0, 0, 4);
+    const QImage image = shot (openGL);
+
+    GriddedPlotter *plotter = map->getGriddedPlotter ();
+    const double ratio = double (image.width ())/mapSize.width ();
+    int checked = 0, wrong = 0;
+    for (int x = 5; x < mapSize.width (); x += 5)
+        for (int y = 130; y < mapSize.height ()-20; y += 15) {
+            double lon, lat;
+            proj->screen2map (x, y, &lon, &lat);
+            const QRgb expected = plotter->getDataCodeColor
+                    (temperature, 283.15 + 20*wave (lon, lat), true);
+            checked ++;
+            if (! isClose (image.pixelColor (int ((x+0.5)*ratio), int ((y+0.5)*ratio)),
+                           QColor (expected), 12))
+                wrong ++;       // coasts and borders are drawn over the colours
+        }
+    QVERIFY2 (wrong < checked/8,
+              qPrintable (QString ("%1 of %2 points").arg (wrong).arg (checked)));
+}
+
+// On a high density screen the map must not be a small one made larger.
+void TestRendering::mapUsesEveryPixelOfTheScreen ()
+{
+    view (12, 42, 30);
+    const QImage image = shot (false);
+    const int ratio = qRound (map->devicePixelRatioF ());
+    QCOMPARE (image.size (), mapSize*ratio);
+    if (ratio == 1)
+        QSKIP ("this screen has one pixel per point");
+    qint64 edges = 0, inside = 0;
+    for (int y = 0; y < image.height (); y++)
+        for (int x = 0; x+1 < image.width (); x++)
+            if (image.pixel (x, y) != image.pixel (x+1, y)) {
+                if (x % ratio == ratio-1)
+                    edges ++;
+                else
+                    inside ++;
+            }
+    QVERIFY2 (inside > edges*(ratio-1)*0.8,
+              qPrintable (QString ("%1 changes inside the blocks, %2 between")
+                          .arg (inside).arg (edges)));
+}
+
+//-------------------------------------------------------------------------------
+void TestRendering::openGLMatchesRaster_data ()
+{
+    QTest::addColumn<bool> ("forecast");
+    QTest::addColumn<int> ("colours");
+    QTest::addColumn<double> ("lon");
+    QTest::addColumn<double> ("lat");
+    QTest::addColumn<double> ("scale");
+    const int wind = DataCode (GRB_PRV_WIND_XY2D, LV_ABOV_GND, 10).toInt32 ();
+    const int temp = temperature.toInt32 ();
+    QTest::newRow ("empty map") << false << 0 << 12.0 << 42.0 << 20.0;
+    QTest::newRow ("Antarctica") << false << 0 << 0.0 << -60.0 << 4.0;
+    QTest::newRow ("wind") << true << wind << 12.0 << 42.0 << 20.0;
+    QTest::newRow ("temperature") << true << temp << 12.0 << 42.0 << 20.0;
+    QTest::newRow ("temperature, world") << true << temp << 0.0 << 10.0 << 3.0;
+}
+
+void TestRendering::openGLMatchesRaster ()
+{
+    QFETCH (bool, forecast);
+    QFETCH (int, colours);
+    QFETCH (double, lon);
+    QFETCH (double, lat);
+    QFETCH (double, scale);
+    if (! mapGLContextAvailable ())
+        QSKIP ("no OpenGL 3.3 here");
+    if (forecast) {
+        openForecast ();
+        map->setColorMapData (DataCode (uint32_t (colours)));
+        map->setDrawIsobars (true);
+        // The arrows start from another corner: same ones, a few pixels away.
+        map->setDrawWindArrows (false);
+    }
+    view (lon, lat, scale);
+    const QImage raster = shot (false);
+    const QImage openGL = shot (true);
+    QVERIFY (map->isUsingOpenGL ());
+    QCOMPARE (openGL.size (), raster.size ());
+    const double part = differentPart (blocks (raster), blocks (openGL), 24);
+    if (part >= 0.03) {
+        const QString name = QDir::temp ().filePath (QString ("xygrib-%1-")
+                        .arg (QTest::currentDataTag ()).replace (' ', '_'));
+        raster.save (name + "raster.png");
+        openGL.save (name + "opengl.png");
+    }
+    QVERIFY2 (part < 0.03, qPrintable (QString ("%1 % of the map is different")
+                                       .arg (100*part, 0, 'f', 1)));
+}
+
+//-------------------------------------------------------------------------------
+int main (int argc, char **argv)
+{
+    // An empty home for the settings, before anything reads them.
+    QTemporaryDir home;
+    for (const char *dir : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"})
+        qputenv (dir, home.path ().toUtf8 ());
+    QCoreApplication::setAttribute (Qt::AA_ShareOpenGLContexts);
+    QApplication app (argc, argv);
+    if (mapGLContextAvailable ())
+        QSurfaceFormat::setDefaultFormat (mapGLCanvasFormat ());
+    TestRendering test;
+    return QTest::qExec (&test, argc, argv);
+}

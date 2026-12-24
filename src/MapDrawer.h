@@ -91,6 +91,10 @@ friend class Terrain;	// TODO (or not) getters setters
         QImage baseLayerImage () const
             { return imgAll ? imgAll->toImage () : QImage (); }
 
+        // Step actually drawn between two isolines at the current zoom.
+        double visibleIsolineStep (double step, double worldStep,
+                                   const Projection *proj) const;
+
     private:
         QPixmap     *imgEarth;   // images précalculées pour accélérer l'affichage
         QPixmap     *imgAll;
@@ -112,9 +116,6 @@ friend class Terrain;	// TODO (or not) getters setters
         Altitude  temperatureLabelsAlt;
         bool  showTemperatureLabels;
         
-        // Step actually drawn between two isolines at the current zoom.
-        double visibleIsolineStep (double step, double worldStep,
-                                   const Projection *proj) const;
         bool   adaptiveIsolines;
         QPixmap *newMapPixmap (const Projection *proj) const;
         double pixelRatio = 1.0;
