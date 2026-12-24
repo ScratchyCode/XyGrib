@@ -98,6 +98,26 @@ void TestRendering::view (double lon, double lat, double scale)
     map->setProjection (proj.get ());
 }
 
+void TestRendering::useProjection (int id)
+{
+    const int w = mapSize.width (), h = mapSize.height ();
+    std::unique_ptr<Projection> p;
+    switch (id) {
+        case Projection::PROJ_MERCATOR :
+            p.reset (new Projection_MERCATOR (w, h, 0, 0, 2)); break;
+        case Projection::PROJ_MILLER :
+            p.reset (new Projection_MILLER (w, h, 0, 0, 2)); break;
+        case Projection::PROJ_CENTRAL_CYL :
+            p.reset (new Projection_CENTRAL_CYL (w, h, 0, 0, 2)); break;
+        case Projection::PROJ_EQU_CYL :
+            p.reset (new Projection_EQU_CYL (w, h, 0, 0, 2)); break;
+        default :
+            p.reset (new Projection_ZYGRIB (w, h, 0, 0, 2));
+    }
+    map->setProjection (p.get ());      // before the old one goes away
+    proj = std::move (p);
+}
+
 void TestRendering::openForecast ()
 {
     QCOMPARE (map->loadMeteoDataFile (forecastFile (), false), DATATYPE_GRIB);
@@ -116,6 +136,40 @@ QImage TestRendering::shot (bool openGL)
     QImage image = map->grab ().toImage ().convertToFormat (QImage::Format_RGB32);
     image.setDevicePixelRatio (1.0);
     return image;
+}
+
+//-------------------------------------------------------------------------------
+void TestRendering::projectionsPlacePoints_data ()
+{
+    QTest::addColumn<int> ("projection");
+    QTest::newRow ("XyGrib") << int (Projection::PROJ_ZYGRIB);
+    QTest::newRow ("Mercator") << int (Projection::PROJ_MERCATOR);
+    QTest::newRow ("Miller") << int (Projection::PROJ_MILLER);
+    QTest::newRow ("central cylindrical") << int (Projection::PROJ_CENTRAL_CYL);
+    QTest::newRow ("equidistant cylindrical") << int (Projection::PROJ_EQU_CYL);
+}
+
+// A point goes to the screen and back to the same place, and the whole
+// world is as wide as its scale says.
+void TestRendering::projectionsPlacePoints ()
+{
+    QFETCH (int, projection);
+    useProjection (projection);
+    view (12, 42, 20);
+    for (double lon : {-2.0, 12.0, 25.0})
+        for (double lat : {35.0, 42.0, 48.0}) {
+            int i, j;
+            double x, y;
+            proj->map2screen (lon, lat, &i, &j);
+            proj->screen2map (i, j, &x, &y);
+            QVERIFY2 (std::fabs (x-lon) < 0.1 && std::fabs (y-lat) < 0.1,
+                      qPrintable (QString ("%1 %2 becomes %3 %4")
+                                  .arg (lon).arg (lat).arg (x).arg (y)));
+        }
+    int west, east, j;
+    proj->map2screen (-180, 0, &west, &j);
+    proj->map2screen (180, 0, &east, &j);
+    QVERIFY (std::abs (east - west - 360*20) < 40);
 }
 
 //-------------------------------------------------------------------------------
@@ -246,13 +300,19 @@ void TestRendering::openGLMatchesRaster_data ()
     QTest::addColumn<double> ("lon");
     QTest::addColumn<double> ("lat");
     QTest::addColumn<double> ("scale");
+    QTest::addColumn<int> ("projection");
     const int wind = DataCode (GRB_PRV_WIND_XY2D, LV_ABOV_GND, 10).toInt32 ();
     const int temp = temperature.toInt32 ();
-    QTest::newRow ("empty map") << false << 0 << 12.0 << 42.0 << 20.0;
-    QTest::newRow ("Antarctica") << false << 0 << 0.0 << -60.0 << 4.0;
-    QTest::newRow ("wind") << true << wind << 12.0 << 42.0 << 20.0;
-    QTest::newRow ("temperature") << true << temp << 12.0 << 42.0 << 20.0;
-    QTest::newRow ("temperature, world") << true << temp << 0.0 << 10.0 << 3.0;
+    const int zygrib = Projection::PROJ_ZYGRIB;
+    QTest::newRow ("empty map") << false << 0 << 12.0 << 42.0 << 20.0 << zygrib;
+    QTest::newRow ("Antarctica") << false << 0 << 0.0 << -60.0 << 4.0 << zygrib;
+    QTest::newRow ("wind") << true << wind << 12.0 << 42.0 << 20.0 << zygrib;
+    QTest::newRow ("temperature") << true << temp << 12.0 << 42.0 << 20.0 << zygrib;
+    QTest::newRow ("temperature, world") << true << temp << 0.0 << 10.0 << 3.0 << zygrib;
+    QTest::newRow ("Mercator") << true << temp << 0.0 << 10.0 << 2.0
+                               << int (Projection::PROJ_MERCATOR);
+    QTest::newRow ("Miller") << true << temp << 0.0 << 10.0 << 2.0
+                             << int (Projection::PROJ_MILLER);
 }
 
 void TestRendering::openGLMatchesRaster ()
@@ -262,6 +322,7 @@ void TestRendering::openGLMatchesRaster ()
     QFETCH (double, lon);
     QFETCH (double, lat);
     QFETCH (double, scale);
+    QFETCH (int, projection);
     if (! mapGLContextAvailable ())
         QSKIP ("no OpenGL 3.3 here");
     if (forecast) {
@@ -271,6 +332,7 @@ void TestRendering::openGLMatchesRaster ()
         // The arrows start from another corner: same ones, a few pixels away.
         map->setDrawWindArrows (false);
     }
+    useProjection (projection);
     view (lon, lat, scale);
     const QImage raster = shot (false);
     const QImage openGL = shot (true);

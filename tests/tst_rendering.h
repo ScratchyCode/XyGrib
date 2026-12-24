@@ -24,6 +24,8 @@ class TestRendering : public QObject
         void init ();
         void cleanup ();
 
+        void projectionsPlacePoints_data ();
+        void projectionsPlacePoints ();
         void valuesAcrossGreenwich ();
         void isobarsAcrossGreenwich ();
         void isobarStepFollowsTheScale ();
@@ -37,6 +39,7 @@ class TestRendering : public QObject
         // The map as the user sees it, in device pixels.
         QImage shot (bool openGL);
         void   view (double lon, double lat, double scale);
+        void   useProjection (int id);
         void   openForecast ();
 
         std::unique_ptr<Projection> proj;
