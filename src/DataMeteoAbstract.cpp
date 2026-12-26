@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <cmath>
 
 //----------------------------------------------------------------------
@@ -55,7 +56,7 @@ double DataRecordAbstract::dewpointHardy (double tempK, double humidRel)
         // Hardy B., Thunder Scientific Corporation, Albuquerque, NM, USA 
         // The proceedings of the Third international Symposium on Humidity & Moisture, 
         // Teddington, London, England, April 1998.
-        double RH = humidRel;
+        double RH = std::max (humidRel, 0.01);     // no dew point without vapour
         double T = tempK-273.15;
         double H = log(RH/100.) + (17.62*T)/(243.12+T);
         dewpoint = 243.12*H/(17.62-H);

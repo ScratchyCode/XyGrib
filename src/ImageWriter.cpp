@@ -274,12 +274,13 @@ void ImageWriter::saveAllImages ()
             {	
                 saveSettings (dial, filename);
                 qApp->setOverrideCursor (Qt::WaitCursor);
-                std::set<time_t>::iterator iter;
+                const std::set<time_t> dates = *plotter->getListDates();
                 int num=1;
-                for (iter=plotter->getListDates()->begin();
-                            iter!=plotter->getListDates()->end(); ++iter, num++)
+                for (auto iter=dates.begin(); iter!=dates.end(); ++iter, num++)
                 {
                     qApp->processEvents ();
+                    if (terre->getGriddedPlotter() != plotter)
+                        break;      // the file was closed in the meantime
                     time_t date = *iter;
                     QImage * image = createImage (date, dial, Winit,Hinit);
                     if (image)

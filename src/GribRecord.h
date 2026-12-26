@@ -154,10 +154,10 @@ class GribRecord : public RegularGridRecord
         std::shared_ptr<GridType> grid{};
         int    id;         // unique identifiant
         bool   ok{false};    // validité des données
-        bool   knownData; 	// type de donnée connu
+        bool   knownData{false}; 	// type de donnée connu
         bool   waveData{false};
         
-        bool   eof;   // fin de fichier atteinte lors de la lecture
+        bool   eof{false};   // fin de fichier atteinte lors de la lecture
         uint64_t dataKey;
         char   strRefDate [32];
         char   strCurDate [32];
@@ -180,8 +180,8 @@ class GribRecord : public RegularGridRecord
         int  dataType;      // octet 9 = parameters and units
         int  levelType;
         int  levelValue;
-        bool   hasGDS;
-        bool   hasBMS;
+        bool   hasGDS{false};
+        bool   hasBMS{false};
         zuint  refyear, refmonth, refday, refhour, refminute;
         zuchar periodP1{0}, periodP2{0};
         zuchar timeRange{255};
@@ -198,12 +198,12 @@ class GribRecord : public RegularGridRecord
         int    Ni, Nj;
         double Di, Dj;
         zuchar resolFlags, scanFlags;
-        bool  hasDiDj;
-        bool  isEarthSpheric;
-        bool  isUeastVnorth;
-        bool  isScanIpositive;
-        bool  isScanJpositive;
-        bool  isAdjacentI;
+        bool  hasDiDj{false};
+        bool  isEarthSpheric{false};
+        bool  isUeastVnorth{false};
+        bool  isScanIpositive{false};
+        bool  isScanJpositive{false};
+        bool  isAdjacentI{false};
         // SECTION 3: BIT MAP SECTION (BMS)
         zuint  fileOffset3;
         zuint  sectionSize3;
@@ -212,10 +212,10 @@ class GribRecord : public RegularGridRecord
         zuint  fileOffset4;
         zuint  sectionSize4;
         zuchar unusedBitsEndBDS;
-        bool  isGridData;          // not spherical harmonics
-        bool  isSimplePacking;
-        bool  isFloatValues;
-        bool   hasAdditionalFlags;
+        bool  isGridData{false};          // not spherical harmonics
+        bool  isSimplePacking{false};
+        bool  isFloatValues{false};
+        bool   hasAdditionalFlags{false};
         int   scaleFactorE;
         double scaleFactorEpow2;
         double refValue;

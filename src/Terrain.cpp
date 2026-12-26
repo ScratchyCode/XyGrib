@@ -907,6 +907,7 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
     taskProgress->continueDownload = true;
     
     if (griddedPlot != nullptr) {
+        emit meteoDataClosing ();
         delete griddedPlot;
         griddedPlot = nullptr;
     }
@@ -927,6 +928,7 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
         }
         GribReader r;
         QObject::connect(taskProgress, &LongTaskProgress::canceled, &r, &LongTaskMessage::cancel);
+        QObject::connect(&r, &LongTaskMessage::valueChanged, taskProgress, &LongTaskProgress::setValue);
         nbrecs = r.countGribRecords (file);
         zu_close(file);
     }
@@ -1014,6 +1016,7 @@ GriddedPlotter *Terrain::getGriddedPlotter ()
 void   Terrain::closeMeteoDataFile()
 {
     if (griddedPlot != nullptr) {
+        emit meteoDataClosing ();
         delete griddedPlot;
         griddedPlot = nullptr;
     }

@@ -1,6 +1,6 @@
-# AGENTS.md
+# Developer notes
 
-Guidance for AI agents (and humans) working on this XyGrib fork. Read this before
+Guidance for working on this XyGrib fork. Read this before
 making changes; it captures the non-obvious structure of the codebase.
 
 ## What this is
@@ -63,15 +63,15 @@ The in-repo `build/` directory may hold a stale cache from another machine. For 
 check, configure a throwaway build dir:
 
 ```
-cmake -S . -B /tmp/opencode/xygrib-build -DCMAKE_BUILD_TYPE=Release
-cmake --build /tmp/opencode/xygrib-build -j"$(nproc)"
+cmake -S . -B /tmp/xygrib-build -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/xygrib-build -j"$(nproc)"
 ```
 
 A headless smoke test catches Qt string-based `connect()` mismatches (which do **not**
 fail the compile):
 
 ```
-cd /tmp/opencode/xygrib-build/src && QT_QPA_PLATFORM=offscreen timeout 8 ./XyGrib 2>&1 \
+cd /tmp/xygrib-build/src && QT_QPA_PLATFORM=offscreen timeout 8 ./XyGrib 2>&1 \
   | grep -iE "connect|signal|slot"
 ```
 
@@ -219,6 +219,10 @@ This is the actively-developed area. How it works:
 3. `startLocalDownload` asks a provider for the list of URLs, then `fetchNextLocalUrl`
    fetches them **one at a time, sequentially**, concatenating GRIB2 bodies (a GRIB2
    file is a sequence of self-contained messages, so byte-concatenation is valid).
+   They are gathered in a `QTemporaryFile` in the cache directory, **never in
+   memory**: a full ICON-2I request is 4.7 GB, and Linux used to kill XyGrib during
+   the download. `signalGribDataReceived` gives the name of that file and the dialog
+   moves it to the place chosen.
 4. `slotLocalStepFinished` is **404-tolerant**: a missing optional field is skipped,
    not fatal (but the leading CLAT/CLON geometry for ICON is never skipped).
 5. Progress is emitted via `signalGribDownloadProgress(fileDone, fileTotal,
@@ -229,7 +233,8 @@ This is the actively-developed area. How it works:
    reintroduce a bytes-received/bytes-expected bar with an unstable denominator.
 
 **Retry policy** (`kFetchAttempts` et al. in `FileLoaderGRIB.cpp`): transport-level
-failures (connection closed/reset, timeout, DNS, TLS, ...) and server-side
+failures (connection closed/reset, timeout, DNS, TLS, ...; also in the middle of a
+file, when the HTTP status is already 200) and server-side
 5xx/429 are **not** fatal — the same step (URL + byte range) is retried 10 times
 with exponential backoff (1 s doubling, capped at 30 s), each retry announced via
 `signalGribSendMessage`. When the budget is exhausted a modal (parented on the

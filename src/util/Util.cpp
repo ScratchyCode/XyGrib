@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <unistd.h>
+#include <algorithm>
 #include <ctime>
 
 #include <QDir>
@@ -79,6 +80,37 @@ double Util::physicalMemory ()
         return (double) pages * pageSize;
 #endif
     return 4e9;
+}
+//---------------------------------------------------------------------
+// Memory not in use by the other programs; that of the computer if unknown.
+static double availableMemory ()
+{
+#if defined(Q_OS_WIN)
+    MEMORYSTATUSEX status;
+    status.dwLength = sizeof (status);
+    if (GlobalMemoryStatusEx (&status))
+        return (double) status.ullAvailPhys;
+#elif defined(Q_OS_LINUX)
+    QFile file ("/proc/meminfo");
+    if (file.open (QIODevice::ReadOnly)) {
+        for (const QByteArray &line : file.readAll ().split ('\n')) {
+            // MemAvailable:    8141232 kB
+            if (line.startsWith ("MemAvailable:")) {
+                const double kB = line.simplified ().split (' ').value (1).toDouble ();
+                if (kB > 0)
+                    return kB * 1024;
+            }
+        }
+    }
+#endif
+    return Util::physicalMemory ();
+}
+//---------------------------------------------------------------------
+// The rest is for the data computed from those of the file, for the maps and
+// for the other programs: when it runs out the system kills XyGrib.
+double Util::memoryForData ()
+{
+    return std::min (physicalMemory () / 3, availableMemory () / 2);
 }
 //---------------------------------------------------------------------
 QVariant Util::getSetting (const QString &key, const QVariant &defaultValue)

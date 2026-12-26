@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -56,6 +57,8 @@ void GribReader::openFile (const QString &fname, int nbrecs)
             computeSumRecords ();
             analyseRecords ();
             computeMissingData ();   // RH DewPoint ThetaE
+            if (! continueDownload)
+                ok = false;
         }
     }
     else {
@@ -339,7 +342,7 @@ int GribReader::seekgb_zu (
     while (*lgrib==0 && nread==mseek) {
         zu_seek (lugb, ipos, SEEK_SET);
         nread = zu_read (lugb, cbuf, mseek);
-        lim = nread-8;
+        lim = nread-16;     // the bytes read below, up to the length
         //Util::dumpchars(cbuf,0,16);
         for (g2int k=0; k<lim; k++) {
             // search GRIB...2
@@ -519,6 +522,63 @@ static gribfield * makeSyntheticIconField (const gribfield *src,
 }
 
 //---------------------------------------------------------------------------------
+// Keeps one point out of several, in both directions, of a regular lat/lon
+// field with more than maxCells of them (0: no limit).
+//---------------------------------------------------------------------------------
+static void thinRegularField (gribfield *gfld, double maxCells)
+{
+    if (maxCells <= 0 || gfld->igdtnum != 0 || gfld->igdtlen < 19 || ! gfld->fld)
+        return;
+    g2int *t = gfld->igdtmpl;
+    const g2int ni = t[7], nj = t[8];
+    const g2int size = gfld->expanded ? gfld->ngrdpts : gfld->ndpts;
+    const bool hasBitmap = gfld->ibmap == 0 || gfld->ibmap == 254;
+    if (ni < 2 || nj < 2 || size != ni*nj || double (size) <= maxCells
+            || (hasBitmap && ! gfld->bmap)
+            || (t[18] & 0x10) != 0)         // every other row is reversed
+        return;
+
+    // Unit of the angles, see Grib2Record.
+    const bool otherUnit = t[9] != 0 && t[10] != 0;
+    const g2int turn = otherUnit ? 360*t[10]/t[9] : 360000000;
+    const bool westwards = (t[18] & 0x80) != 0;
+    g2int lonSpan = t[15] - t[12];
+    if (! westwards && lonSpan < 0)  lonSpan += turn;
+    if (westwards && lonSpan > 0)    lonSpan -= turn;
+    const double fullSpan = std::fabs ((double) lonSpan) * ni/(ni-1);
+    const bool global = std::fabs (fullSpan - turn) < 0.5*turn/ni;
+
+    g2int step = (g2int) std::ceil (std::sqrt (size / maxCells));
+    // The columns around the world have to stay evenly spaced.
+    while (global && step < ni/2 && ni % step != 0)
+        step ++;
+    step = std::min (step, std::min (ni, nj) - 1);
+    if (step < 2)
+        return;
+
+    const bool byRows = (t[18] & 0x20) == 0;
+    const g2int length = byRows ? ni : nj;
+    g2int out = 0;
+    for (g2int start = 0; start < size; start += step*length) {
+        for (g2int k = 0; k < length; k += step, out++) {
+            gfld->fld[out] = gfld->fld[start + k];
+            if (hasBitmap)
+                gfld->bmap[out] = gfld->bmap[start + k];
+        }
+    }
+    if (gfld->expanded)
+        gfld->ngrdpts = out;
+    gfld->ndpts = out;
+
+    t[7]  = (ni-1)/step + 1;
+    t[8]  = (nj-1)/step + 1;
+    t[14] = t[11] + std::llround ((double) (t[14]-t[11]) * (t[8]-1)*step / (nj-1));
+    t[15] = t[12] + std::llround ((double) lonSpan * (t[7]-1)*step / (ni-1));
+    t[16] *= step;
+    t[17] *= step;
+}
+
+//---------------------------------------------------------------------------------
 bool GribReader::readGrib2Record(int id, g2int lgrib)
 {
     bool eof = false;
@@ -580,7 +640,7 @@ bool GribReader::readGrib2Record(int id, g2int lgrib)
                             skip = true;
                         }
                         else if (iconGrid.hasCoordinates ()
-                                 && iconGrid.buildTarget (iconMaxCells)) {
+                                 && iconGrid.buildTarget (maxCells)) {
                             if (iconFieldToGrid (gfld, iconGrid, resampled)) {
                                 synthetic = makeSyntheticIconField (
                                                 gfld, iconGrid, resampled);
@@ -598,6 +658,9 @@ bool GribReader::readGrib2Record(int id, g2int lgrib)
                             // built), so the native field cannot be placed.
                             skip = true;
                         }
+                    }
+                    else {
+                        thinRegularField (gfld, maxCells);
                     }
 
                     if (! skip) {
@@ -637,10 +700,10 @@ void GribReader::readGribFileContent (int nbrecs)
     g2int lskip=0,lgrib=0,iseek=0;
 
     ok = false;
-    // All the fields of the file stay in memory: with many of them the grid of
-    // ICON is made coarser rather than take more than a third of the computer's.
-    iconMaxCells = nbrecs > 0
-                    ? Util::physicalMemory () / 3 / sizeof (data_t) / nbrecs : 0;
+    // All the fields of the file stay in memory: with many of them the grid is
+    // made coarser rather than take more than the computer has.
+    maxCells = nbrecs > 0
+                    ? Util::memoryForData () / sizeof (data_t) / nbrecs : 0;
     fileSize = zu_filesize(file);
     if (file->type == ZU_COMPRESS_BZIP) {
         do{
@@ -1012,35 +1075,76 @@ void GribReader::removeInterpolateRecords ()
     }
 }
 //----------------------------------------------------------------------------
+static bool sameGrid (const GribRecord *a, const GribRecord *b)
+{
+    return a->getNi() == b->getNi() && a->getNj() == b->getNj()
+        && a->getXmin() == b->getXmin() && a->getXmax() == b->getXmax()
+        && a->getYmin() == b->getYmin() && a->getYmax() == b->getYmax();
+}
+//----------------------------------------------------------------------------
+// result = f (a, b) at every point. The two records may have different grids:
+// the result has the one of a.
+//----------------------------------------------------------------------------
+template <class F>
+static void combineRecords (const GribRecord *a, const GribRecord *b,
+                            GribRecord *result, F f)
+{
+    const bool same = sameGrid (a, b);
+    for (int j=0; j<a->getNj(); j++) {
+        for (int i=0; i<a->getNi(); i++) {
+            const double va = a->getValue (i, j);
+            double vb;
+            if (same) {
+                vb = b->getValue (i, j);
+            }
+            else {
+                double lon, lat;
+                a->getXY (i, j, &lon, &lat);
+                vb = b->getInterpolatedValue (lon, lat);
+            }
+            result->setValue (i, j, GribDataIsDef(va) && GribDataIsDef(vb)
+                                        ? f (va, vb) : GRIB_NOTDEF);
+        }
+    }
+}
+//----------------------------------------------------------------------------
 void GribReader::computeMissingData ()
 {
+    emit newMessage (LongTaskMessage::LTASK_ANALYSE_DATA);
+    // Two passes over the dates, and one more for each altitude: the levels
+    // in the file and the one at 2 m.
+    const size_t nbAlts = hasAltitude ? getAllAltitudes(GRB_HUMID_REL).size() + 1 : 0;
+    const size_t steps = setAllDates.size() * (2 + nbAlts);
+    size_t step = 0;
+    const auto progress = [&] {
+        emit valueChanged (int (100 * step++ / steps));
+        return continueDownload;
+    };
+
     //-----------------------------------------------------
     // Convert specific humidity to relative humidity
     //-----------------------------------------------------
-    if (   getNumberOfGribRecords (DataCode(GRB_HUMID_REL, LV_ABOV_GND, 2)) == 0
-        && getNumberOfGribRecords (DataCode(GRB_HUMID_SPEC, LV_ABOV_GND, 2)) > 0)
+    const DataCode humidRel2m  (GRB_HUMID_REL,  LV_ABOV_GND, 2);
+    const DataCode humidSpec2m (GRB_HUMID_SPEC, LV_ABOV_GND, 2);
+    const DataCode temp2m      (GRB_TEMP,       LV_ABOV_GND, 2);
+    if (   getNumberOfGribRecords (humidRel2m) == 0
+        && getNumberOfGribRecords (humidSpec2m) > 0)
     {
-        
-        for (long date : setAllDates)
+        for (time_t date : setAllDates)
         {
-            GribRecord *recModel = getRecord (DataCode(GRB_HUMID_SPEC,LV_ABOV_GND,2),date);
-            if (recModel != nullptr)
-            {
-                GribRecord *recHumidRel = new GribRecord(*recModel);
-
-                recHumidRel->setDataType (GRB_HUMID_REL);
-                for (int i=0; i<recModel->getNi(); i++)
-                {
-                    for (int j=0; j<recModel->getNj(); j++)
-                    {
-                        double x, y;
-                        recModel->getXY(i,j, &x, &y);
-                        double dp = computeHumidRel (x, y, date);
-                        recHumidRel->setValue(i, j, dp);
-                    }
-                }
-                storeRecordInMap (recHumidRel);
-            }
+            if (! progress ())
+                return;
+            GribRecord *recHumidSpec = getRecord (humidSpec2m, date);
+            GribRecord *recTemp = getRecord (temp2m, date);
+            if (recHumidSpec == nullptr || recTemp == nullptr)
+                continue;
+            GribRecord *recHumidRel = new GribRecord (*recHumidSpec);
+            recHumidRel->setDataType (GRB_HUMID_REL);
+            combineRecords (recHumidSpec, recTemp, recHumidRel,
+                            [] (double hs, double tempK) {
+                                return Therm::relHumidFromSpecific (tempK, hs);
+                            });
+            storeRecordInMap (recHumidRel);
         }
     }
     
@@ -1052,87 +1156,60 @@ void GribReader::computeMissingData ()
     if (getNumberOfGribRecords (DataCode(GRB_DEWPOINT, LV_ABOV_GND, 2)) == 0)
     {
         dewpointDataStatus = NO_DATA_IN_FILE;
-        if (  getNumberOfGribRecords (DataCode(GRB_HUMID_REL, LV_ABOV_GND, 2)) > 0
-           && getNumberOfGribRecords (DataCode(GRB_TEMP, LV_ABOV_GND, 2)) > 0)
+        if (  getNumberOfGribRecords (humidRel2m) > 0
+           && getNumberOfGribRecords (temp2m) > 0)
         {
             dewpointDataStatus = COMPUTED_DATA;
-            for (auto date : setAllDates)
+            for (time_t date : setAllDates)
             {
-                GribRecord *recTemp = getRecord (DataCode(GRB_TEMP,LV_ABOV_GND,2),date);
-                GribRecord *recHumid = getRecord (DataCode(GRB_HUMID_REL,LV_ABOV_GND,2), date);
-                if (recTemp != nullptr && recHumid != nullptr)
-                {
-                    // Crée un GribRecord avec les dewpoints calculés
-                    GribRecord *recModel = recTemp;
-                    GribRecord *recDewpoint = new GribRecord(*recModel);
-                    recDewpoint->setDataType (GRB_DEWPOINT);
-                    for (int i=0; i<recModel->getNi(); i++)
-                    {
-                        for (int j=0; j<recModel->getNj(); j++)
-                        {
-                            double lon, lat;
-
-                            recModel->getXY(i,j, &lon, &lat);
-                            double temp = recTemp->getInterpolatedValue   (lon, lat);
-                            double humid = recHumid->getInterpolatedValue (lon, lat);
-                            double dp = DataRecordAbstract::dewpointHardy (temp, humid);
-                            recDewpoint->setValue(i, j, dp);
-                        }
-                    }
-                    storeRecordInMap (recDewpoint);
-                }
+                if (! progress ())
+                    return;
+                GribRecord *recTemp = getRecord (temp2m, date);
+                GribRecord *recHumid = getRecord (humidRel2m, date);
+                if (recTemp == nullptr || recHumid == nullptr)
+                    continue;
+                GribRecord *recDewpoint = new GribRecord (*recTemp);
+                recDewpoint->setDataType (GRB_DEWPOINT);
+                combineRecords (recTemp, recHumid, recDewpoint,
+                                DataRecordAbstract::dewpointHardy);
+                storeRecordInMap (recDewpoint);
             }
         }
     }
     //-----------------------------------------------------
     // Precompute theta-e records in altitude
     //-----------------------------------------------------
-    if (hasAltitude)
-    {
-        double thmin = 10000;
-        double thmax = -10000;
-        std::set<Altitude> allAlts = getAllAltitudes (GRB_HUMID_REL);
-        for (auto altitude : allAlts)
-        {	// all altitudes
-            // the vertical profiles compute it themselves at the other levels
-            if (altitude.levelType == LV_ISOBARIC && altitude.index() < 0)
+    if (! hasAltitude)
+        return;
+    for (const Altitude &altitude : getAllAltitudes (GRB_HUMID_REL))
+    {	// all altitudes
+        // the vertical profiles compute it themselves at the other levels
+        if (altitude.levelType == LV_ISOBARIC && altitude.index() < 0)
+            continue;
+        double P = -1;
+        if (altitude.levelType == LV_ISOBARIC)
+            P = altitude.levelValue;
+        else if (altitude.levelType == LV_ABOV_GND)
+            P = Therm::m2hpa (altitude.levelValue);
+        if (P <= 0)
+            continue;
+        for (time_t date : setAllDates)
+        {	// all dates
+            if (! progress ())
+                return;
+            GribRecord *recHumidRel = getRecord (DataCode(GRB_HUMID_REL,altitude.levelType, altitude.levelValue),date);
+            GribRecord *recTemp = getRecord (DataCode(GRB_TEMP,altitude.levelType, altitude.levelValue),date);
+            if (recHumidRel == nullptr || recTemp == nullptr)
                 continue;
-                //DBGQS(AltitudeStr::toString(altitude));
-            for (long date : setAllDates)
-            {	// all dates
-                    //GribRecord *recHumidSpec = getRecord (DataCode(GRB_HUMID_SPEC,altitude.levelType, altitude.levelValue),date);
-                GribRecord *recHumidRel = getRecord (DataCode(GRB_HUMID_REL,altitude.levelType, altitude.levelValue),date);
-                GribRecord *recTemp = getRecord (DataCode(GRB_TEMP,altitude.levelType, altitude.levelValue),date);
-                // if (recHumidSpec && recTemp)
-                if (recHumidRel && recTemp)
-                {  // Crée un GribRecord avec les theta-e calculées
-                    GribRecord *recThetaE = new GribRecord (*recTemp);
-                    recThetaE->setDuplicated (false);
-                    recThetaE->setDataType (GRB_PRV_THETA_E);
-                    double P = -1;
-                    if (altitude.levelType == LV_ISOBARIC)
-                        P = altitude.levelValue;
-                    else if (altitude.levelType == LV_ABOV_GND)
-                        P = Therm::m2hpa (altitude.levelValue);
-                    if (P > 0) {
-                        for (int i=0; i<recThetaE->getNi(); i++)
-                        {
-                            for (int j=0; j<recThetaE->getNj(); j++)
-                            {
-                                double T = recTemp->getValue (i, j);
-                                double RH = recHumidRel->getValue (i, j);
-                                double thetae = Therm::thetaEfromHR (T,P,RH);
-                                recThetaE->setValue (i, j, thetae);
-                                if (thetae > thmax) thmax=thetae;
-                                if (thetae < thmin) thmin=thetae;
-                            }
-                        }
-                        storeRecordInMap (recThetaE);
-                    }
-                }
-            }
+            GribRecord *recThetaE = new GribRecord (*recTemp);
+            recThetaE->setDuplicated (false);
+            recThetaE->setDataType (GRB_PRV_THETA_E);
+            combineRecords (recTemp, recHumidRel, recThetaE,
+                            [P] (double tempK, double humid) {
+                                return Therm::thetaEfromHR (tempK, P, humid);
+                            });
+            storeRecordInMap (recThetaE);
         }
-        //DBG("%g %g", thmin-273.15,thmax-273.15);
     }
 }
 //-------------------------------------------------------
@@ -1446,32 +1523,28 @@ void GribReader::openFilePriv (const QString& fname, int nbrecs)
 //-------------------------------------------------------------------------------
 int GribReader::countGribRecords (ZUFILE *f)
 {
-    //qint64 fsize = zu_filesize(f);
-    qint64 i=0;
-    qint64 nb=0, j=0;
-    char c;
     // count 'GRIB' patterns
-    const int sizebuf = 300000;
-    int nblus;
-    char buf[sizebuf];
+    const double fsize = zu_filesize (f);
+    double done = 0;
+    int nb = 0;
+    // The end of a buffer is searched again with the next one.
+    const int sizebuf = 1024*1024, tail = 3;
+    std::vector<char> buf (tail + sizebuf);
+    int kept = 0, nblus;
     zu_rewind (f);
-    while (continueDownload && (nblus=zu_read(f,buf,sizebuf))>0) {
-        for (i=0; i<nblus; i++) {
-            c = buf[i];
-            if (  (j==0 && c=='G')
-                ||(j==1 && c=='R')
-                ||(j==2 && c=='I')
-                ||(j==3 && c=='B') ) {
-                j ++;
-            }
-            else if (j == 4) {
+    while (continueDownload && (nblus=zu_read(f, buf.data()+kept, sizebuf))>0) {
+        const char *p = buf.data(), *end = p + kept + nblus;
+        while (end-p >= 4 && (p = (const char *) memchr (p, 'G', end-p-3)) != nullptr) {
+            if (memcmp (p, "GRIB", 4) == 0)
                 nb ++;
-                j = 0;
-            }
-            else {
-                j = 0;
-            }
+            p ++;
         }
+        const int length = kept + nblus;
+        kept = std::min (tail, length);
+        memmove (buf.data(), end-kept, kept);
+        done += nblus;
+        if (fsize > 0)      // compressed: more bytes than the file has
+            emit valueChanged (std::min (100, int (100.0*done/fsize)));
     }
     if (! continueDownload)
         nb = 0;

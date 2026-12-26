@@ -31,7 +31,11 @@ class TestForecastData : public QObject
         void damagedFilesAreLeftAlone ();
         void downloadsAndJoinsTheFiles ();
         void downloadSaysWhenThereIsNothing ();
+        void incompleteFilesAreAskedAgain ();
 
+        void largeFilesFitInMemory ();
+        void worldStaysClosedWhenThinned ();
+        void dryAirHasADewPoint ();
         void nativeGridKeepsItsDetail ();
         void nativeGridFitsInMemory ();
         void nativeGridEndsWithTheData ();

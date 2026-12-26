@@ -1720,6 +1720,10 @@ I file vengono installati in
 <context>
     <name>FileLoaderGRIB</name>
     <message>
+        <source>Can&apos;t write the downloaded data to the disk.</source>
+        <translation>Impossibile scrivere sul disco i dati scaricati.</translation>
+    </message>
+    <message>
         <source>No atmospheric or wave parameters were selected</source>
         <translation>Non è stato selezionato nessun parametro atmosferico o delle onde</translation>
     </message>

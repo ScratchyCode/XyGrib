@@ -102,6 +102,8 @@ class Util : public QObject
     static bool     isDirWritable (const QDir &dir);
     // Memory of the computer, in bytes.
     static double   physicalMemory ();
+    // What a forecast can take of it, once open.
+    static double   memoryForData ();
     static void     setApplicationProxy ();
     static QNetworkRequest makeNetworkRequest (const QString& url);
     

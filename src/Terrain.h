@@ -168,6 +168,8 @@ signals:
     void mouseMoved   (QMouseEvent * e);
     void mouseLeave   (QEvent * e);
     void mapRendererChanged (bool useOpenGL);   // GL on/off (also on fallback)
+    // The data shown are about to be deleted: another file, or none, follows.
+    void meteoDataClosing ();
 
 
 private:

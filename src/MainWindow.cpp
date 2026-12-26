@@ -55,18 +55,6 @@ static QString levelSetting (const char *name, int index)
 #include <queue>
 
 //-----------------------------------------------------------
-void ThreadNewInstance::run ()
-{
-    QStringList args = QCoreApplication::arguments ();
-    if (!args.empty()) {
-        const QString& appname = args.at(0);
-        //DBGQS (appname);
-        QProcess::execute ("\"" + appname + "\" -sw");
-        exit ();
-    }
-}
-
-//-----------------------------------------------------------
 void MainWindow::autoClose () {		// for debuging purpose
     QTimer *timer = new QTimer(this);
     connect(timer, SIGNAL(timeout()), this, SLOT(slotFile_Quit()));
@@ -1288,41 +1276,34 @@ void MainWindow::slotFile_Close()
     terre->closeMeteoDataFile ();
     dateChooser->reset ();
     menuBar->updateListeDates( {}, 0);
-
-    // close opened windows related to the file
-    QObjectList allobjs = children();
-    foreach (QObject *obj, allobjs) {
-        QVariant prop = obj->property ("objectType");
-        if (prop.isValid()) {
-            if (prop.toString() == "MeteoTableDialog")
-                delete obj;
-        }
-    }
 }
 
 //-------------------------------------------------
-void MainWindow::slotOpenMeteotablePOI (POI* poi)
+void MainWindow::openMeteotable (double lon, double lat, const QString& name)
 {
     GriddedPlotter *griddedPlot = terre->getGriddedPlotter();
     if (griddedPlot && griddedPlot->isReaderOk())
     {
-        new MeteoTableDialog (
-            griddedPlot,
-            poi->getLongitude(), poi->getLatitude(), poi->getName());
+        MeteoTableDialog *table = new MeteoTableDialog (griddedPlot, lon, lat, name);
+        if (! table->isVisible()) {     // the place is out of the area
+            delete table;
+            return;
+        }
+        // The table draws with the data of the file: it can't outlive them.
+        connect (terre, &Terrain::meteoDataClosing, table, [table] { delete table; });
     }
+}
+//-------------------------------------------------
+void MainWindow::slotOpenMeteotablePOI (POI* poi)
+{
+    openMeteotable (poi->getLongitude(), poi->getLatitude(), poi->getName());
 }
 //-------------------------------------------------
 void MainWindow::slotOpenMeteotable ()
 {
     double lon, lat;
     proj->screen2map(mouseClicX,mouseClicY, &lon, &lat);
-    GriddedPlotter *griddedPlot = terre->getGriddedPlotter();
-    if (griddedPlot && griddedPlot->isReaderOk())
-    {
-        new MeteoTableDialog (
-            griddedPlot,
-            lon, lat, "");
-    }
+    openMeteotable (lon, lat, "");
 }
 //-------------------------------------------------
 // added by Tim Holtschneider, 05.2010
@@ -2422,9 +2403,7 @@ void MainWindow::slotGenericAction ()
         Util::setSetting ("autoZoomOnGribArea", b);
     }
     else if (ac == menuBar->acFile_NewInstance) {
-        ThreadNewInstance *t = new ThreadNewInstance ();
-        if (t)
-            t->start();
+        QProcess::startDetached (QCoreApplication::applicationFilePath(), {"-sw"});
     }
 }
 //-------------------------------------------------

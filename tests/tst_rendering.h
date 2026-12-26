@@ -35,6 +35,9 @@ class TestRendering : public QObject
         void openGLMatchesRaster_data ();
         void openGLMatchesRaster ();
 
+        void tableClosesWithItsFile_data ();
+        void tableClosesWithItsFile ();
+
     private:
         // The map as the user sees it, in device pixels.
         QImage shot (bool openGL);

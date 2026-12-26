@@ -134,7 +134,7 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         // DWD ICON native-grid support: CLAT/CLON are captured as they are
         // read and every template-101 field is resampled onto a regular grid.
         IconGrid iconGrid;
-        double   iconMaxCells = 0;  // so that the whole file fits in memory
+        double   maxCells = 0;  // of a grid, so that the whole file fits in memory
         
         std::map <uint64_t, std::vector<std::shared_ptr<GribRecord>>* >  mapGribRecords;
 

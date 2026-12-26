@@ -48,13 +48,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 //--------------------------------------------
-class ThreadNewInstance : public QThread
-{
-    public:
-     void run();
-};
-
-//--------------------------------------------
 class MainWindow: public QMainWindow
 {
     Q_OBJECT
@@ -191,6 +184,7 @@ public slots:
         QMenu    *menuPopupBtRight;
         
         void    connectSignals();
+        void    openMeteotable (double lon, double lat, const QString& name);
         void    createPOIs ();
         void    connectPOI (POI *poi);
         
@@ -218,7 +212,7 @@ public slots:
                                 bool *ok=NULL);
         void		initProjection();
         
-        int  mouseClicX, mouseClicY;
+        int  mouseClicX = 0, mouseClicY = 0;
         void updateBoardPanel ();
         void updateGriddedData ();
 

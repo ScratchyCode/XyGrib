@@ -29,6 +29,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "MeteoFranceProvider.h"
 #include "Util.h"
 
+#include <QDir>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QMessageBox>
 
@@ -49,7 +51,7 @@ static const int kBackoffCapMs  = 30000;
 // The legacy two-step broker protocol (getmygribs2.php on grbsrv.opengribs.org)
 // has been removed entirely: that server is gone and will not come back. Every
 // request goes straight to the upstream providers, which crop server-side; the
-// per-step responses are concatenated into a single multi-message GRIB2 buffer
+// per-step responses are concatenated into a single multi-message GRIB2 file
 // that the reader already knows how to load.
 //===============================================================================
 
@@ -236,6 +238,16 @@ void FileLoaderGRIB::getGribFile (const GribRequestParams& p)
 }
 
 //-------------------------------------------------------------------------------
+// Did the server refuse the request? A connection lost in the middle of a file
+// is not that: it has a status too, 200, but only a part of the body.
+//-------------------------------------------------------------------------------
+static bool isHttpError (const QNetworkReply *reply)
+{
+    return reply->attribute (QNetworkRequest::HttpStatusCodeAttribute).toInt ()
+                >= 400;
+}
+
+//-------------------------------------------------------------------------------
 void FileLoaderGRIB::slotNetworkError (QNetworkReply::NetworkError /*err*/)
 {
     if (downloadError)
@@ -248,7 +260,7 @@ void FileLoaderGRIB::slotNetworkError (QNetworkReply::NetworkError /*err*/)
     // unpublished fields, fail on real errors) - never retry or abort them
     // here, or a 404 would burn the whole retry budget and skip the
     // per-file logic.
-    if (reply->attribute (QNetworkRequest::HttpStatusCodeAttribute).isValid ())
+    if (isHttpError (reply))
         return;
     // Transport-level failure (connection closed/reset, timeout, DNS, TLS,
     // ...): usually transient - retry the same step with exponential
@@ -351,9 +363,39 @@ bool FileLoaderGRIB::looksLikeGrib (const QByteArray& data)
 }
 
 //-------------------------------------------------------------------------------
+// The files are gathered on disk. Not in the directory of the temporary files
+// if possible, because on some systems it is in memory.
+//-------------------------------------------------------------------------------
+bool FileLoaderGRIB::openContent ()
+{
+    const QStringList dirs {
+        QStandardPaths::writableLocation (QStandardPaths::CacheLocation),
+        QDir::tempPath () };
+    for (const QString& dir : dirs) {
+        if (dir.isEmpty () || ! QDir ().mkpath (dir))
+            continue;
+        content = std::make_unique<QTemporaryFile> (dir + "/download_XXXXXX.grb");
+        if (content->open ())
+            return true;
+    }
+    content.reset ();
+    return false;
+}
+
+//-------------------------------------------------------------------------------
+// The flag goes first: the dialog answers the signal with a modal message.
+//-------------------------------------------------------------------------------
+void FileLoaderGRIB::failDownload (const QString& why)
+{
+    downloadError = true;
+    content.reset ();
+    emit signalGribLoadError (why);
+}
+
+//-------------------------------------------------------------------------------
 void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
 {
-    arrayContent.clear ();
+    content.reset ();
     localReplies.clear ();
     localDone    = 0;
     localIndex   = 0;
@@ -486,6 +528,11 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
         return;
     }
 
+    if (! openContent ()) {
+        failDownload (tr("Can't write the downloaded data to the disk."));
+        return;
+    }
+
     if (localResolving) {
         emit signalGribSendMessage (
                 tr("Resolving field offsets from %1...")
@@ -546,11 +593,12 @@ void FileLoaderGRIB::fetchNextLocalUrl ()
 
     if (localIndex >= localTasks.size ()) {
         // All steps landed. A GRIB2 file is a concatenation of self-contained
-        // messages, so the accumulated buffer is already a valid file.
+        // messages, so what was gathered is already a valid file.
         localCurDone = 0;
         localCurTotal = 0;
         emitDownloadProgress ();   // park both bars in their end state
-        if (! looksLikeGrib (arrayContent)) {
+        const qint64 size = content->size ();
+        if (size == 0) {
             emit signalGribLoadError (
                     tr("Upstream did not return GRIB data. The forecast cycle may "
                        "not be published yet, or the area is not covered by this model."));
@@ -564,7 +612,7 @@ void FileLoaderGRIB::fetchNextLocalUrl ()
             downloadError = true;
             return;
         }
-        if (arrayContent.size () < 80) {
+        if (size < 80) {
             emit signalGribLoadError (tr("Empty file."));
             downloadError = true;
             return;
@@ -574,8 +622,8 @@ void FileLoaderGRIB::fetchNextLocalUrl ()
                     tr("Skipped %1 unavailable field(s).").arg (localSkipped));
         }
         emit signalGribSendMessage (tr("Finish")
-                + QString (" %1 kb").arg (arrayContent.size () / 1024.0, 0, 'f', 1));
-        emit signalGribDataReceived (&arrayContent, localSuggested);
+                + QString (" %1 kb").arg (size / 1024.0, 0, 'f', 1));
+        emit signalGribDataReceived (content->fileName (), localSuggested);
         return;
     }
 
@@ -653,8 +701,8 @@ void FileLoaderGRIB::slotLocalStepFinished ()
     }
 
     if (reply->error () != QNetworkReply::NoError
-        && ! reply->attribute (QNetworkRequest::HttpStatusCodeAttribute).isValid ()) {
-        // Transport-failed reply (no HTTP status): slotNetworkError() already
+        && ! isHttpError (reply)) {
+        // Transport-failed reply (nothing or a part): slotNetworkError() already
         // decided between a backoff retry and the manual-retry prompt; discard
         // the reply. HTTP-status errors keep their body and flow on to the
         // per-file skip/fail logic below.
@@ -760,7 +808,10 @@ void FileLoaderGRIB::slotLocalStepFinished ()
     localDone += body.size ();
     if (localAtmProvider != nullptr && localIndex < localAtmCount)
         body = localAtmProvider->selectMessages (body, localAtmRequest);
-    arrayContent.append (body);
+    if (content->write (body) != body.size () || ! content->flush ()) {
+        failDownload (tr("Can't write the downloaded data to the disk."));
+        return;
+    }
     localFetched++;
     localIndex++;
     localCurDone = 0;

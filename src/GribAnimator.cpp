@@ -189,6 +189,7 @@ void CreateAnimProgressBar::setCurrentValue(int n)
 void GribAnimator::showImage(int ind, bool showmsg)
 {
     if (closestatus != 0) return;	// animation creation interrupted
+    if (ind < 0 || size_t (ind) >= vectorImages.size()) return;
 
     currentImage = ind;
     lbimage->setPixmap( *(vectorImages[currentImage]->pixmap) );
@@ -205,6 +206,8 @@ void GribAnimator::showImage(int ind, bool showmsg)
 //---------------------------------------
 void GribAnimator::showNextImage()
 {
+    if (vectorImages.empty())
+        return;
     currentImage ++;
     
     if (!autoLoop)
@@ -283,6 +286,9 @@ void GribAnimator::createImages()
     int num=0;
     // XXX hack, find if we have been destroyed by processEvents() loop
     QPointer<GribAnimator> ref = this;
+    // The user can open another file in the meantime.
+    const QMetaObject::Connection closing = connect (
+            terre, &Terrain::meteoDataClosing, this, &GribAnimator::exitAnim);
 
     stackWidgets->setCurrentWidget(createAnimProgressBar);
     lbmessage->setFont(Font::getFont(FONT_StatusBar));
@@ -333,6 +339,7 @@ void GribAnimator::createImages()
 
     if (ref == nullptr  || closestatus != 0)
         return;
+    disconnect (closing);       // the images don't need the file
 
     stackWidgets->setCurrentWidget(animCommand);
     rewindAnim();

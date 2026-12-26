@@ -23,7 +23,7 @@ Download GRIB File.
 Data is always fetched directly from upstream providers (NOAA NOMADS,
 DWD open data, ...): a GribProvider turns the request into a list of
 URLs and the responses are concatenated into one multi-message GRIB2
-buffer. The legacy OpenGribs broker has been removed; the server it
+file on disk: a long forecast takes gigabytes, too much for the memory. The legacy OpenGribs broker has been removed; the server it
 talked to no longer exists.
 
 *************************/
@@ -34,6 +34,9 @@ talked to no longer exists.
 #include <QObject>
 #include <QtNetwork>
 #include <QList>
+#include <QTemporaryFile>
+
+#include <memory>
 
 #include "FileLoader.h"
 #include "Util.h"
@@ -61,7 +64,7 @@ class FileLoaderGRIB : public QObject, FileLoader
         void abort();
 
     private:
-        QByteArray arrayContent;
+        std::unique_ptr<QTemporaryFile> content;    // what was received so far
         QWidget *parent;
 
         bool downloadError;
@@ -110,6 +113,8 @@ class FileLoaderGRIB : public QObject, FileLoader
         void scheduleRetry (const QString& why);
         void askUserRetry (const QString& why);
         static bool looksLikeGrib (const QByteArray& data);
+        bool openContent ();
+        void failDownload (const QString& why);
         void emitDownloadProgress ();
 
     public slots:
@@ -118,7 +123,8 @@ class FileLoaderGRIB : public QObject, FileLoader
         void slotLocalStepProgress (qint64 done, qint64 total);
 
     signals:
-        void signalGribDataReceived (QByteArray *content, QString);
+        // The file is deleted with the loader: move it or copy it.
+        void signalGribDataReceived (QString fileName, QString suggestedName);
         // Two-bar download progress:
         //   fileDone/fileTotal   overall completion, counted in files
         //   fileBytesDone/Total  current file, in bytes (total <= 0 while unknown)

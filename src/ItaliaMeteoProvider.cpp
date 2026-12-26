@@ -221,6 +221,7 @@ bool ItaliaMeteoProvider::estimateSize (const GribRequestParams& p,
     const qint64 nbFiles = paramsFor (p).size ();
     const qint64 nbKept  = qMin (p.days * 24, LAST_HOUR) / qMax (p.interval, 1) + 1;
     size = GribSizeEstimate ();
+    size.adaptsToMemory = true;
     size.download = nbFiles * (LAST_HOUR + 1) * messageSize;
     size.file     = nbFiles * nbKept * messageSize;
     size.memory   = nbFiles * nbKept * points * qint64 (sizeof (float));

@@ -121,18 +121,23 @@ struct NativeGrid
 class FakeReply : public QNetworkReply
 {
     public:
+        // cut: the connection is lost before the end of the body
         FakeReply (const QNetworkRequest &request, int status,
-                   const QByteArray &body, QObject *parent)
+                   const QByteArray &body, QObject *parent, bool cut = false)
             : QNetworkReply (parent), body (body)
         {
             setRequest (request);
             setUrl (request.url ());
             setAttribute (QNetworkRequest::HttpStatusCodeAttribute, status);
             open (QIODevice::ReadOnly | QIODevice::Unbuffered);
-            QTimer::singleShot (0, this, [this, status] {
+            QTimer::singleShot (0, this, [this, status, cut] {
                 if (status == 404) {
                     setError (ContentNotFoundError, "not found");
                     emit errorOccurred (ContentNotFoundError);
+                }
+                if (cut) {
+                    setError (RemoteHostClosedError, "connection closed");
+                    emit errorOccurred (RemoteHostClosedError);
                 }
                 setFinished (true);
                 emit finished ();
@@ -161,6 +166,7 @@ class FakeNetwork : public QNetworkAccessManager
     public:
         std::map<QString, QByteArray> files;    // part of the address, contents
         QStringList asked;
+        int cuts = 0;       // how many of the next files are incomplete
 
     protected:
         QNetworkReply * createRequest (Operation, const QNetworkRequest &request,
@@ -169,8 +175,14 @@ class FakeNetwork : public QNetworkAccessManager
             const QString url = request.url ().toString ();
             asked << url;
             for (const auto &file : files)
-                if (url.contains (file.first))
+                if (url.contains (file.first)) {
+                    if (cuts > 0) {
+                        cuts --;
+                        return new FakeReply (request, 200, file.second.chopped (1000),
+                                              this, true);
+                    }
                     return new FakeReply (request, 200, file.second, this);
+                }
             return new FakeReply (request, 404, "<html>not found</html>", this);
         }
 };
@@ -500,7 +512,7 @@ void TestForecastData::downloadsAndJoinsTheFiles ()
     FileLoaderGRIB loader (&network, nullptr);
     QByteArray received;
     connect (&loader, &FileLoaderGRIB::signalGribDataReceived, this,
-             [&received] (QByteArray *data, const QString &) { received = *data; });
+             [&received] (const QString &file, const QString &) { received = contents (file); });
     QSignalSpy error (&loader, &FileLoaderGRIB::signalGribLoadError);
     loader.getGribFile (p);
     QTRY_VERIFY (! received.isEmpty () || ! error.isEmpty ());
@@ -522,6 +534,94 @@ void TestForecastData::downloadSaysWhenThereIsNothing ()
     loader.getGribFile (request ("ICON-EU", {}, 1, 1));
     QCOMPARE (error.size (), 2);
     QVERIFY (data.isEmpty ());
+}
+
+// Half a file has the same status as a whole one, 200.
+void TestForecastData::incompleteFilesAreAskedAgain ()
+{
+    const QByteArray body = contents (sampleFile ());
+    const GribRequestParams p = request ("ICON-2I", {"weather"}, 3, 1);
+    FakeNetwork network;
+    network.files ["/WW/"] = body;
+    network.cuts = 1;
+
+    QString fileName;
+    {
+        FileLoaderGRIB loader (&network, nullptr);
+        connect (&loader, &FileLoaderGRIB::signalGribDataReceived, this,
+                 [&fileName] (const QString &file, const QString &) { fileName = file; });
+        QSignalSpy error (&loader, &FileLoaderGRIB::signalGribLoadError);
+        loader.getGribFile (p);
+        QTRY_VERIFY (! fileName.isEmpty () || ! error.isEmpty ());
+        QVERIFY (error.isEmpty ());
+        QCOMPARE (network.asked.size (), 2);
+        QVERIFY (contents (fileName) == body);
+    }
+    // Nobody took it: nothing stays on the disk.
+    QVERIFY (! QFileInfo::exists (fileName));
+}
+
+//-------------------------------------------------------------------------------
+// The number of fields for which there is memory for so many points each.
+static int fieldsForGridOf (int points)
+{
+    return int (std::min (2e9, Util::memoryForData () / sizeof (data_t) / points));
+}
+
+// One point out of two of the 12 x 10, every one with its own value.
+void TestForecastData::largeFilesFitInMemory ()
+{
+    GribReader reader;
+    reader.openFile (sampleFile (), fieldsForGridOf (31));
+    QVERIFY (reader.isOk ());
+    const GribRecord *rec = reader.getRecord (DataCode (GRB_WEATHER, LV_GND_SURF, 0),
+                                              runDate ());
+    QVERIFY (rec != nullptr);
+    QCOMPARE (rec->getNi (), 6);
+    QCOMPARE (rec->getNj (), 5);
+    double lon, lat;
+    for (int i = 0; i < 6; i++) {
+        rec->getXY (i, 4, &lon, &lat);
+        QVERIFY2 (std::fabs (lon - (6 + i)) < 1e-6, qPrintable (QString::number (lon)));
+        QVERIFY2 (std::fabs (lat - 46) < 1e-6, qPrintable (QString::number (lat)));
+        QCOMPARE (rec->getValue (i, 4), lon < 9 ? 95.0 : 0.0);
+    }
+    // the points with no value too
+    rec = reader.getRecord (DataCode (GRB_SNOW_LIMIT, LV_GND_SURF, 0), runDate ());
+    QVERIFY (rec != nullptr);
+    QVERIFY (GribDataIsDef (rec->getValue (2, 4)));
+    QVERIFY (! GribDataIsDef (rec->getValue (3, 4)));
+}
+
+// No gap where the last column meets the first.
+void TestForecastData::worldStaysClosedWhenThinned ()
+{
+    const QString file = XYGRIB_SOURCE_DIR "/tests/data/global2.grb";
+    GribReader whole, thinned;
+    whole.openFile (file, 1000);
+    QVERIFY (whole.isOk ());
+    const GribRecord *w = whole.getFirstGribRecord ();
+    thinned.openFile (file, fieldsForGridOf (w->getNi () * w->getNj () / 5));
+    QVERIFY (thinned.isOk ());
+    const GribRecord *t = thinned.getFirstGribRecord ();
+    QVERIFY (t->getNi () < w->getNi ());
+    QCOMPARE (w->getNi () % t->getNi (), 0);
+    double w0, t0, t1, lat;
+    w->getXY (0, 0, &w0, &lat);
+    t->getXY (0, 0, &t0, &lat);
+    t->getXY (t->getNi () - 1, 0, &t1, &lat);
+    QVERIFY (std::fabs (w0 - t0) < 1e-6);
+    QVERIFY (std::fabs (t1 - t0 + 360.0 / t->getNi () - 360) < 1e-3);
+}
+
+void TestForecastData::dryAirHasADewPoint ()
+{
+    const double tempK = 250;
+    for (double humidity : { 0.0, 0.001, 5.0, 100.0 }) {
+        const double dewpoint = DataRecordAbstract::dewpointHardy (tempK, humidity);
+        QVERIFY2 (std::isfinite (dewpoint), qPrintable (QString::number (humidity)));
+        QVERIFY (dewpoint > 0 && dewpoint <= tempK);
+    }
 }
 
 //-------------------------------------------------------------------------------

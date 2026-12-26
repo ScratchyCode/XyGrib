@@ -52,7 +52,7 @@ class DialogLoadGRIB : public DialogBoxBase
         void slotBtCancel();
         void slotBtProxy();
         void slotBtApiKeys();
-        void slotGribDataReceived(QByteArray *content, QString fileName);
+        void slotGribDataReceived(QString receivedFile, QString fileName);
         void slotGribDownloadProgress(int fileDone, int fileTotal,
                 qint64 fileBytesDone, qint64 fileBytesTotal, qint64 allBytesDone);
         void slotGribLoadError(const QString& error);
@@ -75,6 +75,8 @@ class DialogLoadGRIB : public DialogBoxBase
         QString  savedFileName;
         
         bool     loadInProgress;
+        void     endDownload ();
+        void     stopDownload ();
         QElapsedTimer timeLoad;
         QCursor  oldcursor;
         

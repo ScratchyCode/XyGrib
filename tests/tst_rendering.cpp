@@ -6,9 +6,11 @@
 #include "GribPlot.h"
 #include "GshhsReader.h"
 #include "IsoLine.h"
+#include "MainWindow.h"
 #include "MapDrawer.h"
 #include "MapGLCanvas.h"
 #include "MapStyle.h"
+#include "MeteoTable.h"
 #include "Projection.h"
 #include "Settings.h"
 #include "Terrain.h"
@@ -363,3 +365,40 @@ int main (int argc, char **argv)
     TestRendering test;
     return QTest::qExec (&test, argc, argv);
 }
+//-------------------------------------------------------------------------------
+// The weather table draws with the data of the file it was opened on.
+//-------------------------------------------------------------------------------
+void TestRendering::tableClosesWithItsFile_data ()
+{
+    QTest::addColumn<bool> ("another");
+    QTest::newRow ("another file is opened") << true;
+    QTest::newRow ("the file is closed") << false;
+}
+
+void TestRendering::tableClosesWithItsFile ()
+{
+    QFETCH (bool, another);
+    const auto tables = [] {
+        int nb = 0;
+        for (const QWidget *widget : QApplication::topLevelWidgets ())
+            if (qobject_cast<const MeteoTableDialog *> (widget) != nullptr)
+                nb++;
+        return nb;
+    };
+    Util::setSetting ("gshhsExtraMapsPrompted", true);
+    MainWindow window (mapSize.width (), mapSize.height ());
+    window.show ();
+    window.openMeteoDataFile (forecastFile ());
+    Terrain *terrain = window.findChild<Terrain *> ();
+    QVERIFY (terrain != nullptr);
+    QTest::mouseClick (terrain, Qt::LeftButton, Qt::KeyboardModifiers (),
+                       terrain->rect ().center ());
+    QVERIFY (QMetaObject::invokeMethod (&window, "slotOpenMeteotable"));
+    QCOMPARE (tables (), 1);
+    if (another)
+        window.openMeteoDataFile (forecastFile ());
+    else
+        QVERIFY (QMetaObject::invokeMethod (&window, "slotFile_Close"));
+    QCOMPARE (tables (), 0);
+}
+

@@ -9,6 +9,8 @@ known everywhere:
     MSLP = 101300 + 2500 cos(lat) cos(lon)    Pa
     U    = 15 cos(lat), V = 5 sin(lon) cos(lat)   m/s, 10 m
 
+global2.grb is its first field in the GRIB2 format.
+
 Needs python3-eccodes and numpy. The file is kept in the repository: run this
 again only to change its contents.
 """
@@ -54,3 +56,10 @@ with open(out, "wb") as f:
             ec.codes_set_values(h, values.ravel())
             ec.codes_write(h, f)
             ec.codes_release(h)
+
+with open(out, "rb") as f:
+    h = ec.codes_grib_new_from_file(f)
+ec.codes_set(h, "edition", 2)
+with open(out.replace("global.grb", "global2.grb"), "wb") as f:
+    ec.codes_write(h, f)
+ec.codes_release(h)

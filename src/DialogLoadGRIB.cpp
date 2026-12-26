@@ -20,7 +20,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 #include <climits>
 
+#include <filesystem>
+
+#include <QFileInfo>
 #include <QMessageBox>
+#include <QSaveFile>
 #include <QTabWidget>
 
 #include "DialogLoadGRIB.h"
@@ -60,6 +64,7 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
         globalDial->slotWaveModelSettings();
     }
     globalDial->setZone (x0, y0, x1, y1);
+    globalDial->savedFileName = "";     // of the previous download
     globalDial->exec ();
     globalDial->saveParametersSettings ();
     return globalDial->savedFileName;
@@ -68,18 +73,23 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::closeEvent (QCloseEvent *)
 {
-    if (loadgrib) {
-        loadgrib->abort ();
-        loadgrib->deleteLater ();
-        loadgrib = nullptr;
-    }
+    stopDownload ();
 }
 void DialogLoadGRIB::slotFinished (int)
+{
+    stopDownload ();
+}
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::stopDownload ()
 {
     if (loadgrib) {
         loadgrib->abort ();
         loadgrib->deleteLater ();
         loadgrib = nullptr;
+    }
+    if (loadInProgress) {       // closed during a download
+        setCursor (oldcursor);
+        endDownload ();
     }
 }
 
@@ -231,7 +241,37 @@ void DialogLoadGRIB::slotGribMessage(const QString& msg)
 }
 
 //----------------------------------------------------
-void DialogLoadGRIB::slotGribDataReceived (QByteArray *content, QString fileName)
+// Replaces the target. At once on the same disk, or else by copying: a part of
+// a file is never left in its place.
+static bool moveFile (const QString &source, const QString &target)
+{
+    const QFileInfo info (target);
+    if (! info.isSymLink()) {
+        std::error_code error;
+        std::filesystem::rename (QFileInfo (source).filesystemFilePath(),
+                                 info.filesystemFilePath(), error);
+        if (! error) {
+            // it was a temporary file, private
+            QFile::setPermissions (target, QFile::ReadOwner | QFile::WriteOwner
+                                         | QFile::ReadGroup | QFile::ReadOther);
+            return true;
+        }
+    }
+    QFile in (source);
+    QSaveFile out (target);
+    out.setDirectWriteFallback (true);
+    if (! in.open(QIODevice::ReadOnly) || ! out.open(QIODevice::WriteOnly))
+        return false;
+    while (! in.atEnd()) {
+        const QByteArray part = in.read (4*1024*1024);
+        if (part.isEmpty() || out.write (part) != part.size())
+            return false;
+    }
+    return out.commit();
+}
+
+//----------------------------------------------------
+void DialogLoadGRIB::slotGribDataReceived (QString receivedFile, QString fileName)
 {
     setCursor(oldcursor);
     QString path = Util::getSetting("gribFilePath", "").toString();
@@ -240,43 +280,39 @@ void DialogLoadGRIB::slotGribDataReceived (QByteArray *content, QString fileName
     else
         path += "/";
     savedFileName = "";
-//    QFileInfo fi (fileName + ".bz2");
-    QFileInfo fi (fileName);
-    fileName = Util::getSaveFileName (nullptr,
-                 tr("Save GRIB file"), path+fi.fileName());
-    if (fileName != "")
+    QString target = path + QFileInfo (fileName).fileName();
+    // Another place can be chosen if it can't be written: the download took
+    // time and must not be lost.
+    while (true)
     {
-        QFile saveFile (fileName);
-        bool ok;
-        qint64 nb = 0;
-        ok = saveFile.open(QIODevice::WriteOnly);
-        if (ok) {
-            nb = saveFile.write(*content);
-            if (nb > 0) {
-                QFileInfo info(saveFile);
-                Util::setSetting("gribFilePath", info.absolutePath() );
-                saveFile.close();
-            }
+        target = Util::getSaveFileName (nullptr, tr("Save GRIB file"), target);
+        if (target == "") {
+            endDownload ();
+            return;
         }
-        if (ok && nb>0) {
-            loadInProgress = false;
-            btCancel->setText(tr("Cancel"));
-            btOK->setEnabled(true);
-            savedFileName = fileName;
-            accept();
-        }
-        else {
-            QMessageBox::critical (this,
+        setCursor(Qt::WaitCursor);
+        const bool ok = moveFile (receivedFile, target);
+        setCursor(oldcursor);
+        if (ok)
+            break;
+        QMessageBox::critical (this,
                     tr("Error"),
                     tr("Can't write file."));
-        }
     }
-    else {
-        loadInProgress = false;
-        btCancel->setText(tr("Cancel"));
-        btOK->setEnabled(true);
-        resetProgressBars();
-    }
+    Util::setSetting("gribFilePath", QFileInfo (target).absolutePath() );
+    endDownload ();
+    savedFileName = target;
+    accept();
+}
+
+//----------------------------------------------------
+// The dialog is kept for the next time: ready for another download.
+void DialogLoadGRIB::endDownload ()
+{
+    loadInProgress = false;
+    btCancel->setText(tr("Cancel"));
+    btOK->setEnabled(true);
+    resetProgressBars();
 }
 
 //----------------------------------------------------
@@ -290,11 +326,8 @@ void DialogLoadGRIB::slotGribLoadError (const QString& error)
                     tr("Error"),
                     tr("Error: ") + error );
     
-    loadInProgress = false;
-    btCancel->setText(tr("Cancel"));
-    btOK->setEnabled(true);
+    endDownload ();
     labelMsg->setText("");
-    resetProgressBars();
 }
 
 //----------------------------------------------------
@@ -536,7 +569,7 @@ GribRequestParams DialogLoadGRIB::requestParams () const
 // Shows the source-specific note for the selected atmospheric model. DWD
 // throttles long-running ICON downloads server-side (~320 kbit/s after a
 // while); research in 2026-12 found no unthrottled GRIB mirror of ICON to
-// offer instead (see AGENTS.md), so the note is the honest answer.
+// offer instead (see SVILUPPO.md), so the note is the honest answer.
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::updateSourceNote ()
 {
@@ -1583,8 +1616,8 @@ void DialogLoadGRIB::slotParameterUpdated ()
         if (atmSize.file < atmSize.download)
             sizeNote += tr(" (saved file: ≃ %1)").arg (formatSize (
                             atmSize.file + wavEstimate * 0.65));
-        // The reader makes the grid of ICON coarser beyond a third of the memory.
-        const double available = Util::physicalMemory () / 3;
+        // The reader makes the grid coarser beyond this.
+        const double available = Util::memoryForData ();
         if (atmSize.memory > available)
             sizeNote += (atmSize.adaptsToMemory
                 ? tr(" - NOTE: too much for the memory of this computer in full "
@@ -1643,8 +1676,8 @@ void DialogLoadGRIB::slotBtOK()
         loadgrib->deleteLater ();
     }
     loadgrib = new FileLoaderGRIB (networkManager, this);
-    connect(loadgrib, SIGNAL(signalGribDataReceived(QByteArray *, QString)),
-            this,  SLOT(slotGribDataReceived(QByteArray *, QString)));
+    connect(loadgrib, SIGNAL(signalGribDataReceived(QString, QString)),
+            this,  SLOT(slotGribDataReceived(QString, QString)));
     connect(loadgrib, SIGNAL(signalGribDownloadProgress(int, int, qint64, qint64, qint64)),
             this,  SLOT(slotGribDownloadProgress(int, int, qint64, qint64, qint64)));
     connect(loadgrib, SIGNAL(signalGribLoadError(QString)),
@@ -1674,16 +1707,8 @@ void DialogLoadGRIB::slotBtCancel()
     setCursor(oldcursor);
     if (loadInProgress)
     {
-        loadInProgress = false;
-        btCancel->setText(tr("Cancel"));
-        btOK->setEnabled(true);
-        resetProgressBars();
+        stopDownload ();
         slotParameterUpdated();
-        if (loadgrib) {
-            loadgrib->abort();
-            loadgrib->deleteLater ();
-            loadgrib = nullptr;
-        }
     }
     else {
         reject();

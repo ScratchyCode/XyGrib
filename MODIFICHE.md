@@ -30,6 +30,29 @@ voce aggiunge molti megabyte; la dimensione stimata è in fondo alla finestra.
   simulate. XyGrib non ha un modo utile di mostrarli.
 
 ## Difetti corretti
+- **Chiusura improvvisa durante il download di un modello.** I dati scaricati
+  restavano tutti in memoria fino alla fine: con molti dati (fino a 4,7 GB per
+  ICON-2I) la memoria finiva e il sistema chiudeva XyGrib. Ora sono scritti su
+  disco man mano che arrivano.
+- La stessa cosa poteva succedere aprendo il file. Per tutti i modelli su
+  griglia regolare, e non solo per ICON, la griglia diventa meno fitta quando i
+  dati non stanno nella memoria libera.
+- **Chiusura improvvisa con la tabella meteo aperta.** Caricando un nuovo
+  modello, o chiudendo il file, la finestra della tabella restava aperta e
+  disegnava con dati già cancellati. Ora si chiude insieme al file. Lo stesso
+  poteva succedere aprendo un file mentre si preparava un'animazione o si
+  salvavano tutte le immagini.
+- Apertura dei file grandi: il conteggio dei dati e il calcolo di umidità, punto
+  di rugiada e theta-e sono più veloci, mostrano l'avanzamento e si possono
+  annullare. Prima la finestra restava bloccata.
+- Con umidità relativa zero il punto di rugiada non era un numero valido.
+- "Nuova finestra" del menu File non apriva niente.
+- Un file interrotto a metà dalla caduta della connessione era preso per
+  buono. Ora viene riscaricato.
+- Chiudendo la finestra durante un download, alla riapertura il pulsante
+  "Download" restava spento. Annullando, si riapriva il file precedente.
+- Se il file non si può salvare nel posto scelto, se ne può indicare un altro
+  senza perdere i dati scaricati.
 - **ICON, ICON-EU e ICON-D2** erano disegnati su una griglia di 1 grado (circa
   100 km), qualunque fosse il modello. Ora hanno la loro risoluzione: 0,125,
   0,0625 e 0,02 gradi. Con poca memoria la griglia diventa meno fitta.

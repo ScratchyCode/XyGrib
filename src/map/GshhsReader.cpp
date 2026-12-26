@@ -547,8 +547,9 @@ void GshhsReader::drawBackground( QPainter &pnt, Projection *proj,
     proj->map2screen(0,90, &x0,&y0);
     proj->map2screen(0,-90, &x1,&y1);
 
-    //printf("drawBackground y0=%d y1=%d\n", y0,y1);
-    
+    // far out of the window, and of what an int holds, with a strong zoom
+    y0 = qBound (-10, y0, proj->getH()+10);
+    y1 = qBound (-10, y1, proj->getH()+10);
     pnt.drawRect(0, y0, proj->getW(), y1-y0);
 
 }
