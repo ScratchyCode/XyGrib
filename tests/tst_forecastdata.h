@@ -37,8 +37,17 @@ class TestForecastData : public QObject
         void worldStaysClosedWhenThinned ();
         void dryAirHasADewPoint ();
         void nativeGridKeepsItsDetail ();
+        void globalNativeGridKeepsItsDetail ();
         void nativeGridFitsInMemory ();
         void nativeGridEndsWithTheData ();
+
+        void cropKeepsTheValues_data ();
+        void cropKeepsTheValues ();
+        void cropOfANativeGridIsInItsPlace ();
+        void cropMakesNoFileInVain_data ();
+        void cropMakesNoFileInVain ();
+        void cropCanBeStopped ();
+        void cropSkipsWhatIsDamaged ();
 };
 
 #endif

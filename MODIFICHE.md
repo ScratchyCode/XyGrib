@@ -1,5 +1,23 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Ritaglio sull'area selezionata
+I server di ICON, ICON-EU, ICON-D2, ICON-2I, ECMWF, EWAM e CWAM forniscono
+sempre tutto il dominio del modello: l'area scelta nella finestra di download
+non aveva effetto.
+
+- Sotto le coordinate c'è una casella nuova, "Dopo il download, ritaglia su
+  quest'area in un nuovo file". È spenta all'inizio e la scelta viene ricordata.
+- Il file intero si salva come prima e non viene toccato. Accanto nasce un
+  secondo file con lo stesso nome e `_ritaglio` alla fine, ed è quello che si
+  apre. Se il nome esiste già viene aggiunto un numero.
+- I valori sono identici a quelli del file intero. I campi di ICON, ICON-EU e
+  ICON-D2 sono scritti sulla griglia regolare con cui XyGrib li disegna, quindi
+  il file ritagliato si legge anche con altri programmi.
+- In fondo alla finestra compaiono la dimensione del download e quella del file
+  ritagliato. L'avviso sulla memoria tiene conto del ritaglio.
+- Con gli altri modelli (GFS, NAM, WW3, Arpege, Arome) la casella è spenta,
+  perché il server manda già solo l'area scelta.
+
 ## Dati nuovi di ICON-EU e ICON-2I
 Finestra di download, scheda "Altri dati". Sono spenti all'inizio, perché ogni
 voce aggiunge molti megabyte; la dimensione stimata è in fondo alla finestra.
@@ -45,6 +63,11 @@ voce aggiunge molti megabyte; la dimensione stimata è in fondo alla finestra.
 - Apertura dei file grandi: il conteggio dei dati e il calcolo di umidità, punto
   di rugiada e theta-e sono più veloci, mostrano l'avanzamento e si possono
   annullare. Prima la finestra restava bloccata.
+- La dimensione stimata di ECMWF, EWAM e CWAM era calcolata sull'area scelta,
+  e risultava molto più piccola del vero: questi dati si scaricano interi.
+- I campi compressi con CCSDS da 17 a 24 bit per valore erano letti male.
+- Cambiando una scelta durante un download si riaccendeva il pulsante
+  "Download".
 - Con umidità relativa zero il punto di rugiada non era un numero valido.
 - "Nuova finestra" del menu File non apriva niente.
 - Un file interrotto a metà dalla caduta della connessione era preso per

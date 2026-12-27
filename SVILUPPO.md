@@ -89,11 +89,13 @@ No output = connections resolved. (rc=124 is just the timeout killing the GUI.)
 - `src/NoaaNomadsProvider.*`, `src/IconProvider.*` — concrete providers.
 - `src/IconGrid.*` — resamples DWD ICON's unstructured icosahedral grid to regular
   lat/lon (nearest-neighbour), fed by CLAT/CLON fields.
+- `src/GribCropper.*` — writes a new GRIB file with the part of another one that covers
+  an area. `src/GridWindow.h` has the arithmetic on rows and columns.
 - `src/GribReader.*`, `src/Grib2Record.*`, `src/GribRecord.*` — read GRIB into the
   viewer's data model. `GribRecord` maps (center, model, grid) IDs to display names
   (see `DataDefines.h` `DATA_CENTER_MODEL`, `DataQString.cpp`).
-- `src/g2clib-1.6.0/` — bundled GRIB2 decoding. `aecunpack.c` adds CCSDS (template
-  5.42) via system libaec.
+- `src/g2clib-1.6.0/` — bundled GRIB2 decoding. `aecunpack.c` and `aecpack.c` add CCSDS
+  (template 5.42) via system libaec.
 - `src/util/`, `src/map/`, `src/GUI/` — helpers, map/projection, generated UI dialogs.
   These are separate static libs.
 
@@ -257,14 +259,35 @@ A new atmospheric provider registers in `atmosphericProviderFor`, a new wave
 provider in `waveProviderFor` — no other wiring needed.
 
 Optional overrides: `moreData(model)` (which boxes of the "More data" tab are
-enabled), `estimateSize(p)` (real size of whole-domain files, instead of a guess
-from the selected area), `selectMessages(body, p)` (drop what a file holds
-besides the request; ICON-2I steps).
+enabled), `estimateSize(p)` (real size of whole-domain files and of the cropped one,
+instead of a guess from the selected area), `selectMessages(body, p)` (drop what a file
+holds besides the request; ICON-2I steps), `supportsCrop()` (false when the server
+always gives the whole domain: the dialog then offers the crop below).
+
+### Cropping after the download
+
+`DialogLoadGRIB::cropSavedFile()` runs `GribCropper` on the saved file when the box
+under the coordinates is on and the server ignores the area (`serverIgnoresArea()`).
+Rules to keep:
+
+- The whole file is only read, and an existing file is never replaced. The new one is a
+  `QSaveFile`: it appears complete or not at all.
+- Values must stay bit-identical: `pack()` keeps the reference value and the scale
+  factors of section 5 and only changes the number of bits. CCSDS stays CCSDS; the
+  other packings become the simple one (5.0).
+- Native ICON fields (grid template 3.101) go through the same `IconGrid` the reader
+  uses, limited with `setArea()`, so both files show the same map. The cropped grid
+  keeps the marks `GribRecord` recognises the model from.
+- One row and one column beyond the area are kept on each side: the reader does not
+  interpolate on the last ones.
+- GRIB1 and projected grids are copied as they are. They come from servers that crop.
 
 To add a field: its code in the provider's `paramsFor()` and `moreData()`, a label
 in `DialogLoadGRIB.cpp`, its decoding in `Grib2Record::decodeIconField()`, one line
 in `ForecastFields.cpp` (menu, data panel and weather table follow from it), its
-colours in `DataColors`. `tests/tst_forecastdata.cpp` checks URLs and decoding.
+colours in `DataColors`. `tests/tst_forecastdata.cpp` checks URLs, decoding and the crop;
+`tests/tst_downloaddialog.cpp` goes through a download with files served by
+`tests/FakeNetwork.h`.
 
 Index-based providers (ECMWF) additionally override `buildIndexUrls` /
 `expandIndex`: the loader fetches the small descriptor files first (resolve

@@ -1077,8 +1077,8 @@ I file vengono installati in
         <translation>File %1 di %2      Scaricati: %3 kB a %4 %5</translation>
     </message>
     <message>
-        <source>Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - large areas or long horizons simply take longer. The zone box only crops providers that subset server-side (NOMADS, Météo-France, ECMWF).</source>
-        <translation>Nota: dopo un po&apos; il DWD limita i download di ICON a circa 320 kbit/s e fornisce i file con l&apos;intera griglia (senza ritaglio dal server), quindi viene sempre scaricata tutta la griglia dei parametri scelti: aree grandi o scadenze lunghe richiedono solo più tempo. Il riquadro dell&apos;area ritaglia solo i dati dei fornitori che lo permettono (NOMADS, Météo-France, ECMWF).</translation>
+        <source>Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - many parameters or long horizons simply take longer. The box under the area makes a second file with the area only, once the download is over.</source>
+        <translation>Nota: dopo un po&apos; il DWD limita i download di ICON a circa 320 kbit/s e fornisce i file con l&apos;intera griglia (senza ritaglio dal server), quindi viene sempre scaricata tutta la griglia dei parametri scelti: molti parametri o scadenze lunghe richiedono solo più tempo. La casella sotto l&apos;area crea, a download finito, un secondo file con la sola area.</translation>
     </message>
     <message>
         <source>3 hr</source>
@@ -1183,6 +1183,52 @@ I file vengono installati in
     <message>
         <source> (saved file: ≃ %1)</source>
         <translation> (file salvato: ≃ %1)</translation>
+    </message>
+    <message>
+        <source>After the download, crop to this area in a new file</source>
+        <translation>Dopo il download, ritaglia su quest&apos;area in un nuovo file</translation>
+    </message>
+    <message>
+        <source>For the models whose server always gives the whole domain: ICON, ICON-EU, ICON-D2, ICON-2I, ECMWF, EWAM and CWAM.
+The whole file is kept; the new one has only the selected area, and is the one opened.</source>
+        <translation>Per i modelli il cui server fornisce sempre tutto il dominio: ICON, ICON-EU, ICON-D2, ICON-2I, ECMWF, EWAM e CWAM.
+Il file intero viene conservato; quello nuovo contiene solo l&apos;area selezionata ed è quello che viene aperto.</translation>
+    </message>
+    <message>
+        <source>_crop</source>
+        <translation>_ritaglio</translation>
+    </message>
+    <message>
+        <source>Cropping the file to the selected area...</source>
+        <translation>Ritaglio del file sull&apos;area selezionata...</translation>
+    </message>
+    <message>
+        <source>The whole file is opened.</source>
+        <translation>Viene aperto il file intero.</translation>
+    </message>
+    <message>
+        <source>Data that can&apos;t be read, not in the cropped file: %1 fields.</source>
+        <translation>Dati illeggibili, che mancano nel file ritagliato: %1 campi.</translation>
+    </message>
+    <message>
+        <source>The selected area holds all the data: there is nothing to crop.</source>
+        <translation>L&apos;area selezionata contiene tutti i dati: non c&apos;è niente da ritagliare.</translation>
+    </message>
+    <message>
+        <source>The model has no data in the selected area: the file can&apos;t be cropped.</source>
+        <translation>Il modello non ha dati nell&apos;area selezionata: il file non può essere ritagliato.</translation>
+    </message>
+    <message>
+        <source>The data can&apos;t be read: the file can&apos;t be cropped.</source>
+        <translation>I dati non sono leggibili: il file non può essere ritagliato.</translation>
+    </message>
+    <message>
+        <source> (cropped file: ≃ %1)</source>
+        <translation> (file ritagliato: ≃ %1)</translation>
+    </message>
+    <message>
+        <source> - NOTE: the whole model domain will be downloaded and saved, then the selected area in a second file, which will be opened.</source>
+        <translation> - NOTA: verrà scaricato e salvato tutto il dominio del modello, poi l&apos;area selezionata in un secondo file, che verrà aperto.</translation>
     </message>
     <message>
         <source> - NOTE: too much for the memory of this computer in full detail (%1 once open), the grid will be coarser. Select fewer data or days, or a longer interval.</source>

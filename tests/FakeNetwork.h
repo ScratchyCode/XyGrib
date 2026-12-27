@@ -1,0 +1,80 @@
+#ifndef FAKENETWORK_H
+#define FAKENETWORK_H
+
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QTimer>
+#include <cstring>
+#include <map>
+
+// Answers like a web server, without a network.
+class FakeReply : public QNetworkReply
+{
+    public:
+        // cut: the connection is lost before the end of the body
+        FakeReply (const QNetworkRequest &request, int status,
+                   const QByteArray &body, QObject *parent, bool cut = false)
+            : QNetworkReply (parent), body (body)
+        {
+            setRequest (request);
+            setUrl (request.url ());
+            setAttribute (QNetworkRequest::HttpStatusCodeAttribute, status);
+            open (QIODevice::ReadOnly | QIODevice::Unbuffered);
+            QTimer::singleShot (0, this, [this, status, cut] {
+                if (status == 404) {
+                    setError (ContentNotFoundError, "not found");
+                    emit errorOccurred (ContentNotFoundError);
+                }
+                if (cut) {
+                    setError (RemoteHostClosedError, "connection closed");
+                    emit errorOccurred (RemoteHostClosedError);
+                }
+                setFinished (true);
+                emit finished ();
+            });
+        }
+        void abort () override {}
+        qint64 bytesAvailable () const override
+        { return body.size () - pos + QNetworkReply::bytesAvailable (); }
+
+    protected:
+        qint64 readData (char *data, qint64 maxSize) override
+        {
+            const qint64 n = qMin (maxSize, body.size () - pos);
+            memcpy (data, body.constData () + pos, size_t (n));
+            pos += n;
+            return n;
+        }
+
+    private:
+        QByteArray body;
+        qint64 pos = 0;
+};
+
+class FakeNetwork : public QNetworkAccessManager
+{
+    public:
+        std::map<QString, QByteArray> files;    // part of the address, contents
+        QStringList asked;
+        int cuts = 0;       // how many of the next files are incomplete
+
+    protected:
+        QNetworkReply * createRequest (Operation, const QNetworkRequest &request,
+                                       QIODevice *) override
+        {
+            const QString url = request.url ().toString ();
+            asked << url;
+            for (const auto &file : files)
+                if (url.contains (file.first)) {
+                    if (cuts > 0) {
+                        cuts --;
+                        return new FakeReply (request, 200, file.second.chopped (1000),
+                                              this, true);
+                    }
+                    return new FakeReply (request, 200, file.second, this);
+                }
+            return new FakeReply (request, 404, "<html>not found</html>", this);
+        }
+};
+
+#endif

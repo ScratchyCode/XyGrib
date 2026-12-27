@@ -28,11 +28,13 @@ DialogDownloadMaps.h
 FileLoader.h
 FileLoaderGRIB.h
 ForecastFields.h
+GribCropper.h
 GribProvider.h
 NoaaNomadsProvider.h
 IconProvider.h
 ItaliaMeteoProvider.h
 IconGrid.h
+GridWindow.h
 DwdWaveProvider.h
 EcmwfProvider.h
 MeteoFranceProvider.h
@@ -90,6 +92,7 @@ DialogDownloadMaps.cpp
 MapDataFiles.cpp
 FileLoaderGRIB.cpp
 ForecastFields.cpp
+GribCropper.cpp
 NoaaNomadsProvider.cpp
 IconProvider.cpp
 ItaliaMeteoProvider.cpp

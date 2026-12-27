@@ -24,12 +24,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QFileInfo>
 #include <QMessageBox>
+#include <QProgressDialog>
 #include <QSaveFile>
 #include <QTabWidget>
 
 #include "DialogLoadGRIB.h"
 #include "DialogProxy.h"
 #include "DialogApiKeys.h"
+#include "GribCropper.h"
 #include "Util.h"
 
 DialogLoadGRIB *globalDial;
@@ -67,6 +69,9 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
     globalDial->savedFileName = "";     // of the previous download
     globalDial->exec ();
     globalDial->saveParametersSettings ();
+    if (globalDial->savedFileName != "" && globalDial->wholeDomain
+                                        && globalDial->chkCrop->isChecked ())
+        return globalDial->cropSavedFile (parent);
     return globalDial->savedFileName;
 }
 
@@ -101,6 +106,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
     loadgrib = nullptr;
     networkManager = netManager;
     savedFileName = "";
+    wholeDomain = false;
     setWindowTitle(tr("Download - GRIB"));
     loadInProgress = false;
     QFrame * frameButtonsZone = createFrameButtonsZone(this);
@@ -137,6 +143,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
     connect(sbSouth, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
     connect(sbWest, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
     connect(sbEast, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
+    connect(chkCrop, SIGNAL(stateChanged(int)), this,  SLOT(slotParameterUpdated()));
 
     connect(cbModel, SIGNAL(activated(int)), this,  SLOT(slotAtmModelSettings()));
     connect(cbWvModel, SIGNAL(activated(int)), this,  SLOT(slotWaveModelSettings()));
@@ -306,6 +313,78 @@ void DialogLoadGRIB::slotGribDataReceived (QString receivedFile, QString fileNam
 }
 
 //----------------------------------------------------
+// A new name, next to the whole file.
+static QString croppedFileName (const QString &wholeFile)
+{
+    const QFileInfo info (wholeFile);
+    QString base = info.fileName();
+    QString extension;
+    const QString suffix = info.suffix().toLower();
+    if (suffix == "grb" || suffix == "grib" || suffix == "grb2" || suffix == "grib2") {
+        extension = "." + info.suffix();
+        base.chop (extension.size());
+    }
+    base = info.absolutePath() + "/" + base + DialogLoadGRIB::tr("_crop");
+    QString name = base + extension;
+    for (int i = 2; QFileInfo::exists (name) || QFileInfo (name).isSymLink(); i++)
+        name = base + QString("_%1").arg (i) + extension;
+    return name;
+}
+
+//----------------------------------------------------
+// Puts the part of the file just saved that covers the area in a new file.
+// Returns the file to open: the new one or, if there is none, the whole one.
+QString DialogLoadGRIB::cropSavedFile (QWidget *parent) const
+{
+    const QString target = croppedFileName (savedFileName);
+    GribCropper cropper (GeoArea { xmin, ymin, xmax, ymax });
+
+    QProgressDialog progress (tr("Cropping the file to the selected area..."),
+                              tr("Cancel"), 0, 100, parent);
+    progress.setWindowTitle (tr("Download - GRIB"));
+    progress.setWindowModality (Qt::WindowModal);
+    progress.setMinimumDuration (500);
+    const GribCropper::Result result = cropper.cropFile (savedFileName, target,
+        [&progress] (int percent) {
+            progress.setValue (percent);
+            return ! progress.wasCanceled ();
+        });
+    progress.reset ();
+
+    const QString wholeFileOpened = "\n\n" + tr("The whole file is opened.");
+    switch (result) {
+        case GribCropper::CROPPED:
+            if (cropper.unreadableFields () > 0)
+                QMessageBox::warning (parent, tr("Download - GRIB"),
+                    tr("Data that can't be read, not in the cropped file: %1 fields.")
+                        .arg (cropper.unreadableFields ()));
+            return target;
+        case GribCropper::CANCELLED:
+            break;
+        case GribCropper::NOTHING_TO_CROP:
+            QMessageBox::information (parent, tr("Download - GRIB"),
+                tr("The selected area holds all the data: there is nothing to crop.")
+                    + wholeFileOpened);
+            break;
+        case GribCropper::OUTSIDE:
+            QMessageBox::warning (parent, tr("Download - GRIB"),
+                tr("The model has no data in the selected area: the file can't be cropped.")
+                    + wholeFileOpened);
+            break;
+        case GribCropper::CANT_READ:
+            QMessageBox::critical (parent, tr("Error"),
+                tr("The data can't be read: the file can't be cropped.")
+                    + wholeFileOpened);
+            break;
+        case GribCropper::CANT_WRITE:
+            QMessageBox::critical (parent, tr("Error"),
+                tr("Can't write file.") + "\n" + target + wholeFileOpened);
+            break;
+    }
+    return savedFileName;
+}
+
+//----------------------------------------------------
 // The dialog is kept for the next time: ready for another download.
 void DialogLoadGRIB::endDownload ()
 {
@@ -384,6 +463,7 @@ void DialogLoadGRIB::saveParametersSettings ()
 {
     QHash <QString, QVariant> h;
 
+    h.insert("downloadCropToArea", chkCrop->isChecked());
     h.insert("downloadIndModel", cbModel->currentIndex());
     h.insert("downloadIndWaveModel", cbWvModel->currentIndex());
 
@@ -564,6 +644,18 @@ GribRequestParams DialogLoadGRIB::requestParams () const
 }
 
 //-------------------------------------------------------------------------------
+// Native unstructured grids and global files can't be cropped on the server:
+// the whole domain is downloaded.
+//-------------------------------------------------------------------------------
+bool DialogLoadGRIB::serverIgnoresArea () const
+{
+    return (atmosphericModel != "None"
+                && ! FileLoaderGRIB::atmModelSupportsCrop (atmosphericModel))
+        || (waveModel != "None"
+                && ! FileLoaderGRIB::waveModelSupportsCrop (waveModel));
+}
+
+//-------------------------------------------------------------------------------
 // sets allowed meta data values in dialog and activates relevent parameter choices
 //-------------------------------------------------------------------------------
 // Shows the source-specific note for the selected atmospheric model. DWD
@@ -582,7 +674,7 @@ void DialogLoadGRIB::updateSourceNote ()
     if (icon2i)
         lblSourceNote->setText (tr("Note: ItaliaMeteo publishes one file of about 85 MB, with the whole area and every hour to +72 h, for each parameter and level; an altitude level takes five of them. They are downloaded whole, then only the days and the interval selected here are kept."));
     else if (dwdIcon)
-        lblSourceNote->setText (tr("Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - large areas or long horizons simply take longer. The zone box only crops providers that subset server-side (NOMADS, Météo-France, ECMWF)."));
+        lblSourceNote->setText (tr("Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - many parameters or long horizons simply take longer. The box under the area makes a second file with the area only, once the download is over."));
 }
 
 //-------------------------------------------------------------------------------
@@ -654,7 +746,7 @@ void DialogLoadGRIB::slotAtmModelSettings()
     else if (amod == "ICON")
     {
         cbResolution->clear();
-        cbResolution->addItem("0.25");
+        cbResolution->addItem("0.125");
         cbResolution->setEnabled(false);
         cbDays->clear();
         cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
@@ -1454,6 +1546,9 @@ void DialogLoadGRIB::slotParameterUpdated ()
     // propage the change
     updateParameters();
 
+    const bool cropWanted = serverIgnoresArea () && chkCrop->isChecked ();
+    chkCrop->setEnabled (serverIgnoresArea ());
+
     updateAllBox (chkAltitude_All, altitudeBoxes);
     QList<QCheckBox *> moreDataBoxes;
     for (const MoreData &data : moreData)
@@ -1561,16 +1656,18 @@ void DialogLoadGRIB::slotParameterUpdated ()
                                * ceil(fabs(ymax-ymin)/0.5) );
         nbrec = (int) fmin(8,days)*24/interval +1;
     }
+    // EWAM and CWAM are always downloaded whole
+    RegularGrid waveGrid { 0, 0, 0, 0, 0, 0 };
     if (waveModel == "EWAM") // 0.1 x 0.05 deg
     {
-        npts = (qint64) (  ceil(fabs(xmax-xmin)/0.05)
-                               * ceil(fabs(ymax-ymin)/0.1) );
+        waveGrid = RegularGrid { -10.5, 30, 0.1, 0.05, 526, 721 };
+        npts = waveGrid.points ();
         nbrec = (int) fmin(4,days)*24/interval +1;
     }
     if (waveModel == "CWAM") // German Bight, ~0.01 deg
     {
-        npts = (qint64) (  ceil(fabs(xmax-xmin)/0.01)
-                               * ceil(fabs(ymax-ymin)/0.015) );
+        waveGrid = RegularGrid { 6.1667, 53.2292, 1/72.0, 1/120.0, 630, 387 };
+        npts = waveGrid.points ();
         nbrec = (int) fmin(3,days)*24/interval +1;
     }
 
@@ -1608,30 +1705,41 @@ void DialogLoadGRIB::slotParameterUpdated ()
     wavEstimate = wavEstimate * 0.6;
     // now adjusted estimate is, with packing ~ 65%
     // (the size of the files is known better for some models)
+    const qint64 wavSize = qint64 (wavEstimate * 0.65);
+    qint64 wavInArea = wavSize;
+    if (waveGrid.points () > 0)
+        wavInArea = wavSize * waveGrid.pointsIn (requestParams ().area ())
+                            / waveGrid.points ();
     GribSizeEstimate atmSize;
     QString sizeNote;
     if (FileLoaderGRIB::estimateSize (requestParams (), atmSize)) {
         atmEstimate = atmSize.download;
-        estimate = atmEstimate + qint64 (wavEstimate * 0.65);
+        estimate = atmEstimate + wavSize;
         if (atmSize.file < atmSize.download)
-            sizeNote += tr(" (saved file: ≃ %1)").arg (formatSize (
-                            atmSize.file + wavEstimate * 0.65));
+            sizeNote += tr(" (saved file: ≃ %1)")
+                            .arg (formatSize (atmSize.file + wavSize));
         // The reader makes the grid coarser beyond this.
         const double available = Util::memoryForData ();
-        if (atmSize.memory > available)
+        const qint64 memory = cropWanted ? atmSize.croppedMemory : atmSize.memory;
+        if (memory > available)
             sizeNote += (atmSize.adaptsToMemory
                 ? tr(" - NOTE: too much for the memory of this computer in full "
                      "detail (%1 once open), the grid will be coarser. Select "
                      "fewer data or days, or a longer interval.")
                 : tr(" - NOTE: %1 of memory needed once open, a lot for this "
                      "computer. Select fewer data or days, or a longer interval."))
-                        .arg (formatSize (atmSize.memory));
+                        .arg (formatSize (memory));
     }
     else {
         estimate = (atmEstimate + wavEstimate) * 0.65;
+        atmSize.croppedFile = estimate - wavSize;
     }
 
-    QString ssz = formatSize (estimate) + sizeNote;
+    QString ssz = formatSize (estimate);
+    if (cropWanted)
+        ssz += tr(" (cropped file: ≃ %1)")
+                    .arg (formatSize (atmSize.croppedFile + wavInArea));
+    ssz += sizeNote;
 
     // Providers serving native unstructured grids or global index files
     // cannot crop server-side: say so instead of silently delivering the
@@ -1639,7 +1747,12 @@ void DialogLoadGRIB::slotParameterUpdated ()
     QString cropNote;
     const bool cropped = (fabs (xmax - xmin) < 359.9)
                       || (fabs (ymax - ymin) < 179.9);
-    if (cropped) {
+    if (cropped && cropWanted) {
+        cropNote = tr (" - NOTE: the whole model domain will be downloaded and "
+                       "saved, then the selected area in a second file, which "
+                       "will be opened.");
+    }
+    else if (cropped) {
         if (atmosphericModel != "None"
             && !FileLoaderGRIB::atmModelSupportsCrop (atmosphericModel))
             cropNote += tr (" - NOTE: %1 cannot crop the area; the whole "
@@ -1662,7 +1775,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
     
     // No hard size cap: ICON global fields can easily exceed the old 50 MB
     // estimate. Only reject a request with nothing selected.
-    btOK->setEnabled(estimate != 0);
+    btOK->setEnabled(estimate != 0 && ! loadInProgress);
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotBtOK()
@@ -1686,6 +1799,7 @@ void DialogLoadGRIB::slotBtOK()
             this,  SLOT(slotGribMessage(QString)));
     connect(loadgrib, SIGNAL(signalGribStartLoadData()),
             this,  SLOT(slotGribStartLoadData()));
+    wholeDomain = serverIgnoresArea ();
     loadgrib->getGribFile (requestParams ());
 }
 
@@ -1771,6 +1885,10 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     sbEast->setMinimum(-360);
     sbEast->setMaximum(360);
 //    sbEast->setSuffix(tr(" °E"));
+    chkCrop = new QCheckBox(tr("After the download, crop to this area in a new file"));
+    assert(chkCrop);
+    chkCrop->setToolTip (tr("For the models whose server always gives the whole domain: ICON, ICON-EU, ICON-D2, ICON-2I, ECMWF, EWAM and CWAM.\nThe whole file is kept; the new one has only the selected area, and is the one opened."));
+    chkCrop->setChecked (Util::getSetting("downloadCropToArea", false).toBool());
 
     //model combobox
     cbModel = new QComboBox(this);
@@ -2003,6 +2121,7 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
         tgrid->addWidget( sbWest, 1, 1);
         tgrid->addWidget( new QLabel(tr("Longitude max :")), 1, 2, Qt::AlignRight);
         tgrid->addWidget( sbEast, 1, 3);
+        tgrid->addWidget( chkCrop, 2, 0, 1, 4);
     lay->addWidget( ftmp);
     //-------------------------
     addSeparator (lay, 'H');
@@ -2177,7 +2296,6 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     lblSourceNote = new QLabel();
     assert(lblSourceNote);
     lblSourceNote->setWordWrap(true);
-    lblSourceNote->setText(tr("Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - large areas or long horizons simply take longer. The zone box only crops providers that subset server-side (NOMADS, Météo-France, ECMWF)."));
     lblSourceNote->setVisible(false);
     lay->addWidget(lblSourceNote);
     //-------------------------

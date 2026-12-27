@@ -77,7 +77,7 @@ class IconProvider : public GribProvider
         struct ModelGrid
         {
             int cells;
-            int drawnPoints;
+            RegularGrid drawn;
         };
 
         static ModelGrid modelGrid (const QString& model);

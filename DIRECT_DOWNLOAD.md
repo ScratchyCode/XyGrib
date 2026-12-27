@@ -65,6 +65,21 @@ The requested forecast horizon is not artificially capped: ICON steps beyond a
 run's published range simply return 404 and are skipped, so the rest of the
 download still completes.
 
+## Cropping to the selected area
+
+NOMADS and Météo-France send only the selected area. The other servers (DWD,
+ItaliaMeteo, ECMWF) always send the whole domain. For their models the box "After the
+download, crop to this area in a new file", under the coordinates, is available; it is
+off by default.
+
+With the box on, the whole file is downloaded and saved as usual, and is never changed.
+Then a second file is written next to it, `<name>_crop.grb` (the suffix is translated),
+and that one is opened. An existing file is never replaced: a number is added to the
+name. Values are packed again with their original scaling, so they are exactly the same.
+Native ICON fields are written on the regular grid XyGrib would draw them on (0.125,
+0.0625 or 0.02 deg), so the cropped file needs no `CLAT` / `CLON` and other GRIB2
+programs can read it.
+
 ## Why this works without a broker
 
 ItaliaMeteo/ARPAE publishes ICON-2I (centre 80, generating process 62) on a regular

@@ -1,14 +1,13 @@
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
 #include <QTemporaryDir>
 #include <QTimeZone>
 #include <QtTest>
 #include <cmath>
-#include <cstring>
-#include <map>
 
+#include "EcmwfProvider.h"
+#include "FakeNetwork.h"
 #include "FileLoaderGRIB.h"
 #include "ForecastFields.h"
+#include "GribCropper.h"
 #include "GribReader.h"
 #include "IconGrid.h"
 #include "IconProvider.h"
@@ -19,9 +18,14 @@ namespace {
 
 const double LON_WEST = 7.2, LON_EAST = 10.7, LAT = 44.3;
 
+QString dataFile (const QString &name)
+{
+    return QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/") + name;
+}
+
 QString sampleFile ()
 {
-    return QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/icon2i.grb");
+    return dataFile ("icon2i.grb");
 }
 
 time_t runDate ()
@@ -115,76 +119,6 @@ struct NativeGrid
         grid.setLatitudes (lat);
         grid.setLongitudes (lon);
     }
-};
-
-// Answers like a web server, without a network.
-class FakeReply : public QNetworkReply
-{
-    public:
-        // cut: the connection is lost before the end of the body
-        FakeReply (const QNetworkRequest &request, int status,
-                   const QByteArray &body, QObject *parent, bool cut = false)
-            : QNetworkReply (parent), body (body)
-        {
-            setRequest (request);
-            setUrl (request.url ());
-            setAttribute (QNetworkRequest::HttpStatusCodeAttribute, status);
-            open (QIODevice::ReadOnly | QIODevice::Unbuffered);
-            QTimer::singleShot (0, this, [this, status, cut] {
-                if (status == 404) {
-                    setError (ContentNotFoundError, "not found");
-                    emit errorOccurred (ContentNotFoundError);
-                }
-                if (cut) {
-                    setError (RemoteHostClosedError, "connection closed");
-                    emit errorOccurred (RemoteHostClosedError);
-                }
-                setFinished (true);
-                emit finished ();
-            });
-        }
-        void abort () override {}
-        qint64 bytesAvailable () const override
-        { return body.size () - pos + QNetworkReply::bytesAvailable (); }
-
-    protected:
-        qint64 readData (char *data, qint64 maxSize) override
-        {
-            const qint64 n = qMin (maxSize, body.size () - pos);
-            memcpy (data, body.constData () + pos, size_t (n));
-            pos += n;
-            return n;
-        }
-
-    private:
-        QByteArray body;
-        qint64 pos = 0;
-};
-
-class FakeNetwork : public QNetworkAccessManager
-{
-    public:
-        std::map<QString, QByteArray> files;    // part of the address, contents
-        QStringList asked;
-        int cuts = 0;       // how many of the next files are incomplete
-
-    protected:
-        QNetworkReply * createRequest (Operation, const QNetworkRequest &request,
-                                       QIODevice *) override
-        {
-            const QString url = request.url ().toString ();
-            asked << url;
-            for (const auto &file : files)
-                if (url.contains (file.first)) {
-                    if (cuts > 0) {
-                        cuts --;
-                        return new FakeReply (request, 200, file.second.chopped (1000),
-                                              this, true);
-                    }
-                    return new FakeReply (request, 200, file.second, this);
-                }
-            return new FakeReply (request, 404, "<html>not found</html>", this);
-        }
 };
 
 } // namespace
@@ -342,6 +276,25 @@ void TestForecastData::sizeEstimates ()
 
     QVERIFY (IconProvider ().estimateSize (request ("ICON-EU", {}, 1, 3), size));
     QCOMPARE (size.download, qint64 (0));
+
+    // Cropped to 6 x 4 degrees: 99 x 67 points of 0.0625 degrees out of a
+    // million, and as many bytes for each as a cell of the whole file.
+    GribRequestParams p = request ("ICON-EU", {"T"}, 1, 3);
+    p.x0 = 6;  p.x1 = 12;  p.y0 = 43;  p.y1 = 47;
+    QVERIFY (IconProvider ().estimateSize (p, size));
+    QCOMPARE (size.croppedMemory, qint64 (9 * 99 * 67 * 4));
+    QVERIFY (size.croppedFile > 0 && size.croppedFile < size.file / 50);
+    p.model = "ICON-2I";
+    QVERIFY (ItaliaMeteoProvider ().estimateSize (p, size));
+    QVERIFY (size.croppedFile > 0 && size.croppedFile < size.file / 10);
+    p.model = "ECMWF";
+    QVERIFY (EcmwfProvider ().estimateSize (p, size));
+    QVERIFY2 (std::fabs (size.download/MB - 9 * 0.3) < 0.3, qPrintable (QString::number (size.download)));
+    QCOMPARE (size.croppedMemory, qint64 (9 * 27 * 19 * 4));
+    p.model = "ICON-EU";
+    p.x0 = 100;  p.x1 = 110;
+    QVERIFY (IconProvider ().estimateSize (p, size));
+    QCOMPARE (size.croppedFile, qint64 (0));        // out of its domain
 }
 
 //-------------------------------------------------------------------------------
@@ -648,6 +601,23 @@ void TestForecastData::nativeGridKeepsItsDetail ()
         }
 }
 
+// Cells all of the same area over the whole globe, about 0.47 degrees apart.
+void TestForecastData::globalNativeGridKeepsItsDetail ()
+{
+    const int n = 186000;
+    std::vector<float> lat, lon;
+    for (int i = 0; i < n; i++) {
+        lat.push_back (float (std::asin (2*(i + 0.5)/n - 1) * 180 / M_PI));
+        lon.push_back (float (std::remainder (i * 137.50776405, 360.0)));
+    }
+    IconGrid grid;
+    grid.setLatitudes (lat);
+    grid.setLongitudes (lon);
+    QVERIFY (grid.placeTarget ());
+    QCOMPARE (grid.Di (), 0.5);
+    QCOMPARE (grid.Ni (), 720);
+}
+
 void TestForecastData::nativeGridFitsInMemory ()
 {
     IconGrid grid;
@@ -684,6 +654,192 @@ void TestForecastData::nativeGridEndsWithTheData ()
     QCOMPARE (at (8, 45), 5.f);
     QCOMPARE (at (12, 41), 5.f);
     QVERIFY (! GribDataIsDef (at (12, 45)));
+}
+
+//-------------------------------------------------------------------------------
+// The map shows the same from the cropped file as from the whole one.
+void TestForecastData::cropKeepsTheValues_data ()
+{
+    QTest::addColumn<QString> ("name");
+    QTest::addColumn<double> ("west");
+    QTest::addColumn<double> ("south");
+    QTest::addColumn<double> ("east");
+    QTest::addColumn<double> ("north");
+    QTest::newRow ("regular") << "icon2i.grb" << 7.2 << 42.8 << 9.9 << 45.1;
+    QTest::newRow ("half out of the domain") << "icon2i.grb" << 0. << 40. << 9.9 << 44.;
+    QTest::newRow ("smaller than a cell") << "icon2i.grb" << 9.1 << 44.1 << 9.2 << 44.2;
+    QTest::newRow ("all the longitudes") << "global2.grb" << -180. << 30. << 179.9 << 62.;
+    QTest::newRow ("Greenwich") << "global2.grb" << -12. << 30. << 23. << 62.;
+    QTest::newRow ("date line") << "global2.grb" << 172. << -31. << 201. << 12.;
+    QTest::newRow ("pole") << "global2.grb" << -40. << 71. << 40. << 90.;
+    QTest::newRow ("native") << "iconeu.grb" << 7.01 << 43.52 << 8.13 << 44.49;
+}
+
+void TestForecastData::cropKeepsTheValues ()
+{
+    QFETCH (QString, name);
+    QFETCH (double, west);
+    QFETCH (double, south);
+    QFETCH (double, east);
+    QFETCH (double, north);
+    const QByteArray original = contents (dataFile (name));
+    QTemporaryDir dir;
+    const QString target = dir.filePath ("crop.grb");
+    int percent = 0;
+    GribCropper cropper (GeoArea { west, south, east, north });
+    QCOMPARE (cropper.cropFile (dataFile (name), target,
+                                [&percent] (int p) { percent = p; return true; }),
+              GribCropper::CROPPED);
+    QCOMPARE (percent, 100);
+    QCOMPARE (cropper.unreadableFields (), 0);
+    QCOMPARE (contents (dataFile (name)), original);
+    QVERIFY (QFileInfo (target).size () > 0);
+    QVERIFY (QFileInfo (target).size () < original.size ());
+
+    GribReader whole, crop;
+    whole.openFile (dataFile (name), 200);
+    crop.openFile (target, 200);
+    QVERIFY (whole.isOk () && crop.isOk ());
+    QCOMPARE (crop.getTotalNumberOfGribRecords (), whole.getTotalNumberOfGribRecords ());
+    QCOMPARE (crop.getListDates (), whole.getListDates ());
+    QVERIFY (crop.getAllDataCode () == whole.getAllDataCode ());
+    int compared = 0;
+    for (const DataCode &code : whole.getAllDataCode ()) {
+        for (time_t date : whole.getListDates ()) {
+            GribRecord *a = whole.getRecord (code, date);
+            GribRecord *b = crop.getRecord (code, date);
+            QCOMPARE (b == nullptr, a == nullptr);
+            if (! a)
+                continue;
+            QVERIFY (b->getTotalNumberOfPoints () < a->getTotalNumberOfPoints ());
+            QCOMPARE (b->getRecordRefDate (), a->getRecordRefDate ());
+            QVERIFY (b->getDataCenterModel () == a->getDataCenterModel ());
+            for (int i = 0; i <= 20; i++) {
+                for (int j = 0; j <= 20; j++) {
+                    const double lon = west + (east - west) * i / 20;
+                    const double lat = south + (north - south) * j / 20;
+                    const double va = a->getInterpolatedValue (lon, lat);
+                    const double vb = b->getInterpolatedValue (lon, lat);
+                    QVERIFY2 (std::fabs (va - vb) <= 1e-6 * std::fabs (va),
+                              qPrintable (QString ("%1 %2: %3 %4").arg (lon).arg (lat)
+                                                    .arg (va).arg (vb)));
+                    compared ++;
+                }
+            }
+        }
+    }
+    QVERIFY (compared > 400);
+}
+
+// Values and missing values where make_iconeu_grib.py puts them.
+void TestForecastData::cropOfANativeGridIsInItsPlace ()
+{
+    QTemporaryDir dir;
+    const QString target = dir.filePath ("crop.grb");
+    GribCropper cropper (GeoArea { 7.01, 43.52, 8.13, 44.49 });
+    QCOMPARE (cropper.cropFile (dataFile ("iconeu.grb"), target), GribCropper::CROPPED);
+    const QByteArray body = contents (target);
+    QCOMPARE (body.count ("GRIB"), 7);          // no more CLAT and CLON
+
+    GribReader reader;
+    reader.openFile (target, 100);
+    QVERIFY (reader.isOk ());
+    double x0, y0, x1, y1;
+    QVERIFY (reader.getZoneExtension (&x0, &y0, &x1, &y1));
+    QCOMPARE (x0, 7.0);
+    QCOMPARE (x1, 8.1875);
+    QCOMPARE (std::min (y0, y1), 43.5);
+    QCOMPARE (std::max (y0, y1), 44.5);
+
+    const time_t date = runDate () + 3*3600;
+    const auto value = [&] (int type, int levelType, int level, double lon, double lat) {
+        return reader.getDateInterpolatedValue (DataCode (type, levelType, level),
+                                                lon, lat, date);
+    };
+    for (double lon = 7.05; lon < 8.1; lon += 0.1) {
+        for (double lat = 43.55; lat < 44.4; lat += 0.1) {
+            const double t = value (GRB_TEMP, LV_ABOV_GND, 2, lon, lat);
+            const double expected = 283 + (lat - 43) + 2 * (lon - 6);
+            QVERIFY2 (std::fabs (t - expected) < 0.15, qPrintable (QString::number (t - expected)));
+        }
+    }
+    QVERIFY (std::fabs (value (GRB_GEOPOT_HGT, LV_ISOTHERM0, 0, 7.1, 44) - 2000) < 0.1);
+    QVERIFY (! GribDataIsDef (value (GRB_GEOPOT_HGT, LV_ISOTHERM0, 0, 8, 44)));
+    QCOMPARE (value (GRB_SNOW_DEPTH, LV_GND_SURF, 0, 7.5, 44.3), 0.5);
+    QVERIFY (! GribDataIsDef (value (GRB_SNOW_DEPTH, LV_GND_SURF, 0, 7.5, 43.7)));
+}
+
+//-------------------------------------------------------------------------------
+void TestForecastData::cropMakesNoFileInVain_data ()
+{
+    QTest::addColumn<QByteArray> ("body");
+    QTest::addColumn<int> ("expected");
+    const auto row = [] (const char *name, const QByteArray &body, int expected) {
+        QTest::newRow (name) << body << expected;
+    };
+    // the area is 7-8 E, 43.5-44.5 N
+    row ("GRIB1", contents (dataFile ("global.grb")), GribCropper::NOTHING_TO_CROP);
+    row ("empty", QByteArray (), GribCropper::CANT_READ);
+    row ("not a GRIB file", QByteArray (100000, 'G'), GribCropper::CANT_READ);
+    row ("truncated", contents (dataFile ("global2.grb")).chopped (100),
+         GribCropper::CANT_READ);
+    // without the two coordinates nothing is known about the fields
+    const QByteArray native = contents (dataFile ("iconeu.grb"));
+    qsizetype third = native.indexOf ("7777GRIB", native.indexOf ("7777GRIB") + 8) + 4;
+    row ("no coordinates", native.mid (third), GribCropper::CANT_READ);
+}
+
+void TestForecastData::cropMakesNoFileInVain ()
+{
+    QFETCH (QByteArray, body);
+    QFETCH (int, expected);
+    QTemporaryDir dir;
+    QFile file (dir.filePath ("whole.grb"));
+    QVERIFY (file.open (QIODevice::WriteOnly));
+    file.write (body);
+    file.close ();
+    GribCropper cropper (GeoArea { 7, 43.5, 8, 44.5 });
+    QCOMPARE (int (cropper.cropFile (file.fileName (), dir.filePath ("crop.grb"))), expected);
+    QCOMPARE (QDir (dir.path ()).entryList (QDir::Files), QStringList ("whole.grb"));
+}
+
+void TestForecastData::cropCanBeStopped ()
+{
+    QTemporaryDir dir;
+    const auto crop = [&dir] (const GeoArea &area, const QString &name) {
+        return GribCropper (area).cropFile (dataFile ("iconeu.grb"), dir.filePath (name),
+                                            [] (int percent) { return percent < 50; });
+    };
+    const GeoArea inside { 7, 43.5, 8, 44.5 };
+    QCOMPARE (crop (inside, "crop.grb"), GribCropper::CANCELLED);
+    QCOMPARE (crop (inside, "no such directory/crop.grb"), GribCropper::CANT_WRITE);
+
+    const auto whole = [&dir] (const GeoArea &area) {
+        return GribCropper (area).cropFile (dataFile ("iconeu.grb"), dir.filePath ("crop.grb"));
+    };
+    QCOMPARE (whole (GeoArea { 20, 30, 25, 35 }), GribCropper::OUTSIDE);
+    QCOMPARE (whole (GeoArea { 0, 30, 20, 50 }), GribCropper::NOTHING_TO_CROP);
+    QVERIFY (QDir (dir.path ()).isEmpty ());
+}
+
+// The good messages around the damaged ones are cropped all the same.
+void TestForecastData::cropSkipsWhatIsDamaged ()
+{
+    QByteArray body = contents (sampleFile ());
+    const int all = int (body.count ("GRIB"));
+    const qsizetype second = body.indexOf ("7777GRIB") + 4;
+    body [second + 16 + 21 + 4] = 9;        // a section which doesn't exist
+    body.insert (second, "<html>not found</html>");
+    QTemporaryDir dir;
+    QFile file (dir.filePath ("whole.grb"));
+    QVERIFY (file.open (QIODevice::WriteOnly));
+    file.write (body);
+    file.close ();
+    GribCropper cropper (GeoArea { 7, 43, 9, 45 });
+    QCOMPARE (cropper.cropFile (file.fileName (), dir.filePath ("crop.grb")),
+              GribCropper::CROPPED);
+    QCOMPARE (cropper.unreadableFields (), 1);
+    QCOMPARE (contents (dir.filePath ("crop.grb")).count ("GRIB"), all - 1);
 }
 
 QTEST_GUILESS_MAIN (TestForecastData)

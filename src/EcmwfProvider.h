@@ -61,6 +61,8 @@ class EcmwfProvider : public GribProvider
         // product cannot be subset server-side, so a requested area is
         // ignored and the whole domain is delivered.
         bool supportsCrop () const override {return false;}
+        bool estimateSize (const GribRequestParams& p,
+                           GribSizeEstimate& size) const override;
 
         QStringList buildIndexUrls (const GribRequestParams& p) const override;
         QList<GribRangeTask> expandIndex (const QString& indexUrl,
@@ -82,6 +84,8 @@ class EcmwfProvider : public GribProvider
         static QList<int> modelCycles ();
         static QDateTime resolveRun (const QString& requested);
         static QList<Field> fieldsFor (const GribRequestParams& p);
+        // Mean size of a field in the files, which are compressed.
+        static double bytesPerPoint (const Field& field);
 };
 
 #endif // ECMWFPROVIDER_H

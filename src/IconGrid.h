@@ -22,6 +22,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cstddef>
 #include <vector>
 
+#include "GridWindow.h"
+
 extern "C" {
     #include <grib2.h>
 }
@@ -50,11 +52,22 @@ class IconGrid
         void setLongitudes (const std::vector<float>& lon);
 
         bool hasCoordinates () const;
+        int  cells () const { return srcN; }
         bool isReady () const;
 
-        // Derive the regular target grid from the coordinate extents and
-        // build the nearest neighbour map. The grid is as fine as the source,
-        // or coarser so as to have about maxCells cells at most (0: no limit).
+        // Keep only the part of the target grid that covers this area. The
+        // cells left are the same as without it. To be called first.
+        void setArea (const GeoArea& area);
+
+        // Derive the regular target grid from the coordinate extents. The grid
+        // is as fine as the source, or coarser so as to have about maxCells
+        // cells at most (0: no limit). False when there is no such grid: no
+        // coordinates, or an area outside them.
+        bool placeTarget (double maxCells = 0);
+        // Does the area contain the whole domain? Known once it is placed.
+        bool isWhole () const { return whole; }
+
+        // Place the target grid and build the nearest neighbour map.
         // Idempotent.
         bool buildTarget (double maxCells = 0);
 
@@ -98,10 +111,16 @@ class IconGrid
         double xmin = 0, ymin = 0, xmax = 0, ymax = 0, di = 0, dj = 0;
         double targetSpacing = 0;
 
+        bool    hasArea = false;
+        GeoArea area {};
+        bool    whole = true;
+
+        bool targetPlaced = false;
         bool targetBuilt = false;
         std::vector<int> mapIndex;      // nearest source point per target cell
         KdTree tree;
 
+        void   forgetTarget ();
         double chooseSpacing () const;
         void   buildTree ();
         int    buildTreeRec (int lo, int hi, int depth);

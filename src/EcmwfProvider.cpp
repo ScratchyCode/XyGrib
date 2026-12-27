@@ -150,6 +150,55 @@ QList<EcmwfProvider::Field> EcmwfProvider::fieldsFor (const GribRequestParams& p
 }
 
 //---------------------------------------------------------------------------
+// Measured on the 0.25 degree files of a run of December 2026.
+//---------------------------------------------------------------------------
+double EcmwfProvider::bytesPerPoint (const Field& field)
+{
+    const bool level = (field.levtype == "pl");
+    if (level && field.param == "z")
+        return 0.9;
+    if (level && (field.param == "u" || field.param == "v"))
+        return 0.53;
+    if (field.param == "10u" || field.param == "10v")
+        return 0.71;
+    if (field.param == "msl")
+        return 0.5;
+    if (field.param == "tcc")
+        return 0.44;
+    if (field.param == "tp")
+        return 0.15;
+    if (field.param == "sd")
+        return 0.1;
+    return 0.3;
+}
+
+bool EcmwfProvider::estimateSize (const GribRequestParams& p,
+                                  GribSizeEstimate& size) const
+{
+    // the steps of a run that exist, see buildIndexUrls()
+    const int run = resolveRun (p.cycle).time ().hour ();
+    const int maxHour = qMin (p.days * 24, run % 12 == 0 ? 360 : 144);
+    const int step = (p.interval > 0) ? p.interval : 3;
+    qint64 nbSteps = 0;
+    for (int h = 0; h <= maxHour; h += step) {
+        if (h % (h <= 144 ? 3 : 6) == 0)
+            nbSteps ++;
+    }
+
+    const RegularGrid grid { -180, -90, 0.25, 0.25, 1440, 721 };
+    const qint64 pointsInArea = grid.pointsIn (p.area ());
+    size = GribSizeEstimate ();
+    for (const Field& f : fieldsFor (p)) {
+        size.download      += nbSteps * qint64 (bytesPerPoint (f) * grid.points ());
+        size.memory        += nbSteps * grid.points () * qint64 (sizeof (float));
+        size.croppedFile   += nbSteps * qint64 (bytesPerPoint (f) * pointsInArea);
+        size.croppedMemory += nbSteps * pointsInArea * qint64 (sizeof (float));
+    }
+    size.file = size.download;
+    return true;
+}
+
+//---------------------------------------------------------------------------
 QStringList EcmwfProvider::buildUrls (const GribRequestParams& p) const
 {
     // This provider never downloads whole step files; everything goes

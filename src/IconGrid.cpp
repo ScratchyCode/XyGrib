@@ -62,27 +62,34 @@ void IconGrid::KdTree::clear ()
     root = -1;
 }
 
+void IconGrid::forgetTarget ()
+{
+    targetPlaced = false;
+    targetBuilt = false;
+    mapIndex.clear ();
+    tree.clear ();
+    ni = nj = 0;
+}
+
+void IconGrid::setArea (const GeoArea& newArea)
+{
+    area = newArea;
+    hasArea = true;
+    forgetTarget ();
+}
+
 void IconGrid::setLatitudes (const std::vector<float>& lat)
 {
-    if (lat.size () != srcLat.size ()) {
-        // A new domain: discard any previously built target.
-        targetBuilt = false;
-        mapIndex.clear ();
-        tree.clear ();
-        ni = nj = 0;
-    }
+    if (lat.size () != srcLat.size ())
+        forgetTarget ();        // a new domain
     srcLat = lat;
     srcN = (int)srcLat.size ();
 }
 
 void IconGrid::setLongitudes (const std::vector<float>& lon)
 {
-    if (lon.size () != srcLon.size ()) {
-        targetBuilt = false;
-        mapIndex.clear ();
-        tree.clear ();
-        ni = nj = 0;
-    }
+    if (lon.size () != srcLon.size ())
+        forgetTarget ();
     srcLon = lon;
     srcN = (int)srcLon.size ();
 }
@@ -113,14 +120,14 @@ double IconGrid::chooseSpacing () const
         loMax = std::max (loMax, lo);
     }
 
-    const double latSpan = std::max (0.001, laMax - laMin);
     double lonSpan = std::max (0.001, loMax - loMin);
     if (lonSpan > 300.0)
         lonSpan = 360.0;
 
-    const double midLat = 0.5 * (laMin + laMax) * DEG2RAD;
-    const double area = latSpan * lonSpan * std::max (0.05, std::cos (midLat));
-    const double density = std::sqrt (area / std::max (1, srcN));
+    // Square degrees on the sphere: the whole globe has 41253 of them.
+    const double height = std::sin (laMax * DEG2RAD) - std::sin (laMin * DEG2RAD);
+    const double sphereArea = lonSpan * std::max (1e-6, height / DEG2RAD);
+    const double density = std::sqrt (sphereArea / std::max (1, srcN));
 
     for (size_t i = 0; i < sizeof (kNiceSpacing) / sizeof (kNiceSpacing[0]); i++) {
         // a little tolerance: the bounding box is not exactly the domain
@@ -254,12 +261,12 @@ int IconGrid::nearestFrom (int guess, double lat, double lon) const
     return bestIdx;
 }
 
-bool IconGrid::buildTarget (double maxCells)
+bool IconGrid::placeTarget (double maxCells)
 {
     if (! hasCoordinates ())
         return false;
-    if (targetBuilt)
-        return true;
+    if (targetPlaced)
+        return ni > 0;
 
     double laMin = 90.0, laMax = -90.0;
     double loMin = 180.0, loMax = -180.0;
@@ -319,6 +326,35 @@ bool IconGrid::buildTarget (double maxCells)
     }
 
     targetSpacing = spacing;
+    targetPlaced = true;
+    whole = true;
+    if (hasArea) {
+        const GridSpan columns = columnsCovering (xmin, di, ni, globalLon,
+                                                  area.west, area.east);
+        const GridSpan rows = pointsCovering (ymin, dj, nj,
+                                              area.south, area.north);
+        whole = columns.count == ni && rows.count == nj;
+        if (columns.count == 0 || rows.count == 0) {
+            ni = nj = 0;
+            return false;
+        }
+        xmin += columns.first * di;
+        ymin += rows.first * dj;
+        ni = columns.count;
+        nj = rows.count;
+        xmax = xmin + (ni - 1) * di;
+        ymax = ymin + (nj - 1) * dj;
+    }
+    return true;
+}
+
+bool IconGrid::buildTarget (double maxCells)
+{
+    if (targetBuilt)
+        return true;
+    if (! placeTarget (maxCells))
+        return false;
+
     buildTree ();
 
     mapIndex.assign ((size_t)ni * (size_t)nj, -1);

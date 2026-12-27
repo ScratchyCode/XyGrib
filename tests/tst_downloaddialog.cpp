@@ -1,0 +1,226 @@
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "DialogLoadGRIB.h"
+#include "FakeNetwork.h"
+#include "Font.h"
+#include "GribReader.h"
+#include "Settings.h"
+#include "Util.h"
+#include "tst_downloaddialog.h"
+
+namespace {
+
+QCheckBox * cropBox (const QDialog *dialog)
+{
+    for (QCheckBox *box : dialog->findChildren<QCheckBox *> ())
+        if (box->text ().startsWith ("After the download"))
+            return box;
+    return nullptr;
+}
+
+QComboBox * comboWith (const QDialog *dialog, const QString &item)
+{
+    for (QComboBox *combo : dialog->findChildren<QComboBox *> ())
+        if (combo->findText (item) >= 0)
+            return combo;
+    return nullptr;
+}
+
+QByteArray contents (const QString &fileName)
+{
+    QFile file (fileName);
+    return file.open (QIODevice::ReadOnly) ? file.readAll () : QByteArray ();
+}
+
+// Calls work for every window that waits for the user, until it is deleted.
+class Visitor : public QTimer
+{
+    public:
+        explicit Visitor (const std::function<void (QDialog *)> &work)
+        {
+            connect (this, &QTimer::timeout, this, [work] {
+                QDialog *dialog = qobject_cast<QDialog *> (QApplication::activeModalWidget ());
+                if (dialog)
+                    work (dialog);
+            });
+            start (20);
+        }
+};
+
+} // namespace
+
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::initTestCase ()
+{
+    Settings::initializeSettingsDir ();
+    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME")),
+              "the tests must not touch the settings of the user");
+    Settings::setUserSetting ("appDataDir", QStringLiteral (XYGRIB_SOURCE_DIR));
+    QVERIFY (Settings::findAppDataDir ());
+    Font::loadAllFonts ();
+
+    // ICON-EU, one day, only the temperature.
+    for (const char *data : {"Wind", "Pressure", "Rain", "Cloud", "Humid", "Isotherm0",
+                             "SnowDepth", "SnowCateg", "FrzRainCateg", "CAPEsfc",
+                             "CINsfc", "Reflectivity", "GUSTsfc"})
+        Util::setSetting (QString ("download") + data, false);
+    Util::setSetting ("downloadIndModel", 8);
+    Util::setSetting ("downloadIndNbDays", 0);
+    Util::setSetting ("downloadIndInterval", 1);
+}
+
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::answer (QDialog *dialog, bool crop, const QString &target)
+{
+    if (QMessageBox *box = qobject_cast<QMessageBox *> (dialog)) {
+        messages << box->text ();
+        box->accept ();
+    }
+    else if (QFileDialog *save = qobject_cast<QFileDialog *> (dialog)) {
+        save->findChild<QLineEdit *> ()->setText (target);
+        QMetaObject::invokeMethod (save, "accept");
+    }
+    else if (qobject_cast<DialogLoadGRIB *> (dialog)) {
+        QPushButton *ok = nullptr;
+        for (QPushButton *button : dialog->findChildren<QPushButton *> ())
+            if (button->text ().startsWith ("Download"))
+                ok = button;
+        QCheckBox *box = cropBox (dialog);
+        QVERIFY (ok && box);
+        if (! ok->isEnabled ())
+            return;         // the download is going on
+        box->setChecked (crop);
+        ok->click ();
+    }
+}
+
+void TestDownloadDialog::cropsAfterTheDownload_data ()
+{
+    QTest::addColumn<bool> ("crop");
+    QTest::addColumn<QRectF> ("area");              // from the south-west corner
+    QTest::addColumn<QStringList> ("before");       // files that exist already
+    QTest::addColumn<QString> ("opened");
+    QTest::addColumn<QString> ("message");
+    const QRectF inside (7, 43.5, 1, 0.5);
+    QTest::newRow ("box off") << false << inside << QStringList () << "eu.grb" << "";
+    QTest::newRow ("box on") << true << inside << QStringList () << "eu_crop.grb" << "";
+    QTest::newRow ("name already used") << true << inside
+            << QStringList {"eu_crop.grb", "eu_crop_2.grb"} << "eu_crop_3.grb" << "";
+    QTest::newRow ("nothing to crop") << true << QRectF (0, 30, 20, 20)
+            << QStringList () << "eu.grb" << "nothing to crop";
+    QTest::newRow ("no data there") << true << QRectF (20, 30, 5, 5)
+            << QStringList () << "eu.grb" << "no data in the selected area";
+}
+
+void TestDownloadDialog::cropsAfterTheDownload ()
+{
+    QFETCH (bool, crop);
+    QFETCH (QRectF, area);
+    QFETCH (QStringList, before);
+    QFETCH (QString, opened);
+    QFETCH (QString, message);
+
+    // Messages of iconeu.grb: CLAT, CLON, T_2M, HZEROCL, H_SNOW, T_2M...
+    QList<QByteArray> grib;
+    QByteArray body = contents (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/iconeu.grb"));
+    while (! body.isEmpty ()) {
+        const qsizetype end = body.indexOf ("7777") + 4;
+        grib << body.first (end);
+        body.remove (0, end);
+    }
+    QCOMPARE (grib.size (), 9);
+    FakeNetwork network;
+    network.files = { {"/p/CLAT/", grib[0]}, {"/p/CLON/", grib[1]},
+                      {"PT000H00M", grib[2]}, {"PT003H00M", grib[5]} };
+    const QByteArray expected = grib[0] + grib[1] + grib[2] + grib[5];
+
+    QTemporaryDir dir;
+    for (const QString &name : before) {
+        QFile file (dir.filePath (name));
+        QVERIFY (file.open (QIODevice::WriteOnly) && file.write ("mine") == 4);
+    }
+    messages.clear ();
+    const QString target = dir.filePath ("eu.grb");
+    Visitor user ([&] (QDialog *dialog) { answer (dialog, crop, target); });
+    const QString file = DialogLoadGRIB::getFile (&network, nullptr, area.left (), area.top (),
+                                                  area.right (), area.bottom ());
+    user.stop ();
+
+    QCOMPARE (file, dir.filePath (opened));
+    QCOMPARE (contents (target), expected);         // the whole file, untouched
+    for (const QString &name : before)
+        QCOMPARE (contents (dir.filePath (name)), QByteArray ("mine"));
+    QCOMPARE (messages.size (), message.isEmpty () ? 0 : 1);
+    QVERIFY (messages.join ("").contains (message));
+    QStringList files = before;
+    files << "eu.grb" << opened;
+    files.removeDuplicates ();
+    files.sort ();
+    QCOMPARE (QDir (dir.path ()).entryList (QDir::Files, QDir::Name), files);
+    QCOMPARE (Util::getSetting ("downloadCropToArea", false).toBool (), crop);
+
+    GribReader reader;
+    reader.openFile (file, 10);
+    QVERIFY (reader.isOk ());
+    QCOMPARE (reader.getTotalNumberOfGribRecords (), 2);
+    double x0, y0, x1, y1;
+    QVERIFY (reader.getZoneExtension (&x0, &y0, &x1, &y1));
+    QCOMPARE (x1 - x0 < 1.5, opened != "eu.grb");
+}
+
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::boxIsForServersThatCantCrop_data ()
+{
+    QTest::addColumn<QString> ("model");
+    QTest::addColumn<QString> ("waveModel");
+    QTest::addColumn<bool> ("offered");
+    for (const char *model : {"ICON", "ICON-EU", "ICON-D2", "ICON-2I", "ECMWF"})
+        QTest::newRow (model) << model << "None" << true;
+    for (const char *model : {"GFS", "NAM CONUS", "None"})
+        QTest::newRow (model) << model << "None" << false;
+    QTest::newRow ("waves") << "None" << "EWAM" << true;
+    QTest::newRow ("waves of the other kind") << "GFS" << "WW3" << false;
+}
+
+void TestDownloadDialog::boxIsForServersThatCantCrop ()
+{
+    QFETCH (QString, model);
+    QFETCH (QString, waveModel);
+    QFETCH (bool, offered);
+    FakeNetwork network;
+    bool enabled = ! offered;
+    Visitor user ([&] (QDialog *dialog) {
+        for (const auto &choice : { std::make_pair (QString ("ICON-EU"), model),
+                                    std::make_pair (QString ("EWAM"), waveModel) }) {
+            QComboBox *combo = comboWith (dialog, choice.first);
+            combo->setCurrentText (choice.second);
+            emit combo->activated (combo->currentIndex ());
+        }
+        enabled = cropBox (dialog)->isEnabled ();
+        dialog->reject ();
+    });
+    QCOMPARE (DialogLoadGRIB::getFile (&network, nullptr, 6, 36, 19, 47), QString ());
+    QCOMPARE (enabled, offered);
+    QVERIFY (network.asked.isEmpty ());
+}
+
+//-------------------------------------------------------------------------------
+int main (int argc, char **argv)
+{
+    // An empty home for the settings, before anything reads them.
+    QTemporaryDir home;
+    for (const char *dir : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"})
+        qputenv (dir, home.path ().toUtf8 ());
+    QCoreApplication::setAttribute (Qt::AA_DontUseNativeDialogs);
+    QApplication app (argc, argv);
+    TestDownloadDialog test;
+    return QTest::qExec (&test, argc, argv);
+}

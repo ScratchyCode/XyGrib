@@ -84,6 +84,8 @@ class DialogLoadGRIB : public DialogBoxBase
         QDoubleSpinBox *sbSouth;
         QDoubleSpinBox *sbWest;
         QDoubleSpinBox *sbEast;
+        QCheckBox      *chkCrop;    // for the servers which can't do it
+        bool            wholeDomain;    // what the file being downloaded holds
         
         QComboBox *cbResolution;
         QComboBox *cbModel;
@@ -152,6 +154,9 @@ class DialogLoadGRIB : public DialogBoxBase
         // Context note shown for models whose upstream throttles (ICON).
         QLabel       *lblSourceNote;
         
+        bool    serverIgnoresArea () const;
+        QString cropSavedFile (QWidget *parent) const;
+
         QFrame *createFrameButtonsZone(QWidget *parent);
         void resetProgressBars ();
         

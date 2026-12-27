@@ -59,7 +59,7 @@ specunpack.c
 )
 
 if (AEC_INCLUDE_DIR AND AEC_LIBRARY)
-    list(APPEND G2CLIB_SRCS aecunpack.c)
+    list(APPEND G2CLIB_SRCS aecunpack.c aecpack.c)
     set(G2CLIB_AEC_FOUND TRUE)
 else ()
     set(G2CLIB_AEC_FOUND FALSE)

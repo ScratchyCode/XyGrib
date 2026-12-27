@@ -216,7 +216,9 @@ QList<ItaliaMeteoProvider::ParamSpec> ItaliaMeteoProvider::paramsFor (
 bool ItaliaMeteoProvider::estimateSize (const GribRequestParams& p,
                                         GribSizeEstimate& size) const
 {
-    const qint64 points = 761 * 761;
+    const RegularGrid grid { 3.0, 33.7, 0.025, 0.02, 761, 761 };
+    const qint64 points = grid.points ();
+    const qint64 pointsInArea = grid.pointsIn (p.area ());
     const qint64 messageSize = points * 2 + 207;
     const qint64 nbFiles = paramsFor (p).size ();
     const qint64 nbKept  = qMin (p.days * 24, LAST_HOUR) / qMax (p.interval, 1) + 1;
@@ -225,6 +227,8 @@ bool ItaliaMeteoProvider::estimateSize (const GribRequestParams& p,
     size.download = nbFiles * (LAST_HOUR + 1) * messageSize;
     size.file     = nbFiles * nbKept * messageSize;
     size.memory   = nbFiles * nbKept * points * qint64 (sizeof (float));
+    size.croppedFile   = nbFiles * nbKept * (pointsInArea * 2 + 207);
+    size.croppedMemory = nbFiles * nbKept * pointsInArea * qint64 (sizeof (float));
     return true;
 }
 

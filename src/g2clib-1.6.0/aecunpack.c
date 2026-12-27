@@ -45,8 +45,10 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
         return 1;
     }
 
-    // The AEC stream is decoded into byte-aligned samples. 3-byte samples
-    // are padded to 4 bytes by libaec, hence the nbytes adjustment below.
+    // The AEC stream is decoded into byte-aligned samples, big-endian, of 1, 2
+    // or 4 bytes. The flags of the file can ask for another layout (ecCodes
+    // sets AEC_DATA_3BYTE, which matters from 17 to 24 bits): that only told
+    // the encoder where to read, the packed values are the same.
     nbytes = (nbits + 7) / 8;
     if (nbytes == 3)
         nbytes = 4;
@@ -62,7 +64,7 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
     strm.bits_per_sample = nbits;
     strm.block_size      = idrstmpl[6];
     strm.rsi             = idrstmpl[7];
-    strm.flags           = idrstmpl[5];
+    strm.flags           = (idrstmpl[5] & ~AEC_DATA_3BYTE) | AEC_DATA_MSB;
     strm.next_in         = cpack;
     strm.avail_in        = (size_t)len;
     strm.next_out        = ctemp;

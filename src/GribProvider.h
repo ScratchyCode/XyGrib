@@ -24,6 +24,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QString>
 #include <QStringList>
 
+#include "GridWindow.h"
+
 //---------------------------------------------------------------------------
 // One unit of download work: fetch [begin, end] (inclusive byte offsets) of
 // a URL, or the whole resource when begin < 0. Providers whose upstream
@@ -70,6 +72,8 @@ struct GribRequestParams
     // Wave parameters: "s" (significant height), "H"/"D"/"P" (swell
     // height/direction/period), "h"/"d"/"p" (wind wave height/direction/period).
     QStringList waveParams;
+
+    GeoArea area () const { return GeoArea { x0, y0, x1, y1 }; }
 };
 
 //---------------------------------------------------------------------------
@@ -80,6 +84,10 @@ struct GribSizeEstimate
     qint64 download = 0;            // bytes to transfer
     qint64 file     = 0;            // bytes of the GRIB file saved
     qint64 memory   = 0;            // bytes once the file is open
+    // The same for the file cropped to the area of the request, when the
+    // server gives the whole domain.
+    qint64 croppedFile   = 0;
+    qint64 croppedMemory = 0;
     bool   adaptsToMemory = false;  // the reader can take a coarser grid
 };
 
@@ -110,7 +118,8 @@ class GribProvider
         // Can this provider subset the request to the requested area?
         // Providers serving native unstructured grids or global index files
         // cannot crop server-side and deliver the whole domain; the dialog
-        // says so instead of silently downloading more than asked.
+        // says so instead of silently downloading more than asked, and
+        // offers to crop the file afterwards (see GribCropper).
         virtual bool supportsCrop () const {return true;}
 
         // The words of the "More data" tab this provider has for the model:

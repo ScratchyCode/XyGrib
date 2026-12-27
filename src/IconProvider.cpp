@@ -267,10 +267,10 @@ bool IconProvider::existsAt (const QString& model, const QString& name, int hour
 IconProvider::ModelGrid IconProvider::modelGrid (const QString& model)
 {
     if (model == "ICON-EU")
-        return ModelGrid { 768608, 1433 * 751 };
+        return ModelGrid { 768608, { -25.5, 24.8125, 0.0625, 0.0625, 1433, 751 } };
     if (model == "ICON-D2")
-        return ModelGrid { 542040, 1215 * 746 };
-    return ModelGrid { 2949120, 2880 * 1441 };
+        return ModelGrid { 542040, { -4.18, 43.04, 0.02, 0.02, 1238, 758 } };
+    return ModelGrid { 2949120, { -179.9375, -90, 0.125, 0.125, 2880, 1441 } };
 }
 
 // Averages measured on files of ICON-EU (December 2026).
@@ -292,12 +292,16 @@ bool IconProvider::estimateSize (const GribRequestParams& p,
     size = GribSizeEstimate ();
     size.adaptsToMemory = true;
     const ModelGrid grid = modelGrid (p.model);
+    const qint64 pointsInArea = grid.drawn.pointsIn (p.area ());
     const QList<ParamSpec> params = paramsFor (p);
     for (int h : forecastHours (p)) {
         for (const ParamSpec& s : params) {
             if (existsAt (p.model, s.name, h)) {
                 size.download += qint64 (bytesPerCell (s.name) * grid.cells);
-                size.memory   += qint64 (grid.drawnPoints) * sizeof (float);
+                size.memory   += grid.drawn.points () * sizeof (float);
+                // on the regular grid, with about as many bytes for a point
+                size.croppedFile   += qint64 (bytesPerCell (s.name) * pointsInArea);
+                size.croppedMemory += pointsInArea * sizeof (float);
             }
         }
     }
