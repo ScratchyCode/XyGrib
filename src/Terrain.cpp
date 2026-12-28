@@ -44,6 +44,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <limits>
 #include "MapGLCanvas.h"
 #include "LineGeometry.h"
+#include "DepthLayer.h"
+#include "RouteLayer.h"
 
 // Opt-in profiling of the GL path: XYGRIB_GL_PROFILE=1 logs per-phase timings
 // (layer rasterisation, geometry build, texture upload, frame paint).
@@ -1193,7 +1195,16 @@ void Terrain::slotTimerZoomWheel () {
 //---------------------------------------------------------
 void Terrain::mousePressEvent (QMouseEvent * e) {
 //printf("press\n");
-    if (e->button() == Qt::LeftButton)
+    pressPosition = e->position().toPoint();
+    if (e->button() == Qt::LeftButton && isPickingPoint)
+    {
+        // A drag moves the map, a click is the point: see mouseReleaseEvent
+        setCursor(primaryCursorClick);
+        isDraggingMapEnCours = true;
+        lastMouseX = pressPosition.x();
+        lastMouseY = pressPosition.y();
+    }
+    else if (e->button() == Qt::LeftButton)
     {
         // Début de sélection de zone rectangulaire
         if (e->modifiers() == Qt::ControlModifier) {
@@ -1248,6 +1259,12 @@ void Terrain::mouseReleaseEvent (QMouseEvent * e) {
     {
         // TODO use  tiles to drag map
         isDraggingMapEnCours = false;
+        const QPoint moved = e->position().toPoint() - pressPosition;
+        if (isPickingPoint && moved.manhattanLength() <= 4) {
+            proj->screen2map (pressPosition.x(), pressPosition.y(), &x0, &y0);
+            emit pointPicked (x0, y0);
+            return;
+        }
         setProjection (proj);
     }
     if (isSelectionZoneEnCours)
@@ -1278,6 +1295,10 @@ void Terrain::mouseReleaseEvent (QMouseEvent * e) {
 //---------------------------------------------------------
 void Terrain::mouseMoveEvent (QMouseEvent * e) 
 {
+    if (isDraggingMapEnCours && isPickingPoint
+            && (e->position().toPoint() - pressPosition).manhattanLength() <= 4) {
+        return;         // still a click
+    }
     if (isDraggingMapEnCours)
     {
         // TODO use  tiles to drag map
@@ -1308,8 +1329,8 @@ void Terrain::setMouseLeftSelect(bool isSelect)
     // also sets the appropriate cursors according to the isSelect value
     // sets up shift cursor, so that all cursor setting is in one place
 
-    primaryCursor = (isSelect) ? myCrossCursor : Qt::OpenHandCursor;
-    primaryCursorClick = (isSelect) ? myCrossCursor : Qt::ClosedHandCursor;
+    primaryCursor = (isSelect || isPickingPoint) ? myCrossCursor : Qt::OpenHandCursor;
+    primaryCursorClick = (isSelect && ! isPickingPoint) ? myCrossCursor : Qt::ClosedHandCursor;
     controlCursor = (isSelect) ? Qt::OpenHandCursor : myCrossCursor;
     controlCursorClick = (isSelect)? Qt::ClosedHandCursor : myCrossCursor;
 
@@ -1317,6 +1338,55 @@ void Terrain::setMouseLeftSelect(bool isSelect)
     shiftCursorClick = Qt::UpArrowCursor;
 
     isMouseLeftSelect = isSelect;
+}
+//---------------------------------------------------------
+void Terrain::setPickingPoint (bool picking)
+{
+    isPickingPoint = picking;
+    setMouseLeftSelect (isMouseLeftSelect);
+    setCursor (primaryCursor);
+}
+//---------------------------------------------------------
+void Terrain::setDepthLayer (DepthLayer *layer)
+{
+    if (depthLayer)
+        depthLayer->disconnect (this);
+    depthLayer = layer;
+    drawer->setDepthLayer (layer);
+    if (! layer)
+        return;
+    connect (layer, &DepthLayer::changed, this, [this] {
+        if (glMode)
+            updateOverlay ();
+        else
+            slotMustRedraw ();
+    });
+}
+//---------------------------------------------------------
+// The sources of the seabed, as their licences ask.
+//---------------------------------------------------------
+void Terrain::drawDepthCredits (QPainter &pnt, const Projection *p) const
+{
+    const QString text = depthLayer ? depthLayer->credits () : QString ();
+    if (text.isEmpty ())
+        return;
+    pnt.save ();
+    pnt.setFont (Font::getFont (FONT_MapInfo_Small));
+    const QFontMetrics metrics = pnt.fontMetrics ();
+    QRect box (0, 0, metrics.horizontalAdvance (text) + 8, metrics.height () + 2);
+    box.moveBottomRight (QPoint (p->getW () - 1, p->getH () - metrics.height () - 8));
+    pnt.fillRect (box, QColor (255, 255, 255, 190));
+    pnt.setPen (Qt::black);
+    pnt.drawText (box, Qt::AlignCenter, text);
+    pnt.restore ();
+}
+//---------------------------------------------------------
+void Terrain::updateOverlay ()
+{
+    if (selOverlay)
+        selOverlay->update ();
+    else
+        update ();
 }
 
 //---------------------------------------------------------
@@ -1371,6 +1441,9 @@ void Terrain::drawOverlay (QPainter &pnt, bool withCartouche)
         && currentFileType == DATATYPE_GRIB) {
         drawer->draw_Cartouche_Gridded (pnt, proj, griddedPlot);
     }
+    if (glMode && depthLayer != nullptr)
+        depthLayer->draw (pnt, proj, drawer->hasColorMap (griddedPlot));
+    drawDepthCredits (pnt, proj);
 
     if (selX0 != selX1 && selY0 != selY1) {
         pnt.setPen (selectColor);
@@ -1396,6 +1469,9 @@ void Terrain::drawOverlay (QPainter &pnt, bool withCartouche)
         proj->map2screen (specialZoneX1, specialZoneY1, &x1, &y1);
         pnt.drawRect (x0, y0, x1 - x0, y1 - y0);
     }
+
+    if (routeLayer != nullptr)
+        routeLayer->draw (pnt, proj, getCurrentDate ());
 
     if (pleaseWait) {
         // Write the message "please wait..." on the map
@@ -2272,6 +2348,12 @@ QPixmap * Terrain::createPixmap (time_t date, int width, int height)
                                     nullptr,
                                     scaledproj, 
                                     getListPOIs() );
+        }
+        if (pixmap) {
+            QPainter pnt (pixmap);
+            drawDepthCredits (pnt, scaledproj);
+            if (routeLayer)
+                routeLayer->draw (pnt, scaledproj, date);
         }
     }
     else {

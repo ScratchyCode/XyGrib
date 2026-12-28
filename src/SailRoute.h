@@ -1,0 +1,212 @@
+/**********************************************************************
+XyGrib: meteorological GRIB file viewer
+Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************/
+
+
+#ifndef SAILROUTE_H
+#define SAILROUTE_H
+
+#include <functional>
+#include <vector>
+
+//---------------------------------------------------------------------------
+// Projection of a route in time over the forecast: lengths, headings, wind
+// angles, estimated speeds, drift. Only calculations: no window, no file, no
+// map. The panel (RoutePanel) fills a Plan, the map (RouteLayer) draws a Route.
+//
+// Angles are true degrees, distances nautical miles (one minute of arc of a
+// sphere), speeds knots, times seconds (UTC, as time_t) unless noted.
+//---------------------------------------------------------------------------
+namespace SailRoute
+{
+
+//---------------------------------------------------------------------------
+// On the sphere
+//---------------------------------------------------------------------------
+struct Position
+{
+    double lon = 0;             // not limited to ±180: a route is continuous
+    double lat = 0;
+};
+
+double normalized360 (double angle);        // 0 <= angle < 360
+double normalized180 (double angle);        // -180 < angle <= 180
+
+double   rhumbDistance (const Position &from, const Position &to);
+double   rhumbBearing  (const Position &from, const Position &to);
+Position rhumbPoint    (const Position &from, double bearing, double miles);
+
+double   greatCircleDistance (const Position &from, const Position &to);
+double   greatCircleBearing  (const Position &from, const Position &to);
+Position greatCirclePoint    (const Position &from, double bearing, double miles);
+
+//---------------------------------------------------------------------------
+// Wind or current at a place and time. The components are those of the
+// direction it goes to: that is what can be added and interpolated (halfway
+// between 350° and 10° there is 0°, not 180°).
+//---------------------------------------------------------------------------
+struct Flow
+{
+    double east  = 0;           // kt
+    double north = 0;
+    bool   known = false;
+
+    static Flow fromComponents (double east, double north);
+    static Flow blowingFrom (double direction, double speed);
+    double speed () const;
+    double from () const;       // where a wind comes from
+    double towards () const;    // where a current goes
+};
+using Sampler = std::function<Flow (const Position &, double time)>;
+
+//---------------------------------------------------------------------------
+// Boat
+//---------------------------------------------------------------------------
+enum HullProfile { HULL_CRUISING, HULL_STANDARD, HULL_FAST };
+
+double hullFactor (HullProfile profile);
+double waterlineLength (double lengthOverall);              // metres
+double hullSpeed (double waterlineLength, double factor = 1);
+
+// Speed of a boat with a given true wind: angle from the bow (0-180) and
+// speed. RoughBoat is an estimate; a class that reads a real polar (.pol) only
+// has to provide speed().
+class BoatModel
+{
+    public:
+        virtual ~BoatModel () = default;
+        virtual double speed (double twa, double tws) const = 0;
+
+        // The angles that gain most against the wind and before the wind.
+        double bestUpwindAngle (double tws) const;
+        double bestDownwindAngle (double tws) const;
+        // Speed made good along a heading: when tacking or gybing gains more
+        // than sailing straight, that is the speed.
+        double progress (double twa, double tws, bool *zigzag = nullptr) const;
+
+    private:
+        double bestAngle (double tws, double first, double last, double sign) const;
+};
+
+class RoughBoat : public BoatModel
+{
+    public:
+        explicit RoughBoat (double speedOfHull) : vhull (speedOfHull) {}
+        double speed (double twa, double tws) const override;
+
+    private:
+        double vhull;
+};
+
+//---------------------------------------------------------------------------
+// Point of sail
+//---------------------------------------------------------------------------
+enum PointOfSail {
+    SAIL_NO_GO,                 // < 35°
+    SAIL_CLOSE_HAULED,          // 35° - 60°
+    SAIL_BEAM_REACH,            // 60° - 110°
+    SAIL_BROAD_REACH,           // 110° - 150°
+    SAIL_RUNNING,               // 150° - 165°
+    SAIL_DEAD_RUN               // > 165°, unstable
+};
+PointOfSail pointOfSail (double twa);
+
+// Change of heading that improves the speed made good: degrees to bear away
+// (positive) or to head up (negative), 0 when the angle is efficient.
+int headingAdvice (const BoatModel &boat, double twa, double tws);
+
+//---------------------------------------------------------------------------
+// What to calculate
+//---------------------------------------------------------------------------
+struct Plan
+{
+    enum Mode { BY_HEADING,         // rhumb line: heading and duration
+                TO_DESTINATION };   // from A to B
+    enum Path { GREAT_CIRCLE, RHUMB_LINE };         // to the destination
+    enum Waypoints { NO_WAYPOINTS, BY_LEGS, BY_HOURS, BY_MILES };
+
+    Mode     mode = BY_HEADING;
+    Position from;
+    double   departure = 0;
+    double   heading = 0;
+    double   hours = 24;
+    Position to;
+    Path     path = GREAT_CIRCLE;
+    double   speed = 5;             // through the water
+    bool     speedFromWind = false; // from the boat model where there is wind
+    int      stepMinutes = 60;      // between the points
+    Waypoints waypoints = NO_WAYPOINTS;
+    double   waypointValue = 4;     // legs, hours or miles
+};
+
+//---------------------------------------------------------------------------
+// The boat at a time
+//---------------------------------------------------------------------------
+struct Point
+{
+    Position position;
+    double time = 0;
+    double hours = 0;               // since the departure
+    double miles = 0;               // over the ground
+    double heading = 0;             // of the bow
+    double course = 0;              // over the ground
+    double speed = 0;               // through the water
+    double speedOverGround = 0;
+    Flow   wind;
+    Flow   current;
+    // With a known wind only
+    double twa = 0;                 // 0-180
+    bool   starboard = true;        // side the wind comes from
+    PointOfSail sail = SAIL_NO_GO;
+    double expectedSpeed = 0;       // of the boat model at this angle
+    double vmg = 0;                 // of that speed: > 0 against the wind,
+                                    // < 0 before it
+    int    advice = 0;              // see headingAdvice()
+    bool   zigzag = false;          // the speed used is that of tacking/gybing
+};
+
+struct Route
+{
+    enum End { NOTHING,             // nothing to calculate
+               COMPLETE,            // destination or duration reached
+               STOPPED,             // no progress towards the destination
+               TOO_LONG };          // longer than maxHours
+
+    std::vector<Point> track;       // every 10 minutes, to draw the line
+    std::vector<Point> points;      // every step, and the last one
+    std::vector<Point> waypoints;   // the last one is the end of the route
+    End    end = NOTHING;
+    double miles = 0;
+    double hours = 0;
+    double hoursWithoutWind = 0;    // no forecast there
+    double hoursWithoutCurrent = 0;
+    double driftMiles = 0;          // by heading: from where the boat would be
+    double driftBearing = 0;        // without current
+
+    bool   empty () const {return track.size () < 2;}
+};
+
+const double maxHours = 60*24;
+const double maxHoursWaiting = 48;  // for wind, or for the current to turn
+
+// An empty sampler: no wind, no current.
+Route compute (const Plan &plan, const BoatModel &boat,
+               const Sampler &wind, const Sampler &current = Sampler ());
+
+} // namespace SailRoute
+
+#endif

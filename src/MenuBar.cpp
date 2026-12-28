@@ -380,6 +380,14 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                                     tr("Show current arrows"));
         acView_CurrentArrowsOnGribGrid = addActionCheck (menuSeaState,
                                     tr("Current arrows on Grib grid"), "", "");
+        // Route and seabed
+        menuSeaState->addSeparator();
+        acSea_Route = addActionCheck (menuSeaState, tr("Route projection"), "Ctrl+R",
+                                    tr("Route in time over the forecast wind: waypoints, wind angles, estimated speeds"));
+        acSea_Depths = addActionCheck (menuSeaState, tr("Depths and isobaths (open data)"), "",
+                                    tr("Not for navigation: they do not replace the official nautical charts"));
+        acSea_Seamarks = addActionCheck (menuSeaState, tr("Seamarks (OpenSeaMap)"), "",
+                                    tr("Not for navigation: they do not replace the official nautical charts"));
         // Waves arrows type
         acView_GroupWavesArrows = new QActionGroup (menuWavesArrows);
             acView_GroupWavesArrows->addAction (acView_WavesArrows_none);

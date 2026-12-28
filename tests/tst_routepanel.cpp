@@ -1,0 +1,661 @@
+#include <QCheckBox>
+#include <QComboBox>
+#include <QLabel>
+#include <QMainWindow>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QtTest>
+#include <cmath>
+
+#include "AngleSpinBox.h"
+#include "DepthLayer.h"
+#include "FakeNetwork.h"
+#include "Font.h"
+#include "GribPlot.h"
+#include "Projection.h"
+#include "RoutePanel.h"
+#include "Settings.h"
+#include "TileCache.h"
+#include "Util.h"
+#include "tst_routepanel.h"
+
+using namespace SailRoute;
+
+namespace {
+
+const double HOUR = 3600;
+
+bool close (double a, double b, double tolerance)
+{
+    if (std::fabs (a - b) <= tolerance)
+        return true;
+    qWarning ("%f instead of %f", a, b);
+    return false;
+}
+
+template <class Button>
+Button * buttonWith (const QWidget *widget, const QString &text, int number = 0)
+{
+    for (Button *button : widget->findChildren<Button *> ())
+        if (button->text () == text && number-- == 0)
+            return button;
+    return nullptr;
+}
+QComboBox * comboWith (const QWidget *widget, const QString &item)
+{
+    for (QComboBox *combo : widget->findChildren<QComboBox *> ())
+        if (combo->findText (item) >= 0)
+            return combo;
+    return nullptr;
+}
+QString texts (const QWidget *widget)
+{
+    QStringList list;
+    for (const QLabel *label : widget->findChildren<QLabel *> ())
+        list << label->text ();
+    return list.join ('\n');
+}
+
+// A click on "Choose on the map" and then on the map.
+void choose (RoutePanel &panel, double lon, double lat, bool destination = false)
+{
+    QPushButton *button = buttonWith<QPushButton> (&panel, "Choose on the map",
+                                                   destination ? 1 : 0);
+    QVERIFY (button);
+    button->setChecked (true);
+    panel.pointPicked (lon, lat);
+}
+
+//---------------------------------------------------------------------------
+// Web maps whose colours tell the place: red grows towards east, green towards
+// south, the whole world from 0 to 255.
+//---------------------------------------------------------------------------
+class TileNetwork : public QNetworkAccessManager
+{
+    public:
+        QStringList asked;
+        int  status = 200;          // 0: no network
+
+    protected:
+        QNetworkReply * createRequest (Operation, const QNetworkRequest &request,
+                                       QIODevice *) override
+        {
+            const QString url = request.url ().toString ();
+            asked << url;
+            if (status != 200)
+                return new FakeReply (request, status, "", this, status == 0);
+            static const QRegularExpression place ("/(\\d+)/(\\d+)/(\\d+)\\.png$");
+            const QRegularExpressionMatch m = place.match (url);
+            QImage image (256, 256, QImage::Format_ARGB32);
+            image.fill (Qt::transparent);           // isobaths: none here
+            if (m.hasMatch ()) {
+                const double count = 1 << m.captured (1).toInt ();
+                for (int j = 0; j < 256; j++)
+                    for (int i = 0; i < 256; i++) {
+                        const double x = (m.captured (2).toInt () + (i + 0.5)/256) / count;
+                        const double y = (m.captured (3).toInt () + (j + 0.5)/256) / count;
+                        image.setPixel (i, j, qRgb (int (255*x + 0.5), int (255*y + 0.5), 200));
+                    }
+            }
+            QByteArray data;
+            QBuffer buffer (&data);
+            buffer.open (QIODevice::WriteOnly);
+            image.save (&buffer, "PNG");
+            return new FakeReply (request, 200, data, this);
+        }
+};
+
+const QSize mapSize (500, 360);
+
+QImage drawn (DepthLayer &depths, const Projection *proj, bool overWeather = false)
+{
+    QImage image (mapSize, QImage::Format_ARGB32_Premultiplied);
+    image.fill (Qt::transparent);
+    QPainter pnt (&image);
+    depths.draw (pnt, proj, overWeather);
+    return image;
+}
+bool isEmpty (const QImage &image)
+{
+    for (int j = 0; j < image.height (); j++)
+        for (int i = 0; i < image.width (); i++)
+            if (qAlpha (image.pixel (i, j)) != 0)
+                return false;
+    return true;
+}
+
+// Draws until all that is needed arrived.
+QImage drawnAtLast (DepthLayer &depths, const Projection *proj, TileNetwork &network)
+{
+    qsizetype before = -1;
+    QImage image;
+    while (before != network.asked.size ()) {
+        before = network.asked.size ();
+        image = drawn (depths, proj);
+        QTest::qWait (400);
+    }
+    return drawn (depths, proj);
+}
+
+} // namespace
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::initTestCase ()
+{
+    Settings::initializeSettingsDir ();
+    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME")),
+              "the tests must not touch the settings of the user");
+    Settings::setUserSetting ("appDataDir", QStringLiteral (XYGRIB_SOURCE_DIR));
+    QVERIFY (Settings::findAppDataDir ());
+    Font::loadAllFonts ();
+}
+
+std::unique_ptr<GribPlot> TestRoutePanel::openWind () const
+{
+    auto plot = std::make_unique<GribPlot> ();
+    plot->loadFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/sailing.grb"), nullptr, 100);
+    return plot;
+}
+
+// Each test starts with a panel never used.
+void TestRoutePanel::init ()
+{
+    Util::setSettings ({ { "route_toDestination", false }, { "route_heading", 90 },
+                         { "route_hours", 12 }, { "route_speed", 5 },
+                         { "route_useCurrent", true },
+                         { "route_hasDeparture", false }, { "route_hasDestination", false } });
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::readsAngles_data ()
+{
+    QTest::addColumn<QString> ("text");
+    QTest::addColumn<bool> ("latitude");
+    QTest::addColumn<double> ("angle");             // 999: refused
+    QTest::newRow ("minutes")       << "43°30.5'N" << true << 43 + 30.5/60;
+    QTest::newRow ("seconds")       << "43 30 36 n" << true << 43.51;
+    QTest::newRow ("letter before") << "S43.5" << true << -43.5;
+    QTest::newRow ("comma")         << "43,5" << true << 43.5;
+    QTest::newRow ("sign")          << "-9.25" << false << -9.25;
+    QTest::newRow ("west")          << "009°15.00'W" << false << -9.25;
+    QTest::newRow ("ovest")         << "9 15 O" << false << -9.25;
+    QTest::newRow ("zero")          << "0" << true << 0.0;
+    QTest::newRow ("too far")       << "91" << true << 999.0;
+    QTest::newRow ("wrong letter")  << "43 E" << true << 999.0;
+    QTest::newRow ("60 minutes")    << "43 60" << true << 999.0;
+    QTest::newRow ("decimals first") << "43.5 30" << true << 999.0;
+    QTest::newRow ("words")         << "Genova" << true << 999.0;
+    QTest::newRow ("nothing")       << "" << true << 999.0;
+}
+
+void TestRoutePanel::readsAngles ()
+{
+    QFETCH (QString, text);
+    QFETCH (bool, latitude);
+    QFETCH (double, angle);
+    bool ok = false;
+    const double a = AngleSpinBox::parse (text, latitude ? AngleSpinBox::LATITUDE
+                                                         : AngleSpinBox::LONGITUDE, &ok);
+    QCOMPARE (ok, angle != 999);
+    if (ok)
+        QVERIFY (close (a, angle, 1e-9));
+}
+
+void TestRoutePanel::writesAngles_data ()
+{
+    QTest::addColumn<double> ("angle");
+    QTest::addColumn<bool> ("latitude");
+    QTest::addColumn<QString> ("text");
+    QTest::newRow ("north")     << 43.5 << true << "43°30.00'N";
+    QTest::newRow ("south")     << -3.0125 << true << "03°00.75'S";
+    QTest::newRow ("west")      << -9.25 << false << "009°15.00'W";
+    QTest::newRow ("rounded")   << 9.99999 << false << "010°00.00'E";
+    QTest::newRow ("zero")      << -0.00001 << false << "000°00.00'E";
+}
+
+void TestRoutePanel::writesAngles ()
+{
+    QFETCH (double, angle);
+    QFETCH (bool, latitude);
+    QFETCH (QString, text);
+    const auto kind = latitude ? AngleSpinBox::LATITUDE : AngleSpinBox::LONGITUDE;
+    QCOMPARE (AngleSpinBox::format (angle, kind), text);
+    AngleSpinBox box (kind);                        // back to the same value
+    box.setValue (angle);
+    QCOMPARE (box.text (), text);
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::recommendsAModel_data ()
+{
+    QTest::addColumn<Position> ("from");
+    QTest::addColumn<Position> ("to");
+    QTest::addColumn<double> ("inHours");           // the departure
+    QTest::addColumn<QString> ("model");
+    const Position genova {8.9, 44.3}, palma {2.6, 39.5}, azores {-28.6, 38.5};
+    QTest::newRow ("Mediterranean") << genova << palma << 5.0 << "ICON-EU";
+    QTest::newRow ("in a week")     << genova << palma << 7*24.0 << "ECMWF";
+    QTest::newRow ("Atlantic")      << palma << azores << 5.0 << "ECMWF";
+}
+
+void TestRoutePanel::recommendsAModel ()
+{
+    QFETCH (Position, from);
+    QFETCH (Position, to);
+    QFETCH (double, inHours);
+    QFETCH (QString, model);
+    const double now = 1.8e9;
+    Plan plan;
+    plan.mode = Plan::TO_DESTINATION;
+    plan.from = from;
+    plan.to = to;
+    plan.speed = 6;
+    plan.departure = now + inHours*HOUR;
+    const Route route = compute (plan, RoughBoat (6), Sampler (), Sampler ());
+    QCOMPARE (RoutePanel::recommendedModel (route, now), model);
+    QCOMPARE (RoutePanel::recommendedModel (Route (), now), QString ());
+}
+
+//===========================================================================
+// Panel
+//===========================================================================
+void TestRoutePanel::routeIsThereOnlyWithThePanel ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    panel.hide ();                                  // until it is asked for
+    choose (panel, 9, 43);
+    QTest::qWait (100);
+    QVERIFY (panel.routeLayer ()->isEmpty ());
+
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QTRY_VERIFY (! panel.routeLayer ()->isEmpty ());
+    panel.hide ();
+    QTRY_VERIFY (panel.routeLayer ()->isEmpty ());
+    panel.show ();
+    QTRY_VERIFY (! panel.routeLayer ()->isEmpty ());
+
+    buttonWith<QPushButton> (&panel, "Clear the route")->click ();
+    QTRY_VERIFY (panel.routeLayer ()->isEmpty ());
+    QVERIFY (texts (&panel).contains ("Choose"));   // what to do now
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::everyChangeIsCalculated ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    choose (panel, 9, 43);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+
+    QSpinBox *heading = nullptr, *hours = nullptr;
+    QDoubleSpinBox *speed = nullptr;
+    for (QSpinBox *box : panel.findChildren<QSpinBox *> ()) {
+        if (box->suffix () == "°")
+            heading = box;
+        else if (box->suffix () == " h")
+            hours = box;
+    }
+    for (QDoubleSpinBox *box : panel.findChildren<QDoubleSpinBox *> ())
+        if (box->suffix () == " kt")
+            speed = box;
+    QVERIFY (heading && hours && speed);
+    QSignalSpy changes (&panel, &RoutePanel::routeChanged);
+    heading->setValue (0);
+    hours->setValue (10);
+    speed->setValue (6);
+    QTRY_COMPARE (changes.size (), 1);              // the three at once
+    const Position end = panel.currentRoute ().track.back ().position;
+    QVERIFY (close (end.lat, 44, 1e-6));
+    QVERIFY (close (end.lon, 9, 1e-6));
+    heading->setValue (180);
+    QTRY_COMPARE (changes.size (), 2);
+    QVERIFY (close (panel.currentRoute ().track.back ().position.lat, 42, 1e-6));
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::departureThenDestination ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QSignalSpy picking (&panel, &RoutePanel::pickingPoint);
+    comboWith (&panel, "From A to B (great circle)")->setCurrentIndex (1);
+    choose (panel, 9, 43);
+    // the next click is for the destination, without another button
+    QVERIFY (buttonWith<QPushButton> (&panel, "Choose on the map", 1)->isChecked ());
+    QVERIFY (picking.last ()[0].toBool ());
+    QTest::qWait (100);
+    QVERIFY (panel.currentRoute ().empty ());
+    panel.pointPicked (6 + 360, 41);                // a map one turn away
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (! picking.last ()[0].toBool ());
+    const Position end = panel.currentRoute ().track.back ().position;
+    QVERIFY (close (end.lon, 6, 1e-6));
+    QVERIFY (close (end.lat, 41, 1e-6));
+    panel.pointPicked (0, 0);                       // a click for something else
+    QTest::qWait (100);
+    QVERIFY (close (panel.currentRoute ().track.back ().position.lon, 6, 1e-6));
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::isAsItWasTheLastTime ()
+{
+    QMainWindow window;
+    for (bool first : { true, false }) {
+        RoutePanel panel (&window);
+        window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+        window.show ();
+        panel.show ();
+        if (first) {
+            comboWith (&panel, "From A to B (great circle)")->setCurrentIndex (1);
+            choose (panel, -9.5, 38.5);
+            panel.pointPicked (-12, 37);
+        }
+        QTRY_VERIFY (! panel.currentRoute ().empty ());
+        const Route &route = panel.currentRoute ();
+        QVERIFY (close (route.track.front ().position.lon, -9.5, 1e-6));
+        QVERIFY (close (route.track.back ().position.lat, 37, 1e-6));
+    }
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::currentIsDrawnApart ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ();
+    QVERIFY (plot->isReaderOk ());
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QCheckBox *use = buttonWith<QCheckBox> (&panel, "Take the sea current into account");
+    QVERIFY (use);
+    QTRY_VERIFY (! use->isEnabled ());              // no file
+    plot->setCurrentDate (*plot->getListDates ()->begin ());
+    panel.setPlotter (plot.get ());
+    choose (panel, 8, 42);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (use->isEnabled () && use->isChecked ());
+    QVERIFY (panel.currentRoute ().driftMiles > 1);
+    QVERIFY (texts (&panel).contains ("Current: carries the boat"));
+    use->setChecked (false);
+    QTRY_COMPARE (panel.currentRoute ().driftMiles, 0.0);
+    QVERIFY (! texts (&panel).contains ("Current: carries the boat"));
+    use->setChecked (true);
+
+    // The file is closed, its data deleted.
+    panel.setPlotter (nullptr);
+    QVERIFY (! use->isEnabled ());
+    QVERIFY (! panel.currentRoute ().empty ());     // with the speed typed
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::tellsWhatIsUnderTheMouse ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ();
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    plot->setCurrentDate (*plot->getListDates ()->begin ());
+    panel.setPlotter (plot.get ());
+    choose (panel, 8, 42);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 8, 42, 200);
+    const Point &middle = panel.currentRoute ().track [panel.currentRoute ().track.size () / 2];
+    int i, j;
+    proj.map2screen (middle.position.lon, middle.position.lat, &i, &j);
+    const QString text = panel.textUnderMouse (&proj, QPointF (i, j));
+    for (const char *part : {"UTC", "NM from the departure", "TWA", "kt"})
+        QVERIFY2 (text.contains (part), qPrintable (text));
+    QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j + 60)), QString ());
+    QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j - 60)), QString ());
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::asksForTheWindOfTheRoute ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QSignalSpy asked (&panel, &RoutePanel::downloadAsked);
+    choose (panel, 9, 43);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QPushButton *button = buttonWith<QPushButton> (&panel, "Download the wind for this route...");
+    QVERIFY (button);
+    button->click ();
+    QCOMPARE (asked.size (), 1);
+    const QVariantList a = asked[0];
+    const Position end = panel.currentRoute ().track.back ().position;
+    for (const Position &p : { Position {9, 43}, end }) {
+        QVERIFY (a[0].toDouble () < p.lon - 0.9 && a[2].toDouble () > p.lon + 0.9);
+        QVERIFY (a[1].toDouble () < p.lat - 0.9 && a[3].toDouble () > p.lat + 0.9);
+    }
+    QCOMPARE (a[4].toString (), "ICON-EU");
+    QVERIFY (a[5].toInt () >= 1 && a[5].toInt () <= 2);
+}
+
+//===========================================================================
+// Seabed
+//===========================================================================
+void TestRoutePanel::depthsAreInTheirPlace_data ()
+{
+    QTest::addColumn<int> ("projection");
+    QTest::addColumn<double> ("lon");
+    QTest::addColumn<double> ("lat");
+    QTest::addColumn<double> ("scale");
+    const int own = Projection::PROJ_ZYGRIB, mercator = Projection::PROJ_MERCATOR;
+    QTest::newRow ("Mediterranean")     << own << 8.0 << 41.0 << 30.0;
+    QTest::newRow ("detail")            << own << 9.8 << 44.0 << 700.0;
+    QTest::newRow ("Mercator")          << mercator << 8.0 << 41.0 << 30.0;
+    QTest::newRow ("Miller")            << int (Projection::PROJ_MILLER) << 8.0 << 41.0 << 30.0;
+    QTest::newRow ("equidistant")       << int (Projection::PROJ_EQU_CYL) << 8.0 << 41.0 << 30.0;
+    QTest::newRow ("date line")         << own << 179.0 << -20.0 << 20.0;
+    QTest::newRow ("whole world")       << own << 0.0 << 0.0 << 1.4;
+}
+
+void TestRoutePanel::depthsAreInTheirPlace ()
+{
+    QFETCH (int, projection);
+    QFETCH (double, lon);
+    QFETCH (double, lat);
+    QFETCH (double, scale);
+    const int w = mapSize.width (), h = mapSize.height ();
+    std::unique_ptr<Projection> proj;
+    switch (projection) {
+        case Projection::PROJ_MERCATOR :
+            proj.reset (new Projection_MERCATOR (w, h, 0, 0, scale)); break;
+        case Projection::PROJ_MILLER :
+            proj.reset (new Projection_MILLER (w, h, 0, 0, scale)); break;
+        case Projection::PROJ_EQU_CYL :
+            proj.reset (new Projection_EQU_CYL (w, h, 0, 0, scale)); break;
+        default :
+            proj.reset (new Projection_ZYGRIB (w, h, 0, 0, scale));
+    }
+    proj->setMapPointInScreen (lon, lat, w/2, h/2);
+
+    TileNetwork network;
+    QTemporaryDir disk;
+    DepthLayer depths (&network, disk.path ());
+    depths.setDepths (true);
+    const QImage image = drawnAtLast (depths, proj.get (), network);
+    int checked = 0;
+    for (int j = 5; j < h; j += 35)
+        for (int i = 5; i < w; i += 35) {
+            double x, y;
+            proj->screen2map (i, j, &x, &y);
+            if (std::fabs (y) > 84)
+                continue;
+            x = (x + 180) / 360;
+            x -= std::floor (x);
+            const double a = qDegreesToRadians (y);
+            const double down = 0.5 - std::log (std::tan (M_PI/4 + a/2)) / (2*M_PI);
+            const QRgb c = image.pixel (i, j);
+            if (x > 0.01 && x < 0.99) {             // (where the red jumps back)
+                QVERIFY2 (std::fabs (qRed (c) - 255*x) < 2.5, qPrintable (
+                          QString ("%1 %2: %3, %4").arg (i).arg (j).arg (qRed (c)).arg (255*x)));
+                QVERIFY2 (std::fabs (qGreen (c) - 255*down) < 2.5, qPrintable (
+                          QString ("%1 %2: %3, %4").arg (i).arg (j).arg (qGreen (c)).arg (255*down)));
+                checked ++;
+            }
+        }
+    QVERIFY (checked > 60);
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::depthsAreAskedOnlyWhenShown ()
+{
+    TileNetwork network;
+    QTemporaryDir disk;
+    DepthLayer depths (&network, disk.path ());
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 8, 41, 30);
+    QVERIFY (isEmpty (drawnAtLast (depths, &proj, network)));
+    QVERIFY (network.asked.isEmpty ());
+    QCOMPARE (depths.credits (), QString ());
+
+    depths.setDepths (true);
+    QVERIFY (! isEmpty (drawnAtLast (depths, &proj, network)));
+    QVERIFY (depths.credits ().contains ("EMODnet"));
+    const qsizetype nb = network.asked.size ();
+    QVERIFY (nb > 0 && nb < 60);
+    for (const QString &url : network.asked)
+        QVERIFY2 (url.contains ("emodnet-bathymetry.eu"), qPrintable (url));
+
+    depths.setDepths (false);
+    QVERIFY (isEmpty (drawnAtLast (depths, &proj, network)));
+    depths.setDepths (true);                        // all is there already
+    QVERIFY (! isEmpty (drawn (depths, &proj)));
+    QTest::qWait (100);
+    QCOMPARE (network.asked.size (), nb);
+
+    // Over the weather, only a shadow.
+    const QImage shadow = drawn (depths, &proj, true);
+    QVERIFY (! isEmpty (shadow));
+    for (int i = 0; i < mapSize.width (); i++)
+        QCOMPARE (shadow.pixel (i, 100) & 0xffffff, 0u);
+
+    depths.setSeamarks (true);                      // nothing on a wide map
+    drawnAtLast (depths, &proj, network);
+    QCOMPARE (network.asked.size (), nb);
+    QVERIFY (depths.credits ().contains ("OpenSeaMap"));
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::nothingIsSaidWithoutANetwork ()
+{
+    for (int status : { 0, 404, 503 }) {
+        TileNetwork network;
+        network.status = status;
+        QTemporaryDir disk;
+        DepthLayer depths (&network, disk.path ());
+        QSignalSpy changes (&depths, &DepthLayer::changed);
+        depths.setDepths (true);
+        Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 8, 41, 30);
+        QVERIFY (isEmpty (drawnAtLast (depths, &proj, network)));
+        QCOMPARE (QApplication::topLevelWidgets ().size (), 0);
+        // It does not insist: neither by itself, nor when the map is drawn.
+        const qsizetype nb = network.asked.size ();
+        for (int i = 0; i < 5; i++)
+            drawn (depths, &proj);
+        QTest::qWait (300);
+        QCOMPARE (network.asked.size (), nb);
+        QCOMPARE (changes.size (), 1);
+        if (status == 0)
+            QVERIFY (nb <= 8);
+    }
+}
+
+//---------------------------------------------------------------------------
+// The program is closed while the tiles arrive: the network goes away first or last.
+//---------------------------------------------------------------------------
+void TestRoutePanel::closesDuringADownload ()
+{
+    for (bool networkFirst : { true, false }) {
+        auto network = std::make_unique<TileNetwork> ();
+        QTemporaryDir disk;
+        auto depths = std::make_unique<DepthLayer> (network.get (), disk.path ());
+        depths->setDepths (true);
+        Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 8, 41, 30);
+        drawn (*depths, &proj);
+        QVERIFY (! network->asked.isEmpty ());
+        if (networkFirst)
+            network.reset ();
+        depths.reset ();
+        QTest::qWait (50);
+    }
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::tilesStayOnTheDisk ()
+{
+    QTemporaryDir disk;
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 8, 41, 30);
+    QImage before;
+    {
+        TileNetwork network;
+        DepthLayer depths (&network, disk.path ());
+        depths.setDepths (true);
+        before = drawnAtLast (depths, &proj, network);
+    }
+    TileNetwork network;
+    network.status = 0;                             // at sea
+    DepthLayer depths (&network, disk.path ());
+    depths.setDepths (true);
+    QCOMPARE (drawn (depths, &proj), before);
+    QVERIFY (network.asked.isEmpty ());
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::diskIsNotFilled ()
+{
+    QTemporaryDir disk;
+    QVERIFY (QDir (disk.path ()).mkpath ("old/3"));
+    for (int i = 0; i < 20; i++) {
+        QFile file (disk.filePath (QString ("old/3/%1_0.png").arg (i)));
+        QVERIFY (file.open (QIODevice::WriteOnly));
+        QCOMPARE (file.write (QByteArray (1000, 'x')), 1000);
+        file.setFileTime (QDateTime::currentDateTime ().addDays (i - 30),
+                          QFileDevice::FileModificationTime);
+    }
+    TileNetwork network;
+    TileCache cache (&network, disk.path ());
+    cache.maxDiskSize = 10000;
+    TileCache::Source source;
+    source.name = "new";
+    source.address = [] (int level, int x, int y) {
+        return QString ("http://tiles.test/%1/%2/%3.png").arg (level).arg (x).arg (y);
+    };
+    QSignalSpy arrived (&cache, &TileCache::arrived);
+    cache.beginAsking ();
+    QVERIFY (cache.tile (source, 1, 0, 0, true).isNull ());
+    cache.endAsking ();
+    QTRY_COMPARE (arrived.size (), 1);
+    QVERIFY (! cache.tile (source, 1, 0, 0, false).isNull ());
+    QVERIFY (! QFile::exists (disk.filePath ("old/3/0_0.png")));     // the oldest
+    QVERIFY (QFile::exists (disk.filePath ("old/3/19_0.png")));
+    QVERIFY (QFile::exists (disk.filePath ("new/1/0_0.png")));
+}
+
+//---------------------------------------------------------------------------
+int main (int argc, char **argv)
+{
+    // An empty home for the settings, before anything reads them.
+    QTemporaryDir home;
+    for (const char *dir : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"})
+        qputenv (dir, home.path ().toUtf8 ());
+    QApplication app (argc, argv);
+    TestRoutePanel test;
+    return QTest::qExec (&test, argc, argv);
+}

@@ -170,6 +170,8 @@ public slots:
         MenuBar      *menuBar;
         QToolBar     *toolBar;
         BoardPanel   *boardPanel;
+        class RoutePanel *routePanel;
+        class DepthLayer *depthLayer;
         QStatusBar   *statusBar;
         DateChooser  *dateChooser;
         ColorScaleWidget *colorScaleWidget;
@@ -214,6 +216,10 @@ public slots:
         
         int  mouseClicX = 0, mouseClicY = 0;
         void updateBoardPanel ();
+        void showRouteToolTip (QMouseEvent *e);
+        bool routeToolTip = false;      // shown now
+        void downloadForRoute (double west, double south, double east, double north,
+                               const QString& model, int days);
         void updateGriddedData ();
 
         bool selectToggled; // true - select mode, false - pan mode

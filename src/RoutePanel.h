@@ -1,0 +1,159 @@
+/**********************************************************************
+XyGrib: meteorological GRIB file viewer
+Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************/
+
+
+#ifndef ROUTEPANEL_H
+#define ROUTEPANEL_H
+
+#include <QDockWidget>
+#include <QTimer>
+
+#include "RouteLayer.h"
+#include "SailRoute.h"
+
+class QAction;
+class QCheckBox;
+class QComboBox;
+class QDateTimeEdit;
+class QDoubleSpinBox;
+class QGroupBox;
+class QLabel;
+class QPushButton;
+class QSpinBox;
+class QStackedWidget;
+class QTableWidget;
+class AngleSpinBox;
+class GriddedPlotter;
+
+//---------------------------------------------------------------------------
+// "Route projection", in the menu Sea: the boat, the route, the results. Every
+// change is calculated at once (SailRoute) and drawn on the map (RouteLayer).
+// The wind is that of the file open, whatever its model.
+//---------------------------------------------------------------------------
+class RoutePanel : public QDockWidget
+{
+    Q_OBJECT
+
+    public:
+        explicit RoutePanel (QWidget *parent);
+        ~RoutePanel ();
+
+        // The route as drawn on the map; empty when the panel is closed.
+        RouteLayer *routeLayer () {return &layer;}
+        const SailRoute::Route &currentRoute () const {return route;}
+
+        // The data open. nullptr: none, or about to be deleted.
+        void setPlotter (GriddedPlotter *plotter);
+
+        // The boat at the point of the route under the mouse, that is also
+        // marked on the map. Empty: the mouse is not on the route.
+        QString textUnderMouse (const Projection *proj, const QPointF &mouse);
+        void mouseLeft ();
+
+        // The switches of the depths, the same ones as in the menu
+        void setDepthActions (QAction *depths, QAction *seamarks);
+
+        // Model whose wind suits a route best
+        static QString recommendedModel (const SailRoute::Route &route, double now);
+
+    public slots:
+        void pointPicked (double lon, double lat);
+        void stopPicking ();
+        void updateTimeZone ();
+
+    signals:
+        void routeChanged ();               // to be drawn again
+        void pickingPoint (bool on);        // the next click on the map is for it
+        void downloadAsked (double west, double south, double east, double north,
+                            const QString &model, int days);
+
+    protected:
+        bool eventFilter (QObject *object, QEvent *event) override;
+
+    private:
+        GriddedPlotter  *plotter = nullptr;
+        RouteLayer       layer;
+        SailRoute::Route route;
+        SailRoute::Route comparison;
+        QTimer           timerUpdate;       // many changes, one calculation
+
+        qint64 departure = 0;               // UTC
+        bool   departureChosen = false;     // or that of the map
+        bool   hasFrom = false;
+        bool   hasTo = false;
+        bool   settingValues = false;       // by the program, not by the user
+
+        // Boat
+        QDoubleSpinBox *sbLength;
+        QComboBox      *cbLength;
+        QComboBox      *cbHull;
+        QLabel         *lbHullSpeed;
+        // Route
+        AngleSpinBox   *sbFromLat, *sbFromLon;
+        QPushButton    *btPickFrom;
+        QDateTimeEdit  *edDeparture;
+        QLabel         *lbTimeZone;
+        QPushButton    *btMapTime;
+        QComboBox      *cbMode;
+        QStackedWidget *modeFields;
+        QSpinBox       *sbHeading;
+        QSpinBox       *sbHours;
+        AngleSpinBox   *sbToLat, *sbToLon;
+        QPushButton    *btPickTo;
+        QCheckBox      *chkRhumbLine;
+        QDoubleSpinBox *sbSpeed;
+        QCheckBox      *chkSpeedFromWind;
+        QComboBox      *cbStep;
+        QComboBox      *cbWaypoints;
+        QSpinBox       *sbWaypoints;
+        QCheckBox      *chkCurrent;
+        QPushButton    *btClear;
+        // Results
+        QLabel         *lbSummary;
+        QTableWidget   *tableWaypoints;
+        QLabel         *lbModel;
+        QPushButton    *btDownload;
+        // Depths
+        QCheckBox      *chkDepths;
+        QCheckBox      *chkSeamarks;
+
+        QGroupBox *createBoatBox ();
+        QGroupBox *createRouteBox ();
+        QGroupBox *createResultBox ();
+        QGroupBox *createDepthBox ();
+        void readSettings ();
+        void saveSettings () const;
+
+        SailRoute::Plan::Mode mode () const;
+        double hullSpeed () const;
+        SailRoute::Plan plan () const;
+        void setDeparture (qint64 date);
+        void setDepartureOfMap ();
+        void changed ();
+        void updateFields ();
+        void updateRoute ();
+        void updateMarks ();
+        void updateSummary (bool hasWind, bool hasCurrent);
+        void updateTable ();
+        void updateModel ();
+        QString describe (const SailRoute::Point &point, const QString &title) const;
+        void clearRoute ();
+        void askDownload ();
+};
+
+#endif

@@ -31,6 +31,13 @@ ForecastFields.h
 GribCropper.h
 GribProvider.h
 ModelRuns.h
+DepthLayer.h
+TileCache.h
+RouteLayer.h
+RoutePanel.h
+RouteWeather.h
+SailRoute.h
+AngleSpinBox.h
 DialogAvailability.h
 NoaaNomadsProvider.h
 IconProvider.h
@@ -97,6 +104,13 @@ ForecastFields.cpp
 GribCropper.cpp
 GribProvider.cpp
 ModelRuns.cpp
+DepthLayer.cpp
+TileCache.cpp
+RouteLayer.cpp
+RoutePanel.cpp
+RouteWeather.cpp
+SailRoute.cpp
+AngleSpinBox.cpp
 DialogAvailability.cpp
 NoaaNomadsProvider.cpp
 IconProvider.cpp

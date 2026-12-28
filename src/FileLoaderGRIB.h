@@ -71,6 +71,7 @@ class FileLoaderGRIB : public QObject, FileLoader
         const GribProvider*     localAtmProvider;   // of the first tasks...
         int                     localAtmCount;      // ...this many
         GribRequestParams       localAtmRequest;
+        GeoArea                 localArea;      // of the request
         QString                 localSuggested; // suggested save name
         QString                 localSourceName;// provider label for messages
         QList<QNetworkReply *>  localReplies;   // everything outstanding

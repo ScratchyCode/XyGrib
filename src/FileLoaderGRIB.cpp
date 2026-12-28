@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <bzlib.h>
 
 #include "FileLoaderGRIB.h"
+#include "GribCropper.h"
 #include "Util.h"
 
 #include <QDir>
@@ -160,7 +161,8 @@ void FileLoaderGRIB::getGribFile (const GribRequestParams& p)
 {
     // Nothing selected -> nothing to do. The dialog disables its Download
     // button in that case; this is the safety net.
-    if (p.atmParams.isEmpty () && p.waveParams.isEmpty ())
+    const QList<GribRequestParams> parts = p.parts ();
+    if (parts.isEmpty ())
     {
         emit signalGribLoadError (tr("No atmospheric or wave parameters were selected"));
         downloadError = true;
@@ -169,8 +171,8 @@ void FileLoaderGRIB::getGribFile (const GribRequestParams& p)
 
     // Which run is there? What is known may be old, or a guess.
     QStringList toCheck;
-    for (const QString& model : { p.atmParams.isEmpty () ? QString () : p.model,
-                                  p.waveParams.isEmpty () ? QString () : p.waveModel }) {
+    for (const GribRequestParams& part : parts) {
+        const QString model = part.modelOfPart ();
         // (those with a catalogue have to read it anyway)
         const GribProvider *provider = GribProvider::forModel (model);
         if (provider != nullptr && ! ModelRuns::isFresh (model)
@@ -365,11 +367,6 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
     localCurDone = 0;
     localCurTotal = 0;
 
-    const bool hasAtm  = (p.model != "None" && ! p.model.isEmpty ())
-                         && ! p.atmParams.isEmpty ();
-    const bool hasWave = (p.waveModel != "None" && ! p.waveModel.isEmpty ())
-                         && ! p.waveParams.isEmpty ();
-
     QList<GribRangeTask> tasks;       // plain whole-file tasks
     int coordCount = 0;
     localSourceName.clear ();
@@ -379,23 +376,11 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
     localCurrentIsIndex = false;
     localAtmProvider    = nullptr;
     localAtmCount       = 0;
+    localArea           = p.area ();
 
-    // One request for each part, atmosphere and waves: they often come from
-    // different servers.
-    QList<GribRequestParams> parts;
-    if (hasAtm) {
-        parts << p;
-        parts.last ().waveModel = "None";
-        parts.last ().waveParams.clear ();
-    }
-    if (hasWave) {
-        parts << p;
-        parts.last ().model = "None";
-        parts.last ().atmParams.clear ();
-    }
-    for (const GribRequestParams& part : parts) {
+    for (const GribRequestParams& part : p.parts ()) {
         const bool atmosphere = (part.model != "None");
-        const QString model = atmosphere ? part.model : part.waveModel;
+        const QString model = part.modelOfPart ();
         const GribProvider *prov = GribProvider::forModel (model);
         if (! prov) {
             emit signalGribLoadError (
@@ -731,6 +716,8 @@ void FileLoaderGRIB::slotLocalStepFinished ()
     localDone += body.size ();
     if (localAtmProvider != nullptr && localIndex < localAtmCount)
         body = localAtmProvider->selectMessages (body, localAtmRequest);
+    if (localTasks.at (localIndex).cropToArea)
+        body = GribCropper (localArea).cropMessage (body);
     if (content->write (body) != body.size () || ! content->flush ()) {
         failDownload (tr("Can't write the downloaded data to the disk."));
         return;

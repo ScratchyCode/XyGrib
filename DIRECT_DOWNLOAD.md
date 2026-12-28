@@ -56,6 +56,11 @@ bytes of the file currently in flight.
 DWD wave files are bzip2-compressed (`.grib2.bz2`); the downloader decompresses
 them in memory (libbz2) before concatenation, so saved files stay plain GRIB.
 
+**Sea currents** can be added to any model, in the tab "Waves and Currents". They are the
+surface currents of ECMWF (`sve`, `svn` of the open data, 0.25 deg, every 3 hours), for the
+same hours as the other data. They are about 1.1 MB for each step, global; only the selected
+area is kept in the file.
+
 The atmospheric and the wave component of a request are resolved independently,
 so e.g. GFS + EWAM (NOMADS + DWD) or ICON-D2 + WW3 (DWD + NOMADS) both work.
 A combination with no provider for one part reports a clear error instead of

@@ -34,6 +34,8 @@ class TestRendering : public QObject
         void mapUsesEveryPixelOfTheScreen ();
         void openGLMatchesRaster_data ();
         void openGLMatchesRaster ();
+        void depthsGoWithTheWeather_data ();
+        void depthsGoWithTheWeather ();
 
         void tableClosesWithItsFile_data ();
         void tableClosesWithItsFile ();

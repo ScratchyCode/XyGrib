@@ -64,6 +64,9 @@ class GribCropper
         Result cropFile (const QString& source, const QString& target,
                          const std::function<bool (int)>& progress = nullptr);
 
+        // What the new file has in place of a message: maybe nothing.
+        QByteArray cropMessage (const QByteArray& message);
+
         // Fields of the last file left out because they could not be decoded.
         int unreadableFields () const { return unreadable; }
 
@@ -88,7 +91,6 @@ class GribCropper
         QByteArray coordinates;     // the messages with CLAT and CLON
         int        kept = 0, cropped = 0, outside = 0, unreadable = 0;
 
-        QByteArray cropMessage (const QByteArray& message);
         Outcome cropRegular (const QByteArray& message, int number,
                              const Field& field, Window& window) const;
         Outcome cropNative (const QByteArray& message, int number,

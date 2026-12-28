@@ -42,6 +42,7 @@ struct GribRangeTask
     QString url;
     qint64  begin = -1;
     qint64  end   = -1;
+    bool    cropToArea = false;     // see GribRequestParams
 };
 
 //---------------------------------------------------------------------------
@@ -74,6 +75,20 @@ struct GribRequestParams
     // Wave parameters: "s" (significant height), "H"/"D"/"P" (swell
     // height/direction/period), "h"/"d"/"p" (wind wave height/direction/period).
     QStringList waveParams;
+    // Currents of the sea, added to the data of whatever model is chosen.
+    bool currents = false;
+
+    // Set only in the request for the currents that go with another model:
+    // the time they are wanted for, and that the area is cut out of the
+    // answers of a server which can't do it.
+    QDateTime from, to;
+    bool cropToArea = false;
+
+    // One request for each model, because they are on different servers: the
+    // atmosphere, the waves and the currents, those that are asked for.
+    QList<GribRequestParams> parts () const;
+    // The only model of a part.
+    QString modelOfPart () const { return model != "None" ? model : waveModel; }
 
     GeoArea area () const { return GeoArea { x0, y0, x1, y1 }; }
 };
@@ -112,6 +127,10 @@ class GribProvider
         static QStringList atmosphericModels ();
         static QStringList waveModels ();
         static const GribProvider * forModel (const QString& model);
+
+        // The model that gives the currents of the sea ("current" among the
+        // data of its requests).
+        static QString currentsModel () { return "ECMWF"; }
 
         // Human-readable name, for messages and diagnostics.
         virtual QString name () const = 0;

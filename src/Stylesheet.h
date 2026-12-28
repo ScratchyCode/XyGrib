@@ -33,7 +33,7 @@ QString styleSheetDef =
         "QTabBar::tab {background: #666666; color: #ffffff;}"
         "QTabBar::tab:selected {background: #ffffff; color: #666666; }"
         "QTabBar::tab:hover {background: #aaaaaa; color: #666666; }"
-        "QDockWidget {color: #ffffff;}"
+        "QDockWidget, QGroupBox {color: #ffffff;}"
         ;
 
 QString menuStyleSheetDef =

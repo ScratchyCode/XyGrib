@@ -769,6 +769,11 @@ int Grib2Record::analyseProductType ()
         } else if (paramcat==3){ // Surface Properties
             if (paramnumber==0)
                 return GRB_WTMP;
+            // Sea surface currents of ECMWF: as those of the ocean, above
+            if (paramnumber==14)
+                return GRB_CUR_VX;
+            if (paramnumber==15)
+                return GRB_CUR_VY;
         }
     }
     if (discipline != 0)

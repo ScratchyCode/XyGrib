@@ -1,5 +1,59 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Proiezione rotta
+Menu "Mare", voce "Proiezione rotta" (Ctrl+R): apre un pannello a destra della
+mappa. Usa il vento del file aperto, qualunque sia il modello.
+
+- **Dati barca**: lunghezza (LOA o LWL) e carena. La velocità critica è
+  2,43 x √LWL, con LWL = 0,85 x LOA, per 0,85 (crociera), 1 (standard) o 1,1
+  (performante).
+- **Rotta**: "Prua e durata" (lossodromica) oppure "Da A a B" (ortodromica, con la
+  lossodromica tratteggiata per confronto). I punti si scelgono con un clic sulla
+  mappa o si scrivono: sono letti tutti i modi usuali (43°30.5'N, 43 30 30 N,
+  43.5084, -9.25).
+- **Velocità**: quella scritta, oppure stimata dal vento previsto lungo la rotta.
+- **Waypoint di verifica**: un numero di tratte, oppure uno ogni tante ore o miglia. Hanno
+  un'etichetta sulla mappa e una riga nella tabella del pannello.
+- **Passando il mouse sulla rotta**: ora UTC e locale, miglia fatte e da fare,
+  vento, TWA con il lato, andatura, velocità e VMG stimate, corrente, e il
+  consiglio di poggiare o orzare quando la prua è inefficiente.
+- In arancione i tratti con il vento in prua o in poppa piena, in grigio
+  tratteggiato quelli oltre la fine della previsione: lì il vento non viene
+  inventato e il pannello lo dice.
+- La barca gialla è dove si troverebbe all'ora mostrata sulla mappa: si muove
+  insieme al meteo.
+- Ogni modifica ricalcola subito la rotta. Le scelte restano per la volta dopo.
+- "Scarica il vento per questa rotta..." apre la finestra di download con area,
+  modello e giorni già scelti: ICON-EU in Europa, ECMWF in Atlantico o per rotte
+  oltre i cinque giorni. Le scelte del download solito non cambiano.
+
+La velocità stimata viene da una curva semplificata, non dalla polare della barca:
+serve per farsi un'idea, non per la navigazione. Il calcolo sta in
+`src/SailRoute`, separato dal resto, dove una polare vera potrà prendere il suo
+posto.
+
+## Correnti marine e deriva
+- Nella finestra di download, scheda "Onde e correnti", c'è "Correnti marine". Si
+  possono aggiungere **a qualsiasi modello**: arrivano dal modello oceanico di
+  ECMWF, per le stesse ore del vento e per la sola area selezionata.
+- Con le correnti nel file, la rotta "Prua e durata" mostra dove la barca viene
+  portata e quante miglia di deriva fa (tratteggiata la rotta senza corrente). Da
+  A a B la prua viene corretta per restare sulla rotta.
+- La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sotto
+  costa.
+
+## Fondali, isobate e segnalamenti
+- Menu "Mare", "Fondali e isobate (open)", oppure la casella nel pannello della
+  rotta. Si accendono e si spengono da soli, senza toccare vento e isobare.
+- Dati di EMODnet Bathymetry, che fuori dall'Europa contengono GEBCO. Le isobate
+  coprono l'Europa e l'Atlantico fino alle Azzorre, dai 50 metri in giù.
+- Sopra i colori del vento i fondali diventano un'ombra sul mare, più scura dove è
+  più profondo: i colori si leggono ancora.
+- "Segnalamenti marittimi (OpenSeaMap)": fari, boe e pericoli, ingrandendo la mappa.
+- Quello che si è già visto resta sul disco (al massimo 300 MB) e si vede anche
+  senza rete. Se la rete manca non compare nessun messaggio.
+- **Dati puramente indicativi: non sostituiscono le carte nautiche ufficiali.**
+
 ## Disponibilità delle corse dei modelli
 Nella finestra di download c'è il pulsante "Disponibilità". Mostra, per ogni
 modello, quali corse si possono scaricare in quel momento.

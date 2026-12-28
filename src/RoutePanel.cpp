@@ -1,0 +1,978 @@
+/**********************************************************************
+XyGrib: meteorological GRIB file viewer
+Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************/
+
+
+#include "RoutePanel.h"
+
+#include <QAction>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDateTimeEdit>
+#include <QEvent>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLocale>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSpinBox>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QTableWidget>
+#include <QVBoxLayout>
+#include <cmath>
+
+#include "AngleSpinBox.h"
+#include "GriddedPlotter.h"
+#include "GriddedReader.h"
+#include "Projection.h"
+#include "RouteWeather.h"
+#include "Util.h"
+
+using SailRoute::Plan;
+using SailRoute::Point;
+using SailRoute::Route;
+
+namespace {
+
+const int HOUR = 3600;
+
+//---------------------------------------------------------------------------
+// Difference between the time zone of the program (menu Options, Units) and
+// UTC, in seconds.
+//---------------------------------------------------------------------------
+qint64 zoneOffset (qint64 date)
+{
+    const QDateTime t = Util::applyTimeZone (time_t (date));
+    return QDateTime (t.date (), t.time (), Qt::UTC).toSecsSinceEpoch () - date;
+}
+
+//---------------------------------------------------------------------------
+QString angleText (double degrees)          // 007°
+{
+    return QString ("%1°").arg (int (std::lround (degrees)) % 360, 3, 10, QChar ('0'));
+}
+QString positionText (const SailRoute::Position &p)
+{
+    return AngleSpinBox::format (p.lat, AngleSpinBox::LATITUDE) + " "
+         + AngleSpinBox::format (SailRoute::normalized180 (p.lon), AngleSpinBox::LONGITUDE);
+}
+QString number (double value, int decimals = 1)
+{
+    return QLocale ().toString (value, 'f', decimals);
+}
+QString durationText (double hours)         // 1 h 05 min
+{
+    const int minutes = int (std::lround (hours * 60));
+    if (minutes < 60)
+        return QString ("%1 min").arg (minutes);
+    if (minutes % 60 == 0)
+        return QString ("%1 h").arg (minutes / 60);
+    return QString ("%1 h %2 min").arg (minutes / 60).arg (minutes % 60, 2, 10, QChar ('0'));
+}
+QString shortDuration (double hours)        // +3h, +3h05
+{
+    const int minutes = int (std::lround (hours * 60));
+    QString s = QString ("+%1h").arg (minutes / 60);
+    if (minutes % 60)
+        s += QString ("%1").arg (minutes % 60, 2, 10, QChar ('0'));
+    return s;
+}
+QString dayAndTime (const QDateTime &t)
+{
+    return QLocale ().toString (t, "ddd d MMM hh:mm");
+}
+qint64 toTheMinute (double time)
+{
+    return std::llround (time / 60) * 60;
+}
+QString utcAndLocal (double time)
+{
+    const QDateTime utc = QDateTime::fromSecsSinceEpoch (toTheMinute (time), Qt::UTC);
+    const QDateTime local = utc.toLocalTime ();
+    return RoutePanel::tr ("%1 UTC (%2 local time)")
+            .arg (dayAndTime (utc),
+                  local.date () == utc.date () ? local.toString ("hh:mm")
+                                               : dayAndTime (local));
+}
+
+//---------------------------------------------------------------------------
+QString pointOfSailName (SailRoute::PointOfSail sail)
+{
+    switch (sail) {
+        case SailRoute::SAIL_NO_GO:        return RoutePanel::tr ("no-go zone, head to wind");
+        case SailRoute::SAIL_CLOSE_HAULED: return RoutePanel::tr ("close hauled");
+        case SailRoute::SAIL_BEAM_REACH:   return RoutePanel::tr ("beam reach");
+        case SailRoute::SAIL_BROAD_REACH:  return RoutePanel::tr ("broad reach");
+        case SailRoute::SAIL_RUNNING:      return RoutePanel::tr ("running");
+        default:                           return RoutePanel::tr ("dead run, unstable");
+    }
+}
+
+QHBoxLayout *row (std::initializer_list<QWidget *> widgets)
+{
+    auto *lay = new QHBoxLayout;
+    lay->setContentsMargins (0, 0, 0, 0);
+    lay->setSpacing (4);
+    for (QWidget *w : widgets)
+        lay->addWidget (w);
+    return lay;
+}
+
+QFormLayout *formLayout (QWidget *parent)
+{
+    auto *form = new QFormLayout (parent);
+    form->setContentsMargins (6, 4, 6, 4);
+    form->setVerticalSpacing (4);
+    form->setHorizontalSpacing (6);
+    form->setFieldGrowthPolicy (QFormLayout::AllNonFixedFieldsGrow);
+    return form;
+}
+
+QLabel *wrappedLabel (const QString &text = QString ())
+{
+    auto *label = new QLabel (text);
+    label->setWordWrap (true);
+    label->setTextInteractionFlags (Qt::TextSelectableByMouse);
+    return label;
+}
+
+QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets)
+{
+    auto *contents = new QWidget;
+    auto *lay = new QVBoxLayout (contents);
+    lay->setContentsMargins (4, 4, 4, 4);
+    lay->setSpacing (6);
+    for (QWidget *w : widgets)
+        lay->addWidget (w);
+    lay->addStretch (1);
+    auto *area = new QScrollArea;
+    area->setFrameShape (QFrame::NoFrame);
+    area->setHorizontalScrollBarPolicy (Qt::ScrollBarAlwaysOff);
+    area->setWidgetResizable (true);
+    area->setWidget (contents);
+    contents->setAutoFillBackground (false);        // that of the panel
+    area->setMinimumWidth (contents->minimumSizeHint ().width ()
+                           + area->verticalScrollBar ()->sizeHint ().width ());
+    return area;
+}
+
+void connectSwitch (QCheckBox *box, QAction *action)
+{
+    box->setChecked (action->isChecked ());
+    QObject::connect (action, &QAction::toggled, box, &QCheckBox::setChecked);
+    // (trigger: like a click in the menu)
+    QObject::connect (box, &QCheckBox::toggled, action, [action] (bool on) {
+        if (action->isChecked () != on)
+            action->trigger ();
+    });
+}
+
+} // namespace
+
+//===========================================================================
+RoutePanel::RoutePanel (QWidget *parent)
+    : QDockWidget (tr ("Route projection"), parent)
+{
+    setObjectName ("routePanel");
+    setAllowedAreas (Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+
+    // The results stay in view while the fields above them scroll.
+    auto *splitter = new QSplitter (Qt::Vertical);
+    splitter->setChildrenCollapsible (false);
+    splitter->addWidget (scrollArea ({createBoatBox (), createRouteBox (), createDepthBox ()}));
+    splitter->addWidget (scrollArea ({createResultBox ()}));
+    splitter->setStretchFactor (0, 3);
+    splitter->setStretchFactor (1, 2);
+    setWidget (splitter);
+
+    // See eventFilter()
+    for (QWidget *w : splitter->findChildren<QWidget *> ())
+        if (qobject_cast<QAbstractSpinBox *> (w) || qobject_cast<QComboBox *> (w)) {
+            w->setFocusPolicy (Qt::StrongFocus);
+            w->installEventFilter (this);
+        }
+
+    timerUpdate.setSingleShot (true);
+    timerUpdate.setInterval (0);
+    connect (&timerUpdate, &QTimer::timeout, this, &RoutePanel::updateRoute);
+    connect (toggleViewAction (), &QAction::toggled, this, [this] (bool shown) {
+        if (! shown) {
+            stopPicking ();
+            saveSettings ();
+        }
+        changed ();
+    });
+
+    readSettings ();
+    setDepartureOfMap ();
+    updateFields ();
+    updateRoute ();
+}
+//---------------------------------------------------------------------------
+RoutePanel::~RoutePanel ()
+{
+    saveSettings ();
+}
+
+//===========================================================================
+// Fields
+//===========================================================================
+QGroupBox *RoutePanel::createBoatBox ()
+{
+    auto *box = new QGroupBox (tr ("Boat data"));
+    QFormLayout *form = formLayout (box);
+
+    sbLength = new QDoubleSpinBox;
+    sbLength->setRange (2, 100);
+    sbLength->setDecimals (2);
+    sbLength->setSingleStep (0.1);
+    sbLength->setSuffix (" m");
+    cbLength = new QComboBox;
+    cbLength->addItem (tr ("LOA"));
+    cbLength->addItem (tr ("LWL"));
+    cbLength->setToolTip (tr ("LOA: length overall. LWL: length at the waterline, "
+                              "taken as 85 % of the LOA when only that one is known."));
+    form->addRow (tr ("Length:"), row ({sbLength, cbLength}));
+
+    cbHull = new QComboBox;
+    cbHull->addItem (tr ("Cruising"),    int (SailRoute::HULL_CRUISING));
+    cbHull->addItem (tr ("Standard"),    int (SailRoute::HULL_STANDARD));
+    cbHull->addItem (tr ("Performance"), int (SailRoute::HULL_FAST));
+    form->addRow (tr ("Hull:"), cbHull);
+
+    lbHullSpeed = new QLabel;
+    lbHullSpeed->setToolTip (tr ("2.43 x square root of the LWL in metres, x 0.85 for a "
+                                 "cruising hull, x 1.1 for a performance one"));
+    form->addRow (tr ("Hull speed:"), lbHullSpeed);
+
+    connect (sbLength, &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
+    connect (cbLength, &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
+    connect (cbHull,   &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
+    return box;
+}
+
+//---------------------------------------------------------------------------
+QGroupBox *RoutePanel::createRouteBox ()
+{
+    auto *box = new QGroupBox (tr ("Route"));
+    QFormLayout *form = formLayout (box);
+
+    const auto newPickButton = [this] {
+        auto *button = new QPushButton (tr ("Choose on the map"));
+        button->setCheckable (true);
+        button->setToolTip (tr ("Then click on the map. Dragging moves it as usual."));
+        return button;
+    };
+    const auto addPlace = [&] (QFormLayout *layout, const QString &title,
+                               AngleSpinBox *&lat, AngleSpinBox *&lon, QPushButton *&pick) {
+        lat = new AngleSpinBox (AngleSpinBox::LATITUDE);
+        lon = new AngleSpinBox (AngleSpinBox::LONGITUDE);
+        pick = newPickButton ();
+        layout->addRow (title, pick);
+        layout->addRow (row ({lat, lon}));
+    };
+
+    addPlace (form, tr ("Departure:"), sbFromLat, sbFromLon, btPickFrom);
+
+    edDeparture = new QDateTimeEdit;
+    edDeparture->setTimeSpec (Qt::UTC);         // see zoneOffset()
+    edDeparture->setDisplayFormat ("dd/MM/yyyy HH:mm");
+    edDeparture->setCalendarPopup (true);
+    lbTimeZone = new QLabel;
+    btMapTime = new QPushButton (tr ("Time of the map"));
+    btMapTime->setToolTip (tr ("Depart at the time shown on the map"));
+    form->addRow (tr ("Time:"), btMapTime);
+    QHBoxLayout *lay = row ({edDeparture, lbTimeZone});
+    lay->setStretch (0, 1);
+    form->addRow (lay);
+
+    cbMode = new QComboBox;
+    cbMode->addItem (tr ("Heading and duration (rhumb line)"));
+    cbMode->addItem (tr ("From A to B (great circle)"));
+    form->addRow (cbMode);
+
+    //-------------------- by heading
+    auto *byHeading = new QWidget;
+    QFormLayout *fields = formLayout (byHeading);
+    fields->setContentsMargins (0, 0, 0, 0);
+    sbHeading = new QSpinBox;
+    sbHeading->setRange (0, 359);
+    sbHeading->setWrapping (true);
+    sbHeading->setSuffix ("°");
+    sbHeading->setToolTip (tr ("True heading"));
+    sbHours = new QSpinBox;
+    sbHours->setRange (1, 720);
+    sbHours->setSuffix (" h");
+    fields->addRow (tr ("Heading:"), sbHeading);
+    fields->addRow (tr ("Duration:"), sbHours);
+    //-------------------- to the destination
+    auto *toDestination = new QWidget;
+    fields = formLayout (toDestination);
+    fields->setContentsMargins (0, 0, 0, 0);
+    addPlace (fields, tr ("Destination:"), sbToLat, sbToLon, btPickTo);
+    chkRhumbLine = new QCheckBox (tr ("Show the rhumb line too"));
+    chkRhumbLine->setToolTip (tr ("Dashed, to compare it with the great circle"));
+    fields->addRow (chkRhumbLine);
+    modeFields = new QStackedWidget;
+    modeFields->addWidget (byHeading);
+    modeFields->addWidget (toDestination);
+    form->addRow (modeFields);
+
+    sbSpeed = new QDoubleSpinBox;
+    sbSpeed->setRange (0.1, 60);
+    sbSpeed->setDecimals (1);
+    sbSpeed->setSingleStep (0.1);
+    sbSpeed->setSuffix (" kt");
+    form->addRow (tr ("Speed:"), sbSpeed);
+    chkSpeedFromWind = new QCheckBox (tr ("Estimate it from the forecast wind"));
+    chkSpeedFromWind->setToolTip (tr ("From the hull speed, the wind and its angle. Against the wind, "
+                                      "the speed made good by tacking. Where the file has no wind, "
+                                      "the speed above."));
+    form->addRow (chkSpeedFromWind);
+    chkCurrent = new QCheckBox (tr ("Take the sea current into account"));
+    chkCurrent->setToolTip (tr ("When the open file has currents: with a constant heading they carry the "
+                                "boat away, from A to B the heading is corrected."));
+    form->addRow (chkCurrent);
+
+    cbStep = new QComboBox;
+    cbStep->addItem (tr ("every 30 minutes"), 30);
+    cbStep->addItem (tr ("every hour"), 60);
+    form->addRow (tr ("Points:"), cbStep);
+
+    cbWaypoints = new QComboBox;
+    cbWaypoints->addItem (tr ("none"),              int (Plan::NO_WAYPOINTS));
+    cbWaypoints->addItem (tr ("number of legs"),    int (Plan::BY_LEGS));
+    cbWaypoints->addItem (tr ("every ... hours"),   int (Plan::BY_HOURS));
+    cbWaypoints->addItem (tr ("every ... miles"),   int (Plan::BY_MILES));
+    sbWaypoints = new QSpinBox;
+    sbWaypoints->setRange (1, 500);
+    form->addRow (new QLabel (tr ("Check waypoints:")));
+    form->addRow (row ({cbWaypoints, sbWaypoints}));
+
+    btClear = new QPushButton (tr ("Clear the route"));
+    form->addRow (btClear);
+
+    //--------------------
+    for (AngleSpinBox *sb : {sbFromLat, sbFromLon, sbToLat, sbToLon})
+        connect (sb, &QDoubleSpinBox::valueChanged, this, [this, sb] {
+            if (! settingValues)
+                (sb == sbFromLat || sb == sbFromLon ? hasFrom : hasTo) = true;
+            changed ();
+        });
+    connect (btPickFrom, &QPushButton::toggled, this, [this] (bool on) {
+        if (on)
+            btPickTo->setChecked (false);
+        emit pickingPoint (on || btPickTo->isChecked ());
+    });
+    connect (btPickTo, &QPushButton::toggled, this, [this] (bool on) {
+        if (on)
+            btPickFrom->setChecked (false);
+        emit pickingPoint (on || btPickFrom->isChecked ());
+    });
+    connect (edDeparture, &QDateTimeEdit::dateTimeChanged, this, [this] (const QDateTime &t) {
+        if (settingValues)
+            return;
+        const qint64 shown = t.toSecsSinceEpoch ();
+        departure = shown - zoneOffset (shown - zoneOffset (shown));
+        departureChosen = true;
+        changed ();
+    });
+    connect (btMapTime, &QPushButton::clicked, this, [this] {
+        departureChosen = false;
+        setDepartureOfMap ();
+        changed ();
+    });
+    connect (cbMode, &QComboBox::currentIndexChanged, this, [this] {
+        stopPicking ();
+        changed ();
+    });
+    connect (cbStep,      &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
+    connect (cbWaypoints, &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
+    connect (sbHeading,   &QSpinBox::valueChanged, this, &RoutePanel::changed);
+    connect (sbHours,     &QSpinBox::valueChanged, this, &RoutePanel::changed);
+    connect (sbWaypoints, &QSpinBox::valueChanged, this, &RoutePanel::changed);
+    connect (sbSpeed,     &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
+    for (QCheckBox *chk : {chkRhumbLine, chkSpeedFromWind, chkCurrent})
+        connect (chk, &QCheckBox::toggled, this, &RoutePanel::changed);
+    connect (btClear, &QPushButton::clicked, this, &RoutePanel::clearRoute);
+    return box;
+}
+
+//---------------------------------------------------------------------------
+QGroupBox *RoutePanel::createResultBox ()
+{
+    auto *box = new QGroupBox (tr ("Result"));
+    auto *lay = new QVBoxLayout (box);
+    lay->setContentsMargins (6, 4, 6, 4);
+    lay->setSpacing (4);
+    lbSummary = wrappedLabel ();
+    lay->addWidget (lbSummary);
+
+    tableWaypoints = new QTableWidget (0, 6);
+    tableWaypoints->setHorizontalHeaderLabels ({ tr ("Waypoint"), tr ("Time"), tr ("NM"),
+                                tr ("Wind"), tr ("TWA"), tr ("Position") });
+    tableWaypoints->setEditTriggers (QAbstractItemView::NoEditTriggers);
+    tableWaypoints->setSelectionBehavior (QAbstractItemView::SelectRows);
+    tableWaypoints->setHorizontalScrollMode (QAbstractItemView::ScrollPerPixel);
+    tableWaypoints->verticalHeader ()->hide ();
+    tableWaypoints->verticalHeader ()->setDefaultSectionSize (fontMetrics ().height () + 6);
+    tableWaypoints->horizontalHeader ()->setSectionResizeMode (QHeaderView::ResizeToContents);
+    lay->addWidget (tableWaypoints);
+
+    lbModel = wrappedLabel ();
+    lay->addWidget (lbModel);
+    btDownload = new QPushButton (tr ("Download the wind for this route..."));
+    btDownload->setToolTip (tr ("Opens the download window with the area, the model and the "
+                                "days of the route already chosen"));
+    lay->addWidget (btDownload);
+    connect (btDownload, &QPushButton::clicked, this, &RoutePanel::askDownload);
+    return box;
+}
+
+//---------------------------------------------------------------------------
+QGroupBox *RoutePanel::createDepthBox ()
+{
+    auto *box = new QGroupBox (tr ("Seabed"));
+    auto *lay = new QVBoxLayout (box);
+    lay->setContentsMargins (6, 4, 6, 4);
+    lay->setSpacing (4);
+    chkDepths = new QCheckBox (tr ("Depths and isobaths (open data)"));
+    chkSeamarks = new QCheckBox (tr ("Seamarks (OpenSeaMap)"));
+    lay->addWidget (chkDepths);
+    lay->addWidget (wrappedLabel ("<i>" + tr ("Open depth data, for guidance only. They do not replace "
+                    "the official nautical charts for navigation near the coast, rocks or "
+                    "shallow waters.") + "</i>"));
+    lay->addWidget (chkSeamarks);
+    return box;
+}
+//---------------------------------------------------------------------------
+void RoutePanel::setDepthActions (QAction *depths, QAction *seamarks)
+{
+    connectSwitch (chkDepths, depths);
+    connectSwitch (chkSeamarks, seamarks);
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::readSettings ()
+{
+    settingValues = true;
+    const auto setting = [] (const char *name, const QVariant &value) {
+        return Util::getSetting (QString ("route_") + name, value);
+    };
+    const auto choose = [] (QComboBox *combo, const QVariant &data) {
+        combo->setCurrentIndex (qMax (0, combo->findData (data.toInt ())));
+    };
+    sbLength->setValue (setting ("boatLength", 11).toDouble ());
+    cbLength->setCurrentIndex (setting ("boatLengthIsWaterline", false).toBool () ? 1 : 0);
+    choose (cbHull, setting ("hull", int (SailRoute::HULL_CRUISING)));
+    cbMode->setCurrentIndex (setting ("toDestination", false).toBool () ? 1 : 0);
+    sbHeading->setValue (setting ("heading", 90).toInt ());
+    sbHours->setValue (setting ("hours", 12).toInt ());
+    sbSpeed->setValue (setting ("speed", 5).toDouble ());
+    chkSpeedFromWind->setChecked (setting ("speedFromWind", false).toBool ());
+    chkRhumbLine->setChecked (setting ("compareRhumbLine", false).toBool ());
+    chkCurrent->setChecked (setting ("useCurrent", true).toBool ());
+    choose (cbStep, setting ("step", 60));
+    choose (cbWaypoints, setting ("waypoints", int (Plan::BY_LEGS)));
+    sbWaypoints->setValue (setting ("waypointValue", 4).toInt ());
+    hasFrom = setting ("hasDeparture", false).toBool ();
+    sbFromLon->setValue (setting ("departureLon", 0).toDouble ());
+    sbFromLat->setValue (setting ("departureLat", 0).toDouble ());
+    hasTo = setting ("hasDestination", false).toBool ();
+    sbToLon->setValue (setting ("destinationLon", 0).toDouble ());
+    sbToLat->setValue (setting ("destinationLat", 0).toDouble ());
+    settingValues = false;
+}
+//---------------------------------------------------------------------------
+void RoutePanel::saveSettings () const
+{
+    const QHash<QString, QVariant> settings {
+        { "route_boatLength", sbLength->value () },
+        { "route_boatLengthIsWaterline", cbLength->currentIndex () == 1 },
+        { "route_hull", cbHull->currentData () },
+        { "route_toDestination", cbMode->currentIndex () == 1 },
+        { "route_heading", sbHeading->value () },
+        { "route_hours", sbHours->value () },
+        { "route_speed", sbSpeed->value () },
+        { "route_speedFromWind", chkSpeedFromWind->isChecked () },
+        { "route_compareRhumbLine", chkRhumbLine->isChecked () },
+        { "route_useCurrent", chkCurrent->isChecked () },
+        { "route_step", cbStep->currentData () },
+        { "route_waypoints", cbWaypoints->currentData () },
+        { "route_waypointValue", sbWaypoints->value () },
+        { "route_hasDeparture", hasFrom },
+        { "route_departureLon", sbFromLon->value () },
+        { "route_departureLat", sbFromLat->value () },
+        { "route_hasDestination", hasTo },
+        { "route_destinationLon", sbToLon->value () },
+        { "route_destinationLat", sbToLat->value () } };
+    Util::setSettings (settings);
+}
+
+//---------------------------------------------------------------------------
+// The menus have shortcuts without Ctrl (the arrows move the map): in a field,
+// those keys are for the field. And the wheel scrolls the panel, it does not
+// change the values that happen to be under the mouse.
+//---------------------------------------------------------------------------
+bool RoutePanel::eventFilter (QObject *object, QEvent *event)
+{
+    if (event->type () == QEvent::ShortcutOverride) {
+        const auto *key = static_cast<QKeyEvent *> (event);
+        if (! (key->modifiers () & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+            event->accept ();
+            return true;
+        }
+    }
+    else if (event->type () == QEvent::Wheel) {
+        const auto *w = qobject_cast<QWidget *> (object);
+        if (w && ! w->hasFocus ()) {
+            event->ignore ();
+            return true;
+        }
+    }
+    return QDockWidget::eventFilter (object, event);
+}
+
+//===========================================================================
+// Changes
+//===========================================================================
+void RoutePanel::changed ()
+{
+    if (settingValues)
+        return;
+    updateFields ();
+    timerUpdate.start ();
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::setDeparture (qint64 date)
+{
+    settingValues = true;
+    departure = date;
+    QString zone;
+    Util::applyTimeZone (time_t (date), &zone);
+    lbTimeZone->setText (zone);
+    edDeparture->setDateTime (QDateTime::fromSecsSinceEpoch (date + zoneOffset (date), Qt::UTC));
+    settingValues = false;
+}
+void RoutePanel::setDepartureOfMap ()
+{
+    if (plotter && plotter->isReaderOk ())
+        setDeparture (plotter->getCurrentDate ());
+    else    // the next hour
+        setDeparture ((QDateTime::currentSecsSinceEpoch () / HOUR + 1) * HOUR);
+}
+void RoutePanel::updateTimeZone ()
+{
+    setDeparture (departure);
+    changed ();
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::setPlotter (GriddedPlotter *newPlotter)
+{
+    plotter = newPlotter;
+    if (plotter && ! departureChosen)
+        setDepartureOfMap ();
+    changed ();
+    // (the data may be deleted right after)
+    if (! plotter)
+        updateRoute ();
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::pointPicked (double lon, double lat)
+{
+    const bool isDeparture = btPickFrom->isChecked ();
+    if (! isDeparture && ! btPickTo->isChecked ())
+        return;
+    settingValues = true;
+    (isDeparture ? sbFromLat : sbToLat)->setValue (lat);
+    (isDeparture ? sbFromLon : sbToLon)->setValue (SailRoute::normalized180 (lon));
+    settingValues = false;
+    (isDeparture ? hasFrom : hasTo) = true;
+    stopPicking ();
+    // After the departure, the destination is the next thing needed
+    if (isDeparture && mode () == Plan::TO_DESTINATION && ! hasTo)
+        btPickTo->setChecked (true);
+    changed ();
+}
+void RoutePanel::stopPicking ()
+{
+    btPickFrom->setChecked (false);
+    btPickTo->setChecked (false);
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::clearRoute ()
+{
+    stopPicking ();
+    hasFrom = hasTo = false;
+    changed ();
+}
+
+//---------------------------------------------------------------------------
+Plan::Mode RoutePanel::mode () const
+{
+    return cbMode->currentIndex () == 1 ? Plan::TO_DESTINATION : Plan::BY_HEADING;
+}
+double RoutePanel::hullSpeed () const
+{
+    const double length = cbLength->currentIndex () == 1
+                    ? sbLength->value () : SailRoute::waterlineLength (sbLength->value ());
+    return SailRoute::hullSpeed (length, SailRoute::hullFactor (
+                            SailRoute::HullProfile (cbHull->currentData ().toInt ())));
+}
+void RoutePanel::updateFields ()
+{
+    modeFields->setCurrentIndex (cbMode->currentIndex ());
+    lbHullSpeed->setText ("<b>" + number (hullSpeed ()) + " kt</b>");
+    sbWaypoints->setEnabled (cbWaypoints->currentData ().toInt () != Plan::NO_WAYPOINTS);
+    btClear->setEnabled (hasFrom || hasTo);
+}
+
+//---------------------------------------------------------------------------
+Plan RoutePanel::plan () const
+{
+    Plan p;
+    p.mode = mode ();
+    p.from.lon = sbFromLon->value ();
+    p.from.lat = sbFromLat->value ();
+    p.departure = double (departure);
+    p.heading = sbHeading->value ();
+    p.hours = sbHours->value ();
+    p.to.lon = sbToLon->value ();
+    p.to.lat = sbToLat->value ();
+    p.speed = sbSpeed->value ();
+    p.speedFromWind = chkSpeedFromWind->isChecked ();
+    p.stepMinutes = cbStep->currentData ().toInt ();
+    p.waypoints = Plan::Waypoints (cbWaypoints->currentData ().toInt ());
+    p.waypointValue = sbWaypoints->value ();
+    return p;
+}
+
+//===========================================================================
+// Route
+//===========================================================================
+void RoutePanel::updateRoute ()
+{
+    timerUpdate.stop ();
+    layer.clear ();
+    route = Route ();
+    comparison = Route ();
+
+    GriddedReader *reader = plotter && plotter->isReaderOk () ? plotter->getReader () : nullptr;
+    const SailRoute::Sampler wind = RouteWeather::wind (reader);
+    const SailRoute::Sampler current = RouteWeather::current (reader);
+    chkCurrent->setEnabled (bool (current));
+    const bool drifting = current && chkCurrent->isChecked ();
+
+    // Nothing stays on the map once the panel is closed.
+    if (! isHidden () && hasFrom && (hasTo || mode () == Plan::BY_HEADING)) {
+        const SailRoute::RoughBoat boat (hullSpeed ());
+        const SailRoute::Sampler noCurrent;
+        const Plan p = plan ();
+        route = SailRoute::compute (p, boat, wind, drifting ? current : noCurrent);
+        Plan other = p;
+        other.waypoints = Plan::NO_WAYPOINTS;
+        if (p.mode == Plan::BY_HEADING) {
+            if (drifting && route.driftMiles > 0.05)
+                comparison = SailRoute::compute (other, boat, wind, noCurrent);
+        }
+        else if (chkRhumbLine->isChecked ()) {
+            other.path = Plan::RHUMB_LINE;
+            comparison = SailRoute::compute (other, boat, wind, drifting ? current : noCurrent);
+        }
+        updateMarks ();
+    }
+    updateSummary (bool (wind), drifting);
+    updateTable ();
+    updateModel ();
+    emit routeChanged ();
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::updateMarks ()
+{
+    if (route.empty ())
+        return;
+    std::vector<RouteLayer::Mark> marks;
+    marks.push_back ({ route.track.front (), tr ("Departure") });
+    const bool arrives = mode () == Plan::TO_DESTINATION && route.end == Route::COMPLETE;
+    const auto endLabel = [&] {
+        return (arrives ? tr ("Arrival") : tr ("End")) + " " + shortDuration (route.hours);
+    };
+    for (size_t i = 0; i < route.waypoints.size (); i++) {
+        const Point &p = route.waypoints [i];
+        const QString name = QString ("WP%1 · ").arg (i + 1);
+        marks.push_back ({ p, name + (i + 1 == route.waypoints.size () ? endLabel ()
+                                    : tr ("Check") + " " + shortDuration (p.hours)) });
+    }
+    if (route.waypoints.empty ())
+        marks.push_back ({ route.track.back (), endLabel () });
+    layer.setRoute (route, comparison, marks);
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
+{
+    if (route.empty ()) {
+        lbSummary->setText (! hasFrom ? tr ("Choose the departure on the map.")
+            : mode () == Plan::TO_DESTINATION && ! hasTo ? tr ("Choose the destination on the map.")
+            : tr ("Departure and destination are the same place."));
+        return;
+    }
+    const bool toDestination = mode () == Plan::TO_DESTINATION;
+    const Point &end = route.track.back ();
+    QStringList lines, notes;
+
+    lines << tr ("<b>%1 NM</b> in <b>%2</b>").arg (number (route.miles), durationText (route.hours));
+    lines << (toDestination && route.end == Route::COMPLETE ? tr ("Arrival:") : tr ("End:"))
+                + " " + utcAndLocal (end.time);
+    if (toDestination)
+        lines << tr ("Heading from %1 to %2").arg (angleText (route.track.front ().heading),
+                                                   angleText (end.heading));
+    else
+        lines << tr ("Position: %1").arg (positionText (end.position));
+
+    // Wind along the route
+    double weakest = 1e9, strongest = 0, inefficientHours = 0;
+    for (size_t i = 0; i < route.track.size (); i++) {
+        const Point &p = route.track [i];
+        if (! p.wind.known)
+            continue;
+        weakest = std::min (weakest, p.wind.speed ());
+        strongest = std::max (strongest, p.wind.speed ());
+        if (i + 1 < route.track.size () && (p.sail == SailRoute::SAIL_NO_GO
+                                            || p.sail == SailRoute::SAIL_DEAD_RUN))
+            inefficientHours += route.track [i+1].hours - p.hours;
+    }
+    if (weakest <= strongest)
+        lines << tr ("Wind between %1 and %2 kt").arg (number (weakest, 0), number (strongest, 0));
+    if (hasWind && ! chkSpeedFromWind->isChecked () && route.hoursWithoutWind == 0) {
+        Plan sailing = plan ();
+        sailing.speedFromWind = true;
+        sailing.waypoints = Plan::NO_WAYPOINTS;
+        const Route r = SailRoute::compute (sailing, SailRoute::RoughBoat (hullSpeed ()),
+                                RouteWeather::wind (plotter->getReader ()),
+                                hasCurrent ? RouteWeather::current (plotter->getReader ())
+                                           : SailRoute::Sampler ());
+        if (r.end == Route::COMPLETE && r.hoursWithoutWind == 0 && r.hours > 0)
+            lines << (toDestination
+                ? tr ("With the speed estimated from the wind: %1, %2 kt on average")
+                        .arg (durationText (r.hours))
+                : tr ("With the speed estimated from the wind: %1 NM, %2 kt on average")
+                        .arg (number (r.miles)))
+                    .arg (number (r.miles / r.hours));
+    }
+    if (! comparison.empty () && toDestination && comparison.end == Route::COMPLETE)
+        lines << tr ("Rhumb line (dashed): %1 NM, heading %2, %3")
+                    .arg (number (comparison.miles), angleText (comparison.track.front ().course),
+                          durationText (comparison.hours));
+
+    if (hasCurrent) {
+        double correction = 0;
+        for (const Point &p : route.track)
+            correction = std::max (correction, std::fabs (SailRoute::normalized180 (
+                                                            p.heading - p.course)));
+        if (! toDestination)
+            lines << tr ("Current: carries the boat %1 NM towards %2 (dashed: without current)")
+                        .arg (number (route.driftMiles), angleText (route.driftBearing));
+        else
+            lines << tr ("Current: heading corrected by up to %1°").arg (number (correction, 0));
+        if (route.hoursWithoutCurrent > 0.01)
+            notes << tr ("The file has no current for %1 of the route.")
+                        .arg (durationText (route.hoursWithoutCurrent));
+    }
+
+    if (route.end == Route::STOPPED)
+        notes << tr ("The boat does not advance any more: no wind, or the current is stronger.");
+    else if (route.end == Route::TOO_LONG)
+        notes << tr ("Longer than %1 days: the rest is not calculated.")
+                    .arg (int (SailRoute::maxHours / 24));
+    if (inefficientHours > 0.01)
+        notes << tr ("%1 with the wind ahead or right behind (orange on the map).")
+                    .arg (durationText (inefficientHours));
+    time_t first = 0, last = 0;
+    if (! hasWind)
+        notes << tr ("Open a file with the wind to see its angles and the estimated speeds.");
+    else if (route.hoursWithoutWind > 0.01
+             && RouteWeather::windPeriod (plotter->getReader (), &first, &last)) {
+        QString note = tr ("The file has no wind for %1 of the route (grey on the map).")
+                            .arg (durationText (route.hoursWithoutWind));
+        if (route.track.back ().time > last)
+            note += " " + tr ("Its forecast ends on %1.").arg (Util::formatDateTimeShort (last));
+        else if (departure < first)
+            note += " " + tr ("Its forecast starts on %1.").arg (Util::formatDateTimeShort (first));
+        notes << note;
+    }
+    for (const QString &note : notes)
+        lines << "• " + note;
+    lbSummary->setText (lines.join ("<br>"));
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::updateTable ()
+{
+    const int count = int (route.waypoints.size ());
+    tableWaypoints->setVisible (count > 0);
+    tableWaypoints->setRowCount (count);
+    for (int i = 0; i < count; i++) {
+        const Point &p = route.waypoints [i];
+        const QString name = QString ("WP%1").arg (i + 1);
+        const QStringList texts {
+            name + " " + shortDuration (p.hours),
+            QLocale ().toString (Util::applyTimeZone (time_t (toTheMinute (p.time))), "ddd hh:mm"),
+            number (p.miles),
+            p.wind.known ? angleText (p.wind.from ()) + " " + number (p.wind.speed (), 0) + " kt" : "-",
+            p.wind.known ? QString ("%1° %2").arg (number (p.twa, 0), p.starboard ? tr ("stbd") : tr ("port"))
+                         : "-",
+            positionText (p.position) };
+        const QString tip = describe (p, name);
+        for (int col = 0; col < texts.size (); col++) {
+            auto *item = new QTableWidgetItem (texts [col]);
+            item->setToolTip (tip);
+            tableWaypoints->setItem (i, col, item);
+        }
+    }
+    // Up to 6 rows, then it scrolls
+    const int rows = qBound (2, count, 6);
+    tableWaypoints->setFixedHeight (tableWaypoints->horizontalHeader ()->sizeHint ().height ()
+            + rows * tableWaypoints->verticalHeader ()->defaultSectionSize ()
+            + tableWaypoints->horizontalScrollBar ()->sizeHint ().height ()
+            + 2*tableWaypoints->frameWidth ());
+}
+
+//---------------------------------------------------------------------------
+// ICON-EU where it arrives, in space and in time; the global model elsewhere.
+//---------------------------------------------------------------------------
+QString RoutePanel::recommendedModel (const Route &route, double now)
+{
+    const double WEST = -23.5, EAST = 62.5, SOUTH = 29.5, NORTH = 70.5;
+    const double LAST_HOUR = 120 - 9;       // of a run that began hours ago
+    if (route.empty ())
+        return QString ();
+    for (const Point &p : route.track) {
+        const double lon = SailRoute::normalized180 (p.position.lon);
+        if (lon < WEST || lon > EAST || p.position.lat < SOUTH || p.position.lat > NORTH)
+            return "ECMWF";
+    }
+    return route.track.back ().time - now > LAST_HOUR*HOUR ? "ECMWF" : "ICON-EU";
+}
+void RoutePanel::updateModel ()
+{
+    const QString model = recommendedModel (route, double (QDateTime::currentSecsSinceEpoch ()));
+    lbModel->setVisible (! model.isEmpty ());
+    btDownload->setVisible (! model.isEmpty ());
+    lbModel->setText (model == "ECMWF"
+        ? tr ("Recommended wind for this route: <b>ECMWF</b> (the whole world, up to 10 days).")
+        : tr ("Recommended wind for this route: <b>ICON-EU</b> (Europe in detail, up to 5 days)."));
+}
+//---------------------------------------------------------------------------
+void RoutePanel::askDownload ()
+{
+    if (route.empty ())
+        return;
+    double west = 1e9, east = -1e9, south = 90, north = -90;
+    for (const Route *r : { &route, &comparison })
+        for (const Point &p : r->track) {
+            west  = std::min (west,  p.position.lon);
+            east  = std::max (east,  p.position.lon);
+            south = std::min (south, p.position.lat);
+            north = std::max (north, p.position.lat);
+        }
+    const double margin = 1 + 0.1 * std::max (east - west, north - south);
+    const double now = double (QDateTime::currentSecsSinceEpoch ());
+    // (from the start of the run, that can be half a day old)
+    const int days = int (std::ceil ((route.track.back ().time - now) / 86400 + 0.5));
+    emit downloadAsked (west - margin, std::max (-90.0, south - margin),
+                        east + margin, std::min (90.0, north + margin),
+                        recommendedModel (route, now), qBound (1, days, 10));
+}
+
+//===========================================================================
+// Under the mouse
+//===========================================================================
+QString RoutePanel::textUnderMouse (const Projection *proj, const QPointF &mouse)
+{
+    QString title;
+    const Point *point = layer.pointNear (proj, mouse, &title);
+    if (layer.highlight (point))
+        emit routeChanged ();
+    return point ? describe (*point, title) : QString ();
+}
+
+void RoutePanel::mouseLeft ()
+{
+    if (layer.highlight (nullptr))
+        emit routeChanged ();
+}
+
+//---------------------------------------------------------------------------
+QString RoutePanel::describe (const Point &p, const QString &title) const
+{
+    QStringList lines;
+    if (! title.isEmpty ())
+        lines << "<b>" + title.toHtmlEscaped () + "</b>";
+    lines << "<b>" + utcAndLocal (p.time) + "</b>";
+    QString distance = tr ("%1 NM from the departure (%2)")
+                            .arg (number (p.miles), shortDuration (p.hours));
+    if (mode () == Plan::TO_DESTINATION && route.end == Route::COMPLETE)
+        distance += ", " + tr ("%1 to go").arg (number (std::max (0.0, route.miles - p.miles)));
+    lines << distance;
+    lines << positionText (p.position);
+
+    const bool hasCurrent = p.current.known && p.current.speed () > 0.005;
+    QString speed = tr ("Heading %1, speed %2 kt").arg (angleText (p.heading), number (p.speed));
+    if (p.zigzag)
+        speed += p.twa < 90 ? " " + tr ("made good by tacking") : " " + tr ("made good by gybing");
+    if (p.wind.known) {
+        lines << tr ("Wind: %1 at %2 kt").arg (angleText (p.wind.from ()), number (p.wind.speed ()));
+        lines << tr ("TWA %1° %2: <b>%3</b>")
+                    .arg (number (p.twa, 0), p.starboard ? tr ("starboard") : tr ("port"),
+                          pointOfSailName (p.sail));
+        lines << speed;
+        lines << tr ("With this wind about %1 kt, VMG %2 kt %3")
+                    .arg (number (p.expectedSpeed), number (std::fabs (p.vmg)),
+                          p.vmg >= 0 ? tr ("upwind") : tr ("downwind"));
+    }
+    else {
+        lines << speed;
+        lines << tr ("Wind not known here at this time");
+    }
+    if (hasCurrent)
+        lines << tr ("Current: %1 kt towards %2; over the ground %3 kt, %4")
+                    .arg (number (p.current.speed ()), angleText (p.current.towards ()),
+                          number (p.speedOverGround), angleText (p.course));
+    if (p.advice != 0) {
+        const bool bearAway = p.advice > 0;
+        QString advice = (bearAway ? tr ("Bear away by about %1° (TWA %2°) for a better VMG")
+                                   : tr ("Head up by about %1° (TWA %2°) for a better VMG"))
+                            .arg (std::abs (p.advice)).arg (number (p.twa + p.advice, 0));
+        if (mode () == Plan::TO_DESTINATION)
+            advice += ", " + (bearAway ? tr ("tacking towards the destination")
+                                       : tr ("gybing towards the destination"));
+        lines << "<b>" + advice + "</b>";
+    }
+    return "<div style='white-space:pre'>" + lines.join ("<br>") + "</div>";
+}

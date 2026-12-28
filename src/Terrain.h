@@ -76,6 +76,15 @@ public:
                                                   *y = lastMouseY; }
 
     void  setMouseLeftSelect(bool isSelect);
+    // The next click on the map chooses a point: see pointPicked().
+    void  setPickingPoint (bool picking);
+    bool  isDraggingMap () const {return isDraggingMapEnCours;}
+
+    // Drawn over the map. Not owned.
+    void  setRouteLayer (const class RouteLayer *layer) {routeLayer = layer;}
+    void  setDepthLayer (class DepthLayer *layer);
+    // What is over the map has changed, the map has not.
+    void  updateOverlay ();
     
     void  zoomOnZone      (double x0, double y0, double x1, double y1);
     void  setSpecialZone  (double x0, double y0, double x1, double y1);
@@ -167,6 +176,7 @@ signals:
     void mouseClicked (QMouseEvent * e);
     void mouseMoved   (QMouseEvent * e);
     void mouseLeave   (QEvent * e);
+    void pointPicked  (double lon, double lat);
     void mapRendererChanged (bool useOpenGL);   // GL on/off (also on fallback)
     // The data shown are about to be deleted: another file, or none, follows.
     void meteoDataClosing ();
@@ -268,6 +278,9 @@ private:
     void        createGLCanvas ();
     void        renderLayersGL ();
     void        drawOverlay (QPainter &pnt, bool withCartouche = true);
+    const class RouteLayer *routeLayer = nullptr;
+    class DepthLayer *depthLayer = nullptr;
+    void        drawDepthCredits (QPainter &pnt, const Projection *p) const;
     bool    	isResizing;
     bool    	firstDrawingIsDone;
     int 		lastMouseX, lastMouseY;
@@ -311,6 +324,8 @@ private:
     bool     isMouseLeftSelect; // true -> mouseleft=select, mouseleft+control=pan, false -> mouseleft=pan, mouselef+control=select
     bool     isSelectionZoneEnCours;
     bool     isDraggingMapEnCours;
+    bool     isPickingPoint = false;
+    QPoint   pressPosition;
     double   selX0, selY0, selX1, selY1;   // sélection de zone (repère carte)
     double   globalX0, globalY0;		// global position of the mouse
     double   specialZoneX0, specialZoneY0, specialZoneX1, specialZoneY1;   // special zone

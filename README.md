@@ -24,6 +24,7 @@ Changes in version 1.3.0 (release candidate)
     selected area afterwards. The cropped data go in a second file.
   - The button "Availability" of the download dialog shows which runs of each
     model are complete on the servers, and when the next ones arrive.
+  - Sea currents (ECMWF open data, 0.25 deg) can be added to any model.
   - ICON-EU and ICON-2I also have a "More data" tab: weather type, cloud
     layers, snow limit, lightning, supercells, radiation and others.
   - EWAM, CWAM: DWD open-data wave models (bzip2-compressed, unpacked on
@@ -33,6 +34,11 @@ Changes in version 1.3.0 (release candidate)
   - Arpege, Arpege-EU, Arome 0.025: Météo-France "API Ciblée" WCS services,
     which need a free API key entered via the download dialog's
     "API keys..." button
+- Route projection (menu Sea): rhumb line or great circle projected in time over
+  the forecast wind of any file, with waypoints, wind angles, rough speed and
+  VMG, and the drift of the sea currents.
+- Seabed (menu Sea): depths and isobaths of EMODnet Bathymetry and GEBCO,
+  seamarks of OpenSeaMap. For guidance only, not for navigation.
 - Download progress is now two bars: overall (file count, never jumps
   backwards) and the current file (bytes). The old single bar oscillated.
 - Transient download failures (connection closed, timeout, DNS blip) are

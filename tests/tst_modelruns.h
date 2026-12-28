@@ -24,6 +24,9 @@ class TestModelRuns : public QObject
 
         void downloadsTheRunTheServerHas ();
         void downloadsEvenWithoutAnAnswer ();
+        void currentsAreForTheSameHours_data ();
+        void currentsAreForTheSameHours ();
+        void addsTheCurrentsToAnyModel ();
 
         void asksNoaaForTheRightData ();
         void showsTheFirstSwell ();

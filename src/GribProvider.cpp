@@ -58,6 +58,47 @@ const GribProvider * GribProvider::forModel (const QString& model)
 }
 
 //---------------------------------------------------------------------------
+QList<GribRequestParams> GribRequestParams::parts () const
+{
+    const auto isModel = [] (const QString& name) {
+        return name != "None" && ! name.isEmpty ();
+    };
+    QList<GribRequestParams> list;
+    const auto add = [&] (const QString& atmosphere, const QStringList& atmosphereData,
+                          const QString& waves, const QStringList& wavesData) {
+        GribRequestParams part = *this;
+        part.model      = atmosphere;
+        part.atmParams  = atmosphereData;
+        part.waveModel  = waves;
+        part.waveParams = wavesData;
+        part.currents   = false;
+        list << part;
+    };
+    const QString source = GribProvider::currentsModel ();
+    const bool together = currents && model == source;
+    const QStringList data = together ? atmParams + QStringList {"current"} : atmParams;
+    if (isModel (model) && ! data.isEmpty ())
+        add (model, data, "None", {});
+    if (isModel (waveModel) && ! waveParams.isEmpty ())
+        add ("None", {}, waveModel, waveParams);
+
+    const QString main = isModel (model) ? model : waveModel;
+    if (currents && ! together && isModel (main)) {
+        // From the last run there is, for the same days as the other data.
+        const GribProvider *provider = GribProvider::forModel (main);
+        const QDateTime start = provider->run (main, cycle);
+        const int last = provider->lastForecastHour (main, start);
+        const int hours = last > 0 ? qMin (last, days*24) : days*24;
+        add (source, {"current"}, "None", {});
+        list.last ().cycle = "last";
+        list.last ().from  = start;
+        list.last ().to    = start.addSecs (hours * 3600);
+        list.last ().cropToArea = true;
+    }
+    return list;
+}
+
+//---------------------------------------------------------------------------
 QString GribProvider::suggestedFileName (const GribRequestParams& p) const
 {
     const QString model = models ().contains (p.model) ? p.model : p.waveModel;

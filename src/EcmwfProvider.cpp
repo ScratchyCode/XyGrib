@@ -76,12 +76,16 @@ QString EcmwfProvider::fileOfRun (const QString& /*model*/, const QDateTime& run
 //---------------------------------------------------------------------------
 QList<int> EcmwfProvider::forecastHours (const GribRequestParams& p) const
 {
-    const int maxHour = qMin (p.days * 24,
-                    lastForecastHour (p.model, run (p.model, p.cycle)));
+    const QDateTime start = run (p.model, p.cycle);
+    const int runEnd = lastForecastHour (p.model, start);
     const int step = (p.interval > 0) ? p.interval : 3;
+    // the first and the last hour wanted, counted from the start of the run
+    const int first = p.from.isValid () ? int (start.secsTo (p.from) / 3600) : 0;
+    const int last  = p.to.isValid () ? int (start.secsTo (p.to) / 3600)
+                                      : p.days * 24;
     QList<int> hours;
-    for (int h = 0; h <= maxHour; h += step)
-        if (h % (h <= 144 ? 3 : 6) == 0)
+    for (int h = first; h <= qMin (last, runEnd); h += step)
+        if (h >= 0 && h % (h <= 144 ? 3 : 6) == 0)
             hours << h;
     return hours;
 }
@@ -89,7 +93,7 @@ QList<int> EcmwfProvider::forecastHours (const GribRequestParams& p) const
 //---------------------------------------------------------------------------
 // The dialog's single-letter alphabet to ECMWF open-data field names.
 // Names verified against the live .index files (2026-12): surface
-// 10u/10v/10fg/msl/tp/tcc/2t/2d/sd/mucape, pressure levels z/t/u/v/r.
+// 10u/10v/10fg/msl/tp/tcc/2t/2d/sd/mucape/sve/svn, pressure levels z/t/u/v/r.
 // Letters without an open-data equivalent (0 degC isotherm, categorical
 // snow/freezing rain, CIN, reflectivity) are dropped, not 404-ed.
 // The 3-hourly min/max 2 m temperature fields are deliberately NOT mapped:
@@ -120,6 +124,8 @@ QList<EcmwfProvider::Field> EcmwfProvider::fieldsFor (const GribRequestParams& p
     if (a.contains ("H")) { add ("2d", "sfc"); add ("2t", "sfc"); }
     if (a.contains ("S"))      add ("sd",    "sfc");
     if (a.contains ("c"))      add ("mucape","sfc");
+    // currents at the surface of the sea
+    if (a.contains ("current")) { add ("sve", "sfc"); add ("svn", "sfc"); }
 
     // Isobaric levels: the dialog letters 2..9 mean 200..925 hPa.
     // skew-T ("skewt") forces the full level set, like the other providers.
@@ -152,6 +158,8 @@ double EcmwfProvider::bytesPerPoint (const Field& field)
         return 0.71;
     if (field.param == "msl")
         return 0.5;
+    if (field.param == "sve" || field.param == "svn")
+        return 0.54;
     if (field.param == "tcc")
         return 0.44;
     if (field.param == "tp")
@@ -175,6 +183,10 @@ bool EcmwfProvider::estimateSize (const GribRequestParams& p,
         size.croppedMemory += nbSteps * pointsInArea * qint64 (sizeof (float));
     }
     size.file = size.download;
+    if (p.cropToArea) {
+        size.file   = size.croppedFile;
+        size.memory = size.croppedMemory;
+    }
     return true;
 }
 
@@ -242,6 +254,7 @@ QList<GribRangeTask> EcmwfProvider::expandIndex (const QString& indexUrl,
                 t.url   = gribUrl;
                 t.begin = static_cast<qint64> (o["_offset"].toDouble ());
                 t.end   = t.begin + static_cast<qint64> (o["_length"].toDouble ()) - 1;
+                t.cropToArea = p.cropToArea;
                 tasks << t;
                 break;   // one record per field; stop at the first match
             }

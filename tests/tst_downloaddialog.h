@@ -21,6 +21,7 @@ class TestDownloadDialog : public QObject
         void choicesAreKeptForTheModelsThatHaveThem ();
         void takesTheRunChosen ();
         void startsWithTheChoicesOfTheLastTime ();
+        void routeHasItsOwnChoices ();
 
     private:
         QStringList messages;       // shown to the user

@@ -1,0 +1,560 @@
+/**********************************************************************
+XyGrib: meteorological GRIB file viewer
+Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************/
+
+
+#include "SailRoute.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace SailRoute
+{
+
+namespace {
+
+const double PI = 3.14159265358979323846;
+const double RADIUS = 60 * 180 / PI;        // of the Earth, in nautical miles
+const double MAX_LAT = 89.0;                // the rhumb line spirals beyond
+const double TRACK_SECONDS = 600;
+
+double rad (double degrees)  {return degrees * PI / 180;}
+double deg (double radians)  {return radians * 180 / PI;}
+
+double mercatorY (double lat)
+{
+    return std::log (std::tan (PI/4 + rad (lat)/2));
+}
+// Longitude equal to lon, but the nearest one to ref.
+double nearLongitude (double lon, double ref)
+{
+    return ref + normalized180 (lon - ref);
+}
+
+} // namespace
+
+//===========================================================================
+// On the sphere
+//===========================================================================
+double normalized360 (double angle)
+{
+    const double a = std::fmod (angle, 360.0);
+    const double positive = a < 0 ? a + 360 : a;
+    return positive >= 360 ? 0 : positive;
+}
+double normalized180 (double angle)
+{
+    const double a = normalized360 (angle);
+    return a > 180 ? a - 360 : a;
+}
+
+//---------------------------------------------------------------------------
+double rhumbDistance (const Position &from, const Position &to)
+{
+    const double dlat = rad (to.lat - from.lat);
+    const double dlon = rad (normalized180 (to.lon - from.lon));
+    const double dy = mercatorY (to.lat) - mercatorY (from.lat);
+    const double q = std::fabs (dy) > 1e-9 ? dlat/dy : std::cos (rad (from.lat));
+    return std::hypot (dlat, q*dlon) * RADIUS;
+}
+double rhumbBearing (const Position &from, const Position &to)
+{
+    const double dlon = rad (normalized180 (to.lon - from.lon));
+    const double dy = mercatorY (to.lat) - mercatorY (from.lat);
+    return normalized360 (deg (std::atan2 (dlon, dy)));
+}
+Position rhumbPoint (const Position &from, double bearing, double miles)
+{
+    Position p;
+    const double dlat = miles / RADIUS * std::cos (rad (bearing));
+    p.lat = std::clamp (from.lat + deg (dlat), -MAX_LAT, MAX_LAT);
+    const double dy = mercatorY (p.lat) - mercatorY (from.lat);
+    const double q = std::fabs (dy) > 1e-9 ? rad (p.lat - from.lat)/dy
+                                           : std::cos (rad (from.lat));
+    p.lon = from.lon + deg (miles / RADIUS * std::sin (rad (bearing)) / q);
+    return p;
+}
+
+//---------------------------------------------------------------------------
+double greatCircleDistance (const Position &from, const Position &to)
+{
+    // (haversine: precise for the short distances too)
+    const double a = std::sin (rad (to.lat - from.lat) / 2);
+    const double b = std::sin (rad (to.lon - from.lon) / 2);
+    const double h = a*a + std::cos (rad (from.lat)) * std::cos (rad (to.lat)) * b*b;
+    return 2 * RADIUS * std::asin (std::sqrt (std::min (1.0, h)));
+}
+double greatCircleBearing (const Position &from, const Position &to)
+{
+    const double lat0 = rad (from.lat), lat1 = rad (to.lat);
+    const double dlon = rad (to.lon - from.lon);
+    return normalized360 (deg (std::atan2 (
+                std::sin (dlon) * std::cos (lat1),
+                std::cos (lat0) * std::sin (lat1)
+                    - std::sin (lat0) * std::cos (lat1) * std::cos (dlon))));
+}
+Position greatCirclePoint (const Position &from, double bearing, double miles)
+{
+    const double d = miles / RADIUS;
+    const double lat0 = rad (from.lat), b = rad (bearing);
+    const double s = std::sin (lat0) * std::cos (d)
+                   + std::cos (lat0) * std::sin (d) * std::cos (b);
+    Position p;
+    p.lat = deg (std::asin (std::clamp (s, -1.0, 1.0)));
+    p.lon = from.lon + deg (std::atan2 (std::sin (b) * std::sin (d) * std::cos (lat0),
+                                        std::cos (d) - std::sin (lat0) * s));
+    return p;
+}
+
+//===========================================================================
+// Wind and current
+//===========================================================================
+Flow Flow::fromComponents (double east, double north)
+{
+    Flow f;
+    f.east = east;
+    f.north = north;
+    f.known = true;
+    return f;
+}
+Flow Flow::blowingFrom (double direction, double speed)
+{
+    return fromComponents (-speed * std::sin (rad (direction)),
+                           -speed * std::cos (rad (direction)));
+}
+double Flow::speed () const
+{
+    return std::hypot (east, north);
+}
+double Flow::from () const
+{
+    return normalized360 (deg (std::atan2 (-east, -north)));
+}
+double Flow::towards () const
+{
+    return normalized360 (deg (std::atan2 (east, north)));
+}
+
+//===========================================================================
+// Boat
+//===========================================================================
+double hullFactor (HullProfile profile)
+{
+    switch (profile) {
+        case HULL_CRUISING: return 0.85;
+        case HULL_FAST:     return 1.1;
+        default:            return 1.0;
+    }
+}
+double waterlineLength (double lengthOverall)
+{
+    return 0.85 * lengthOverall;
+}
+double hullSpeed (double waterlineLength, double factor)
+{
+    return factor * 2.43 * std::sqrt (std::max (0.0, waterlineLength));
+}
+
+//---------------------------------------------------------------------------
+double BoatModel::bestAngle (double tws, double first, double last, double sign) const
+{
+    double best = first, bestVmg = -1;
+    for (double angle = first; angle <= last; angle += 1) {
+        const double vmg = sign * speed (angle, tws) * std::cos (rad (angle));
+        if (vmg > bestVmg + 1e-9) {
+            bestVmg = vmg;
+            best = angle;
+        }
+    }
+    return best;
+}
+double BoatModel::bestUpwindAngle (double tws) const
+{
+    return bestAngle (tws, 20, 80, 1);
+}
+double BoatModel::bestDownwindAngle (double tws) const
+{
+    return bestAngle (tws, 100, 180, -1);
+}
+double BoatModel::progress (double twa, double tws, bool *zigzag) const
+{
+    double v = speed (twa, tws);
+    if (zigzag)
+        *zigzag = false;
+    // Equal legs at the best angle on both sides: along the heading they give
+    // v(best).cos(best)/cos(twa).
+    if (twa < 60 || twa > 120) {
+        const double best = twa < 60 ? bestUpwindAngle (tws) : bestDownwindAngle (tws);
+        const bool between = twa < 60 ? twa < best : twa > best;
+        if (between) {
+            const double made = speed (best, tws) * std::cos (rad (best))
+                                                  / std::cos (rad (twa));
+            if (made > v) {
+                v = made;
+                if (zigzag)
+                    *zigzag = true;
+            }
+        }
+    }
+    return v;
+}
+
+//---------------------------------------------------------------------------
+// Share of the hull speed: it grows with the wind and flattens, sooner at the
+// angles where the sails pull more. That makes the best angles close on the
+// wind when it freshens, as with real boats.
+//---------------------------------------------------------------------------
+double RoughBoat::speed (double twa, double tws) const
+{
+    static const struct {double angle, drive;} table [] = {
+        {  0, 0.00}, { 25, 0.00}, { 30, 0.18}, { 35, 0.36}, { 40, 0.52},
+        { 45, 0.66}, { 52, 0.79}, { 60, 0.88}, { 75, 0.97}, { 90, 1.00},
+        {110, 1.00}, {120, 0.97}, {135, 0.90}, {150, 0.72}, {165, 0.56},
+        {180, 0.48} };
+    const double windScale = 5.2;       // kt
+
+    twa = std::clamp (twa, 0.0, 180.0);
+    size_t i = 1;
+    while (table [i].angle < twa)
+        i ++;
+    const double k = (twa - table [i-1].angle) / (table [i].angle - table [i-1].angle);
+    const double drive = table [i-1].drive + k*(table [i].drive - table [i-1].drive);
+    return vhull * (1 - std::exp (-drive * std::max (0.0, tws) / windScale));
+}
+
+//===========================================================================
+// Point of sail
+//===========================================================================
+PointOfSail pointOfSail (double twa)
+{
+    if (twa < 35)
+        return SAIL_NO_GO;
+    if (twa < 60)
+        return SAIL_CLOSE_HAULED;
+    if (twa < 110)
+        return SAIL_BEAM_REACH;
+    if (twa < 150)
+        return SAIL_BROAD_REACH;
+    if (twa <= 165)
+        return SAIL_RUNNING;
+    return SAIL_DEAD_RUN;
+}
+
+//---------------------------------------------------------------------------
+int headingAdvice (const BoatModel &boat, double twa, double tws)
+{
+    double change = 0;
+    if (twa < 40)
+        change = std::max (0.0, boat.bestUpwindAngle (tws) - twa);
+    else if (twa > 165)
+        // (with a lot of wind the straight course is as fast, not as stable)
+        change = std::min (0.0, std::min (160.0, boat.bestDownwindAngle (tws)) - twa);
+    return 5 * int (std::lround (change / 5));
+}
+
+//===========================================================================
+// Route
+//===========================================================================
+namespace {
+
+class Calculation
+{
+    public:
+        Calculation (const Plan &plan, const BoatModel &boat,
+                     const Sampler &wind, const Sampler &current)
+            : plan (plan), boat (boat), wind (wind), current (current) {}
+
+        Route run ();
+
+    private:
+        const Plan &plan;
+        const BoatModel &boat;
+        const Sampler &wind;
+        const Sampler &current;
+        double length = 0;          // to the destination
+        double bearing = 0;         // at the departure
+        Route route;
+
+        Position positionAt (double miles) const;
+        double   courseAt (const Position &p, double miles) const;
+        Point    look (const Position &p, double time, double course) const;
+        void     setSpeeds (Point &p, double heading) const;
+        void     follow ();
+        Point    at (double value, bool hours) const;
+        void     choosePoints ();
+        void     chooseWaypoints ();
+};
+
+//---------------------------------------------------------------------------
+// To the destination
+//---------------------------------------------------------------------------
+Position Calculation::positionAt (double miles) const
+{
+    return plan.path == Plan::GREAT_CIRCLE
+                    ? greatCirclePoint (plan.from, bearing, miles)
+                    : rhumbPoint (plan.from, bearing, miles);
+}
+double Calculation::courseAt (const Position &p, double miles) const
+{
+    if (plan.path == Plan::RHUMB_LINE)
+        return bearing;
+    // The bearing of the destination is not defined once there.
+    if (length - miles > 0.01)
+        return greatCircleBearing (p, plan.to);
+    return normalized360 (greatCircleBearing (plan.to, plan.from) + 180);
+}
+
+//---------------------------------------------------------------------------
+void Calculation::setSpeeds (Point &p, double heading) const
+{
+    p.heading = normalized360 (heading);
+    p.speed = plan.speed;
+    p.zigzag = false;
+    if (p.wind.known) {
+        const double tws = p.wind.speed ();
+        const double angle = normalized180 (p.wind.from () - p.heading);
+        p.starboard = angle >= 0;
+        p.twa = std::fabs (angle);
+        if (plan.speedFromWind)
+            p.speed = boat.progress (p.twa, tws, &p.zigzag);
+    }
+}
+
+//---------------------------------------------------------------------------
+// The boat at a place. By heading the current carries it away; to the
+// destination the heading is corrected to stay on the line.
+//---------------------------------------------------------------------------
+Point Calculation::look (const Position &position, double time, double course) const
+{
+    Point p;
+    p.position = position;
+    p.time = time;
+    p.hours = (time - plan.departure) / 3600;
+    if (wind)
+        p.wind = wind (position, time);
+    if (current)
+        p.current = current (position, time);
+    const double east  = p.current.known ? p.current.east : 0;
+    const double north = p.current.known ? p.current.north : 0;
+
+    setSpeeds (p, course);
+    if (plan.mode == Plan::BY_HEADING) {
+        const double e = east  + p.speed * std::sin (rad (p.heading));
+        const double n = north + p.speed * std::cos (rad (p.heading));
+        p.speedOverGround = std::hypot (e, n);
+        p.course = p.speedOverGround > 0.01 ? normalized360 (deg (std::atan2 (e, n)))
+                                            : p.heading;
+    }
+    else {
+        const double along  = east*std::sin (rad (course)) + north*std::cos (rad (course));
+        const double across = east*std::cos (rad (course)) - north*std::sin (rad (course));
+        double correction = 0;
+        p.speedOverGround = p.speed + along;
+        if (across != 0) {
+            // (twice: the speed can depend on the heading)
+            for (int i = 0; i < 2; i++) {
+                const double s = p.speed > 0 ? -across / p.speed : 1;
+                if (std::fabs (s) >= 1) {
+                    p.speedOverGround = 0;      // carried off the line
+                    break;
+                }
+                correction = std::asin (s);
+                setSpeeds (p, course + deg (correction));
+                p.speedOverGround = p.speed * std::cos (correction) + along;
+            }
+        }
+        p.course = course;
+    }
+
+    if (p.wind.known) {
+        const double tws = p.wind.speed ();
+        p.sail = pointOfSail (p.twa);
+        p.expectedSpeed = boat.speed (p.twa, tws);
+        p.vmg = p.expectedSpeed * std::cos (rad (p.twa));
+        p.advice = headingAdvice (boat, p.twa, tws);
+    }
+    return p;
+}
+
+//---------------------------------------------------------------------------
+void Calculation::follow ()
+{
+    const bool byHeading = plan.mode == Plan::BY_HEADING;
+    const double limit = byHeading ? std::min (plan.hours, maxHours) : maxHours;
+    Position position = plan.from;
+    Position still = plan.from;         // without current
+    double miles = 0;
+    double seconds = 0;
+    double waiting = 0;
+
+    route.end = Route::COMPLETE;
+    while (true) {
+        Point p = look (position, plan.departure + seconds,
+                        byHeading ? plan.heading : courseAt (position, miles));
+        p.miles = miles;
+        route.track.push_back (p);
+
+        double dt = TRACK_SECONDS;
+        bool last = false;
+        if (! byHeading) {
+            if (length - miles < 1e-6)
+                break;                  // arrived
+            if (p.speedOverGround < 0.05) {
+                p.speedOverGround = 0;
+                waiting += dt/3600;
+                if (waiting > maxHoursWaiting) {
+                    route.end = Route::STOPPED;
+                    break;
+                }
+            }
+            else {
+                waiting = 0;
+                const double toArrival = (length - miles) / p.speedOverGround * 3600;
+                if (toArrival <= dt) {
+                    dt = toArrival;
+                    last = true;
+                }
+            }
+        }
+        const double left = limit*3600 - seconds;
+        if (left < 0.5) {
+            if (! byHeading || plan.hours > maxHours)
+                route.end = Route::TOO_LONG;
+            break;
+        }
+        if (left < dt) {
+            dt = left;
+            last = false;
+        }
+
+        if (wind && ! p.wind.known)
+            route.hoursWithoutWind += dt/3600;
+        if (current && ! p.current.known)
+            route.hoursWithoutCurrent += dt/3600;
+        const double step = p.speedOverGround * dt/3600;
+        miles = last ? length : miles + step;
+        seconds += dt;
+        if (byHeading) {
+            position = rhumbPoint (position, p.course, step);
+            still = rhumbPoint (still, p.heading, p.speed * dt/3600);
+        }
+        else {
+            const double lon = position.lon;
+            position = positionAt (miles);
+            position.lon = nearLongitude (position.lon, lon);
+        }
+    }
+
+    route.miles = miles;
+    route.hours = seconds / 3600;
+    if (byHeading && current) {
+        route.driftMiles = greatCircleDistance (still, position);
+        route.driftBearing = greatCircleBearing (still, position);
+    }
+}
+
+//---------------------------------------------------------------------------
+// The boat after some hours or miles, between two points of the track.
+//---------------------------------------------------------------------------
+Point Calculation::at (double value, bool hours) const
+{
+    const auto measure = [hours] (const Point &p) {return hours ? p.hours : p.miles;};
+    const auto &track = route.track;
+    const auto next = std::lower_bound (track.begin (), track.end (), value,
+                        [&] (const Point &p, double v) {return measure (p) < v;});
+    if (next == track.begin ())
+        return track.front ();
+    if (next == track.end ())
+        return track.back ();
+    const Point &a = *(next - 1);
+    const Point &b = *next;
+    const double k = (value - measure (a)) / (measure (b) - measure (a));
+    if (k > 1 - 1e-6)
+        return b;
+
+    Position position;
+    position.lon = a.position.lon + k*(b.position.lon - a.position.lon);
+    position.lat = a.position.lat + k*(b.position.lat - a.position.lat);
+    const double miles = a.miles + k*(b.miles - a.miles);
+    Point p = look (position, a.time + k*(b.time - a.time),
+                    plan.mode == Plan::BY_HEADING ? plan.heading
+                                                  : courseAt (position, miles));
+    p.miles = miles;
+    return p;
+}
+
+//---------------------------------------------------------------------------
+void Calculation::choosePoints ()
+{
+    const double step = std::max (10, plan.stepMinutes) / 60.0;
+    // (not a point one minute before the last one)
+    for (int i = 0; i*step < route.hours - 1/60.0; i++)
+        route.points.push_back (at (i*step, true));
+    route.points.push_back (route.track.back ());
+}
+
+//---------------------------------------------------------------------------
+void Calculation::chooseWaypoints ()
+{
+    const size_t MAX_WAYPOINTS = 200;
+    double step = plan.waypointValue;
+    const bool hours = plan.waypoints == Plan::BY_HOURS;
+    const double total = hours ? route.hours : route.miles;
+    if (plan.waypoints == Plan::BY_LEGS)
+        step = total / std::max (1.0, std::round (plan.waypointValue));
+    if (plan.waypoints == Plan::NO_WAYPOINTS || step <= 0)
+        return;
+    // (the last leg is the shorter one; no waypoint right before the end)
+    for (int i = 1; i*step < total - 0.02*step
+                    && route.waypoints.size () < MAX_WAYPOINTS-1; i++)
+        route.waypoints.push_back (at (i*step, hours));
+    route.waypoints.push_back (route.track.back ());
+}
+
+//---------------------------------------------------------------------------
+Route Calculation::run ()
+{
+    if (plan.mode == Plan::TO_DESTINATION) {
+        const bool greatCircle = plan.path == Plan::GREAT_CIRCLE;
+        length  = greatCircle ? greatCircleDistance (plan.from, plan.to)
+                              : rhumbDistance (plan.from, plan.to);
+        bearing = greatCircle ? greatCircleBearing (plan.from, plan.to)
+                              : rhumbBearing (plan.from, plan.to);
+        if (length < 0.01)
+            return route;
+    }
+    else if (plan.hours <= 0)
+        return route;
+    if (plan.speed <= 0 && ! plan.speedFromWind)
+        return route;
+
+    follow ();
+    choosePoints ();
+    chooseWaypoints ();
+    return route;
+}
+
+} // namespace
+
+//---------------------------------------------------------------------------
+Route compute (const Plan &plan, const BoatModel &boat,
+               const Sampler &wind, const Sampler &current)
+{
+    return Calculation (plan, boat, wind, current).run ();
+}
+
+} // namespace SailRoute

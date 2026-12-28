@@ -152,6 +152,9 @@ public:
     QAction *acView_ThinWindArrows;
 
     QAction *acView_CurrentArrow;
+    QAction *acSea_Route;
+    QAction *acSea_Depths;
+    QAction *acSea_Seamarks;
 
     QAction *acView_Isobars;
     QMenu   *menuIsobarsStep;

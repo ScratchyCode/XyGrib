@@ -2,6 +2,8 @@
 #include <QtTest>
 #include <cmath>
 
+#include "DepthLayer.h"
+#include "FakeNetwork.h"
 #include "Font.h"
 #include "GribPlot.h"
 #include "GshhsReader.h"
@@ -349,6 +351,68 @@ void TestRendering::openGLMatchesRaster ()
     }
     QVERIFY2 (part < 0.03, qPrintable (QString ("%1 % of the map is different")
                                        .arg (100*part, 0, 'f', 1)));
+}
+
+//-------------------------------------------------------------------------------
+// The seabed is switched on and off whatever is on the map, that stays as it was.
+//-------------------------------------------------------------------------------
+void TestRendering::depthsGoWithTheWeather_data ()
+{
+    QTest::addColumn<bool> ("forecast");
+    QTest::addColumn<bool> ("colours");
+    QTest::addColumn<bool> ("openGL");
+    for (bool openGL : { false, true }) {
+        const char *renderer = openGL ? "OpenGL" : "raster";
+        QTest::addRow ("%s, no file", renderer) << false << false << openGL;
+        QTest::addRow ("%s, isobars", renderer) << true << false << openGL;
+        QTest::addRow ("%s, colours and isobars", renderer) << true << true << openGL;
+    }
+}
+
+void TestRendering::depthsGoWithTheWeather ()
+{
+    QFETCH (bool, forecast);
+    QFETCH (bool, colours);
+    QFETCH (bool, openGL);
+    if (openGL && ! mapGLContextAvailable ())
+        QSKIP ("no OpenGL 3.3 here");
+    QImage sea (256, 256, QImage::Format_RGB32);
+    sea.fill (QColor (40, 80, 160));
+    QByteArray tile;
+    QBuffer buffer (&tile);
+    QVERIFY (buffer.open (QIODevice::WriteOnly) && sea.save (&buffer, "PNG"));
+    FakeNetwork network;
+    network.files = { { "tiles.emodnet-bathymetry.eu", tile } };
+    QTemporaryDir disk;
+    DepthLayer depths (&network, disk.path ());
+    map->setDepthLayer (&depths);
+
+    if (forecast) {
+        openForecast ();
+        map->setColorMapData (colours ? temperature : DataCode ());
+        map->setDrawIsobars (true);
+        map->setDrawWindArrows (false);
+    }
+    view (-30, 30, 8);                              // the Atlantic
+    const QImage before = shot (openGL);
+    QCOMPARE (map->isUsingOpenGL (), openGL);
+    QVERIFY (network.asked.isEmpty ());
+
+    depths.setDepths (true);
+    shot (openGL);                                  // the tiles are asked
+    QTest::qWait (500);
+    const QImage with = shot (openGL);
+    QVERIFY (! network.asked.isEmpty ());
+    QVERIFY (differentPart (before, with, 8) > 0.6);
+    const QColor a = before.pixelColor (before.width ()/3, before.height ()/3);
+    const QColor b = with.pixelColor (with.width ()/3, with.height ()/3);
+    if (colours)        // the same colour, darker
+        QVERIFY (b.lightness () < a.lightness () && qAbs (a.hslHue () - b.hslHue ()) < 8);
+
+    depths.setDepths (false);
+    const QImage after = shot (openGL);
+    QVERIFY (differentPart (before, after, 2) < 0.001);
+    map->setDepthLayer (nullptr);
 }
 
 //-------------------------------------------------------------------------------

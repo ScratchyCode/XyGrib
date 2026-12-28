@@ -30,6 +30,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDesktopServices>
 #include <QUrl>
 #include <QProcess>
+#include <QStandardPaths>
+#include <QToolTip>
 
 #include "MainWindow.h"
 #include "ForecastFields.h"
@@ -43,10 +45,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Version.h"
 #include "AngleConverterDialog.h"
 #include "DialogDownloadMaps.h"
+#include "DepthLayer.h"
+#include "RoutePanel.h"
 #include "DataQString.h"
 //#include "CurveDrawer.h"
 
 //-------------------------------------------------
+// Of the places of the panels saved in the settings: see the constructor.
+static const int WINDOW_STATE_VERSION = 1;
+
 // Settings of the isolines on the pressure levels, like showIsotherms_925hpa.
 static QString levelSetting (const char *name, int index)
 {
@@ -445,6 +452,32 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(terre, SIGNAL(mouseLeave(QEvent *)),
             this,  SLOT(slotMouseLeaveTerre(QEvent *)));
     //-----------------------------------------------------------
+    // Route projection
+    //-----------------------------------------------------------
+    terre->setRouteLayer (routePanel->routeLayer ());
+    connect (mb->acSea_Route, &QAction::triggered, routePanel, &QWidget::setVisible);
+    connect (routePanel->toggleViewAction (), &QAction::toggled,
+             mb->acSea_Route, &QAction::setChecked);
+    connect (routePanel, &RoutePanel::routeChanged, terre, &Terrain::updateOverlay);
+    connect (routePanel, &RoutePanel::pickingPoint, terre, &Terrain::setPickingPoint);
+    connect (terre, &Terrain::pointPicked, routePanel, &RoutePanel::pointPicked);
+    connect (terre, &Terrain::meteoDataClosing, routePanel, [this] {
+        routePanel->setPlotter (nullptr); });
+    connect (routePanel, &RoutePanel::downloadAsked, this, &MainWindow::downloadForRoute);
+    //-----------------------------------------------------------
+    // Seabed
+    //-----------------------------------------------------------
+    terre->setDepthLayer (depthLayer);
+    connect (mb->acSea_Depths, &QAction::toggled, depthLayer, [this] (bool b) {
+        Util::setSetting ("showDepths", b);
+        depthLayer->setDepths (b); });
+    connect (mb->acSea_Seamarks, &QAction::toggled, depthLayer, [this] (bool b) {
+        Util::setSetting ("showSeamarks", b);
+        depthLayer->setSeamarks (b); });
+    mb->acSea_Depths->setChecked (Util::getSetting ("showDepths", false).toBool ());
+    mb->acSea_Seamarks->setChecked (Util::getSetting ("showSeamarks", false).toBool ());
+    routePanel->setDepthActions (mb->acSea_Depths, mb->acSea_Seamarks);
+    //-----------------------------------------------------------
     connect(mb->acAlt_GroupGeopotLine, SIGNAL(triggered(QAction *)),
             this,  SLOT(slot_GroupGeopotentialLines (QAction *)));
     connect(mb->acAlt_GroupGeopotStep, SIGNAL(triggered(QAction *)),
@@ -529,6 +562,14 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     colorScaleWidget = new ColorScaleWidget (this);
     assert (colorScaleWidget);
     this->addDockWidget (Qt::RightDockWidgetArea, colorScaleWidget);
+
+    routePanel = new RoutePanel (this);
+    this->addDockWidget (Qt::RightDockWidgetArea, routePanel);
+    this->splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
+    routePanel->hide ();
+
+    depthLayer = new DepthLayer (networkManager,
+            QStandardPaths::writableLocation (QStandardPaths::CacheLocation) + "/tiles", this);
     
     //--------------------------------------------------
     setMenuBar   (menuBar);
@@ -559,14 +600,20 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     //--------------------------------------------------
     resize (Util::getSetting("mainWindowSize", QSize(w,h)).toSize());
     move   (Util::getSetting("mainWindowPos", QPoint()).toPoint());
-    restoreState (Util::getSetting("mainWindowState", QByteArray()).toByteArray());
+    const QByteArray state = Util::getSetting("mainWindowState", QByteArray()).toByteArray();
+    if (! restoreState (state, WINDOW_STATE_VERSION)
+            // saved before there was the route panel: at the left of the colours
+            && restoreState (state)
+            && dockWidgetArea (colorScaleWidget) == Qt::RightDockWidgetArea
+            && ! colorScaleWidget->isFloating ())
+        splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
 }
 //-----------------------------------------------
 MainWindow::~MainWindow()
 {
     Util::setSetting("mainWindowSize", size());
     Util::setSetting("mainWindowPos", pos());
-    Util::setSetting("mainWindowState", this->saveState ());
+    Util::setSetting("mainWindowState", saveState (WINDOW_STATE_VERSION));
 }
 //-----------------------------------------------
 void MainWindow::createToolBar ()
@@ -697,7 +744,8 @@ void MainWindow::slotMap_Projection(QAction *act)
 //-------------------------------------------------
 void MainWindow::slotTimeZoneChanged()
 {
-    if (terre->getGriddedPlotter()->isReaderOk())
+    routePanel->updateTimeZone ();
+    if (terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk())
     {
         menuBar->updateListeDates(
                     terre->getGriddedPlotter()->getListDates(),
@@ -1064,6 +1112,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 
         dateChooser->setGriddedPlotter (plotter);
         dateChooser->setVisible (Util::getSetting("showDateChooser", true).toBool());
+        routePanel->setPlotter (plotter);
         //-----------------------------------------------
         updateGriddedData ();
     }
@@ -1611,6 +1660,15 @@ void MainWindow::slotFile_Load_GRIB ()
             tr("Please select an area on the map."));
     }
 }
+//---------------------------------------------
+void MainWindow::downloadForRoute (double west, double south, double east, double north,
+                                   const QString& model, int days)
+{
+    const QString fname = DialogLoadGRIB::getFileForRoute (networkManager, this,
+                                                west, south, east, north, model, days);
+    if (fname != "")
+        openMeteoDataFile (fname);
+}
 //-----------------------------------------------
 void MainWindow::slotModelRectChanged(int sel)
 {
@@ -1896,14 +1954,28 @@ void MainWindow::slotMouseClicked(QMouseEvent * e)
 }
 
 //----------------------------------------------------
-void MainWindow::slotMouseMoved (QMouseEvent *)
+void MainWindow::slotMouseMoved (QMouseEvent *e)
 {
     if (terre->isSelectingZone()) {
         statusBar_showSelectedZone();
     }
     else {
         updateBoardPanel ();
+        showRouteToolTip (e);
     }
+}
+//----------------------------------------------------
+void MainWindow::showRouteToolTip (QMouseEvent *e)
+{
+    if (terre->isDraggingMap ())
+        return;
+    const QString text = routePanel->textUnderMouse (proj, e->position ());
+    if (! text.isEmpty ())
+        QToolTip::showText (e->globalPosition ().toPoint () + QPoint (12, 12), text, terre,
+                            QRect (), 60000);
+    else if (routeToolTip)
+        QToolTip::hideText ();
+    routeToolTip = ! text.isEmpty ();
 }
 //----------------------------------------------------
 void MainWindow::updateBoardPanel ()
@@ -1928,6 +2000,7 @@ void MainWindow::updateBoardPanel ()
 void MainWindow::slotMouseLeaveTerre (QEvent *) {
     DataPointInfo  pf (nullptr, 0,0,0);
     boardPanel->showDataPointInfo (pf, 0);
+    routePanel->mouseLeft ();
 }
 //--------------------------------------------------------------
 void MainWindow::slotChangeFonts ()

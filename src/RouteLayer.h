@@ -1,0 +1,76 @@
+/**********************************************************************
+XyGrib: meteorological GRIB file viewer
+Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***********************************************************************/
+
+
+#ifndef ROUTELAYER_H
+#define ROUTELAYER_H
+
+#include <QPainter>
+#include <QPoint>
+#include <QString>
+#include <vector>
+
+#include "SailRoute.h"
+
+class Projection;
+
+//---------------------------------------------------------------------------
+// Draws a route over the map, and finds its point under the mouse. It has
+// nothing to do with the layers of the map: it is drawn on the finished image,
+// so a change of the route costs nothing.
+//---------------------------------------------------------------------------
+class RouteLayer
+{
+    public:
+        // A place marked on the line, with its label
+        struct Mark
+        {
+            SailRoute::Point point;
+            QString label;
+        };
+
+        // comparison: dashed line, can be empty. marks: the departure first.
+        void setRoute (const SailRoute::Route &route,
+                       const SailRoute::Route &comparison,
+                       const std::vector<Mark> &marks);
+        void clear ();
+        bool isEmpty () const {return route.empty ();}
+
+        // date: the boat is drawn where it will be at that time.
+        void draw (QPainter &pnt, const Projection *proj, double date) const;
+
+        // The point of the route nearest to the mouse if this one is on the
+        // line, or nullptr. mark: its label, when it has one.
+        const SailRoute::Point *pointNear (const Projection *proj, const QPointF &mouse,
+                                           QString *mark = nullptr) const;
+        // The point shown with a ring. True: changed.
+        bool highlight (const SailRoute::Point *point);
+
+    private:
+        SailRoute::Route route;
+        SailRoute::Route comparison;
+        std::vector<Mark> marks;
+        const SailRoute::Point *highlighted = nullptr;      // one of the above
+
+        void drawLines (QPainter &pnt, const Projection *proj, double turn) const;
+        void drawMarks (QPainter &pnt, const Projection *proj, double turn) const;
+        void drawBoat  (QPainter &pnt, const Projection *proj, double turn,
+                        double date) const;
+};
+
+#endif

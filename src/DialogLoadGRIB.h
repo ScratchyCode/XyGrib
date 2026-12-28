@@ -45,6 +45,10 @@ class DialogLoadGRIB : public DialogBoxBase
         
         static QString getFile (QNetworkAccessManager *manager, QWidget *parent,
                         double x0, double y0, double x1, double y1);
+        // With the model, the period and the wind already chosen
+        static QString getFileForRoute (QNetworkAccessManager *manager, QWidget *parent,
+                        double x0, double y0, double x1, double y1,
+                        const QString &model, int days);
 
     public slots:
         void slotBtOK();
@@ -98,7 +102,7 @@ class DialogLoadGRIB : public DialogBoxBase
         int        wantedDays;
 
         // The data that can be selected, a box for each
-        enum DataGroup { SURFACE, MORE, ALTITUDE, SOUNDING, WAVES };
+        enum DataGroup { SURFACE, MORE, ALTITUDE, SOUNDING, WAVES, CURRENTS };
         struct DataBox
         {
             DataGroup  group;       // the tab
@@ -128,6 +132,9 @@ class DialogLoadGRIB : public DialogBoxBase
 
         QFrame *createFrameButtonsZone(QWidget *parent);
         void createDataBoxes ();
+        void prepareForRoute (const QString &model, int days);
+        bool remembersChoices = true;
+        QString run (QWidget *parent);
         QList<QCheckBox *> boxesOf (DataGroup group) const;
         void uncheckGroup (DataGroup group);
         void resetProgressBars ();
@@ -144,6 +151,8 @@ class DialogLoadGRIB : public DialogBoxBase
         void    fillChoices ();
         void    updateDataBoxes ();
         static QString runHourLabel (int hour);
+        QStringList modelsChosen () const;
+        QDateTime runOf (const QString &model) const;
         QString describeRun (const QString &model) const;
         QString shortRunNote (const QString &model) const;
         void    updateSummary (const GribSizeEstimate &size);

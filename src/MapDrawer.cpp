@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QtMath>
 
 #include "MapDrawer.h"
+#include "DepthLayer.h"
 #include "LonLatGrid.h"
 #include "MapStyle.h"
 #include "Font.h"
@@ -52,6 +53,7 @@ MapDrawer::MapDrawer(const MapDrawer &model)
     gisReader = model.gisReader;
     
     this->gshhsReader = model.gshhsReader;
+    depthLayer = model.depthLayer;
     
     colorMapData = model.colorMapData;
     colorMapSmooth = model.colorMapSmooth;
@@ -356,6 +358,8 @@ void MapDrawer::draw_GSHHS (
         //===================================================
         QPainter pnt (imgAll);
         pnt.setRenderHint (QPainter::Antialiasing, true);
+        if (depthLayer != nullptr)
+            depthLayer->draw (pnt, proj, false);
         draw_Map_Foreground (pnt, proj);
     }
     // Recopie l'image complète
@@ -419,6 +423,13 @@ void MapDrawer::addUsedDataCenterModel (const DataCode &dtc, GriddedPlotter *plo
 static double firstMultiple (double min, double step)
 {
     return step > 0 ? ceil (min / step) * step : min;
+}
+//===================================================================
+bool MapDrawer::hasColorMap (GriddedPlotter *plotter) const
+{
+    return plotter != nullptr && plotter->isReaderOk ()
+        && colorMapData.dataType != GRB_TYPE_NOT_DEFINED
+        && plotter->hasData (colorMapData);
 }
 //===================================================================
 // Draw gridded data
@@ -583,6 +594,9 @@ void MapDrawer::draw_MeteoData_Gridded
             *rasterOut = true;
     }
     addUsedDataCenterModel (colorMapData, plotter);
+    // (the GL canvas has them in its overlay: see Terrain::drawOverlay)
+    if (depthLayer != nullptr && rasterOut == nullptr)
+        depthLayer->draw (pnt, proj, hasColorMap (plotter));
     //-------------------------------------------------------
 
     std::vector <IsoLine *> listIsobars;

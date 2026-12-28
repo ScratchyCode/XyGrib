@@ -1,0 +1,41 @@
+#ifndef TST_SAILROUTE_H
+#define TST_SAILROUTE_H
+
+#include <QObject>
+
+// The projection of a route: places, waypoints, wind angles, estimated speeds,
+// drift (SailRoute) and the wind read from the file (RouteWeather).
+class TestSailRoute : public QObject
+{
+    Q_OBJECT
+
+    private slots:
+        void hullSpeeds ();
+        void distancesAndBearings ();
+        void pointsAlongTheLines ();
+
+        void windComesFrom ();
+        void pointsOfSail_data ();
+        void pointsOfSail ();
+        void roughBoatIsPlausible ();
+        void adviceImprovesTheVmg ();
+
+        void byHeading ();
+        void toADestination ();
+        void acrossTheDateLine ();
+        void everyPointHasItsWind ();
+        void tacksInTheNoGoZone ();
+        void waitsWithoutWind ();
+        void waypoints_data ();
+        void waypoints ();
+
+        void currentCarriesTheBoat ();
+        void headingAgainstTheCurrent ();
+        void currentTooStrong ();
+
+        void readsTheWindOfTheFile ();
+        void readsTheCurrentOfTheFile ();
+        void nothingWithoutAFile ();
+};
+
+#endif

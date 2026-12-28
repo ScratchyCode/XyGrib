@@ -172,8 +172,6 @@ GribCropper::Result GribCropper::cropFile (const QString& source,
 }
 
 //-------------------------------------------------------------------------------
-// What the new file has in place of a message: maybe nothing.
-//-------------------------------------------------------------------------------
 QByteArray GribCropper::cropMessage (const QByteArray& message)
 {
     if (message.at (7) == 1) {

@@ -94,6 +94,9 @@ No output = connections resolved. (rc=124 is just the timeout killing the GUI.)
 - `src/GribReader.*`, `src/Grib2Record.*`, `src/GribRecord.*` — read GRIB into the
   viewer's data model. `GribRecord` maps (center, model, grid) IDs to display names
   (see `DataDefines.h` `DATA_CENTER_MODEL`, `DataQString.cpp`).
+- `src/SailRoute.*`, `src/RouteWeather.*`, `src/RouteLayer.*`, `src/RoutePanel.*` — the
+  route projection; `src/DepthLayer.*`, `src/TileCache.*` — the seabed. See "Route
+  projection" and "Seabed" below.
 - `src/g2clib-1.6.0/` — bundled GRIB2 decoding. `aecunpack.c` and `aecpack.c` add CCSDS
   (template 5.42) via system libaec.
 - `src/util/`, `src/map/`, `src/GUI/` — helpers, map/projection, generated UI dialogs.
@@ -252,8 +255,14 @@ per step; **empty list ⇒ "cannot serve"**), `runSchedule(model)` and
 `lastForecastHour(model, run)`. For the availability it also gives `fileOfRun(model, run,
 hour)`, or `runCatalogueUrl()` + `runsInCatalogue()` when the server has a catalogue.
 
-`FileLoaderGRIB::startLocalDownload` serves the **atmospheric** and the **wave** part of
-a request separately, each with the provider that `GribProvider::forModel()` finds.
+`GribRequestParams::parts()` splits a request in the **atmospheric** part, the **wave**
+one and the **sea currents**, each for one model; `FileLoaderGRIB::startLocalDownload`
+serves them one after the other with the provider that `GribProvider::forModel()` finds,
+and the dialog adds up their sizes.
+The currents always come from `GribProvider::currentsModel()`: with ECMWF as atmospheric
+model they are two more fields, with any other one a part with `from` / `to` (the hours of
+the main model, whose run can have started at another time) and `cropToArea` (each message
+is cropped as it arrives, or a file of the Mediterranean would become a file of the world).
 A new provider is added to the list in `GribProvider.cpp`, its models to `atmosphericModels()`
 or `waveModels()`, and what the dialog offers for them to the table `modelChoices` in
 `DialogLoadGRIB.cpp` — no other wiring needed.
@@ -367,6 +376,50 @@ The old all-or-nothing `supports()` hazard is gone: with atm/wave resolved
 independently, GFS + EWAM fetches NOMADS atmosphere + DWD waves. A part with
 no provider (e.g. ECMWF atmosphere today) aborts the request with a clear
 error naming the missing piece.
+
+## Route projection
+
+Four pieces, so that each can change alone:
+
+- `SailRoute` — the calculations: no widgets, no GRIB, only functions. Wind and current
+  are `Sampler`s (place, time → `Flow`), the boat is a `BoatModel`. **A real polar goes
+  there**, as another `BoatModel` beside `RoughBoat`; `RoutePanel::updateRoute()` chooses it.
+- `RouteWeather` — the samplers made from the file open, for every way a file can have the
+  wind (components or speed and direction, 10 m or another level). The interpolation in
+  time is on the components, never on degrees: between 350° and 10° there is north.
+- `RouteLayer` — draws the route and finds its point under the mouse. It is drawn over the
+  finished map (`Terrain::drawOverlay`), so that a change does not redraw the weather.
+- `RoutePanel` — the dock. The route is on the map only while the panel is open.
+
+Rules to keep:
+- Beyond the times of the file the wind is **not known**: never keep the last one.
+- The samplers point to the records of the reader. `Terrain::meteoDataClosing` comes before
+  a file is deleted; the panel forgets the plotter then.
+- Angles are true. The "best" angles of the advice come from the boat model, in steps of 5°,
+  because the curve is a rough one.
+- `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added.
+
+`tests/tst_sailroute.cpp` checks the calculations against published examples,
+`tests/tst_routepanel.cpp` the panel, the map and the seabed.
+
+## Seabed
+
+`DepthLayer` puts web map tiles together and adapts them to the projection (all are
+cylindrical: only the height of the rows changes). `TileCache` gets them, keeps them in the
+cache directory and stays silent when there is no network: it waits longer and longer, and
+no message is shown.
+
+| Layer | Address | Notes |
+|---|---|---|
+| depths, world | `tiles.emodnet-bathymetry.eu/2020/baselayer` | GEBCO outside Europe, levels 0-8 |
+| depths, Europe | `tiles.emodnet-bathymetry.eu/latest/mean_atlas_land` | levels 7-11 |
+| isobaths | `ows.emodnet-bathymetry.eu/wms`, `emodnet:contours` | Europe, west to the Azores; 50, 100, 200, 500, 1000, 2000 m |
+| seamarks | `tiles.openseamap.org/seamark` | levels 9-18, asked again after 30 days |
+
+- The licences ask for the credits on the map (`Terrain::drawDepthCredits`): keep them.
+- Over a colour map only a shadow is drawn (`shadowOfTheDepths`): mixing the colours of the
+  depths with those of the wind made the wind unreadable.
+- Requests stop with the layer: nothing is asked while it is off.
 
 ## Conventions
 

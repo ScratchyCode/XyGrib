@@ -397,6 +397,46 @@ void TestDownloadDialog::startsWithTheChoicesOfTheLastTime ()
 }
 
 //-------------------------------------------------------------------------------
+// The wind for a route: the usual choices are not touched.
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::routeHasItsOwnChoices ()
+{
+    FakeNetwork network;
+    Util::setSetting ("downloadModel", "ICON-D2");
+    Util::setSetting ("downloadWaveModel", "EWAM");
+    Util::setSetting ("downloadTemp", true);
+    Util::setSetting ("downloadWind", false);
+    Util::setSetting ("downloadSeaCurrents", false);
+    const auto checked = [] (const QDialog *dialog) {
+        QStringList list;
+        for (const QCheckBox *box : dialog->findChildren<QCheckBox *> ())
+            if (box->isChecked () && box != cropBox (dialog))
+                list << box->text ().section (" (", 0, 0);
+        list.sort ();
+        return list.join (", ");
+    };
+    QString data, models;
+    Visitor user ([&] (QDialog *dialog) {
+        data = checked (dialog);
+        models = comboWith (dialog, "ICON-EU")->currentText () + " "
+                    + comboWith (dialog, "EWAM")->currentText ();
+        dialog->reject ();
+    });
+    QCOMPARE (DialogLoadGRIB::getFileForRoute (&network, nullptr, 2, 38, 12, 45,
+                                               "ICON-EU", 3), QString ());
+    user.stop ();
+    QCOMPARE (data, "Mean sea level pressure, Sea currents, Wind");
+    QCOMPARE (models, "ICON-EU None");
+
+    const DialogLoadGRIB dialog (&network, nullptr);
+    QCOMPARE (comboWith (&dialog, "ICON-EU")->currentText (), "ICON-D2");
+    QCOMPARE (comboWith (&dialog, "EWAM")->currentText (), "EWAM");
+    data = checked (&dialog);
+    QVERIFY2 (data.contains ("Temperature") && ! data.contains ("Wind")
+              && ! data.contains ("Sea currents"), qPrintable (data));
+}
+
+//-------------------------------------------------------------------------------
 int main (int argc, char **argv)
 {
     // An empty home for the settings, before anything reads them.

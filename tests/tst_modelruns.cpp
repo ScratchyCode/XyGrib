@@ -4,8 +4,10 @@
 #include <QtEndian>
 #include <QtTest>
 
+#include <cmath>
 #include <cstring>
 
+#include "EcmwfProvider.h"
 #include "FakeNetwork.h"
 #include "FileLoaderGRIB.h"
 #include "GribReader.h"
@@ -396,6 +398,127 @@ void TestModelRuns::downloadsEvenWithoutAnAnswer ()
     QTest::qWait (100);
     QCOMPARE (network.asked.size (), before);
     QCOMPARE (data.size (), 1);
+}
+//-------------------------------------------------------------------------------
+// The currents come from ECMWF, whose last run may have started at another hour.
+//-------------------------------------------------------------------------------
+void TestModelRuns::currentsAreForTheSameHours_data ()
+{
+    QTest::addColumn<QString> ("model");
+    QTest::addColumn<int> ("days");
+    QTest::addColumn<int> ("interval");
+    QTest::addColumn<QDateTime> ("start");          // of the run of the model
+    QTest::addColumn<QDateTime> ("ecmwf");
+    QTest::addColumn<int> ("first");                // hours of the run of ECMWF
+    QTest::addColumn<int> ("last");
+    QTest::addColumn<int> ("steps");
+    QTest::newRow ("older run") << "ICON-EU" << 3 << 3 << at (28, 12) << at (28, 6)
+                                << 6 << 78 << 25;
+    QTest::newRow ("every hour") << "ICON-EU" << 1 << 1 << at (28, 12) << at (28, 6)
+                                << 6 << 30 << 9;
+    QTest::newRow ("every 12 h") << "GFS" << 4 << 12 << at (28, 12) << at (28, 6)
+                                << 6 << 102 << 9;
+    QTest::newRow ("newer run") << "GFS" << 1 << 3 << at (28, 0) << at (28, 6)
+                                << 0 << 18 << 7;
+    QTest::newRow ("short run") << "ICON-D2" << 2 << 3 << at (28, 9) << at (28, 6)
+                                << 3 << 51 << 17;
+    QTest::newRow ("beyond the end") << "GFS" << 10 << 6 << at (28, 6) << at (28, 6)
+                                << 0 << 144 << 25;
+}
+
+void TestModelRuns::currentsAreForTheSameHours ()
+{
+    QFETCH (QString, model);
+    QFETCH (int, days);
+    QFETCH (int, interval);
+    QFETCH (QDateTime, start);
+    QFETCH (QDateTime, ecmwf);
+    QFETCH (int, first);
+    QFETCH (int, last);
+    QFETCH (int, steps);
+    ModelRuns::store (model, { run (start, ModelRun::Complete) });
+    ModelRuns::store ("ECMWF", { run (ecmwf, ModelRun::Complete) });
+
+    GribRequestParams p = request (model, {"W"});
+    p.days = days;
+    p.interval = interval;
+    QCOMPARE (p.parts ().size (), 1);
+    p.currents = true;
+    const QList<GribRequestParams> parts = p.parts ();
+    QCOMPARE (parts.size (), 2);
+    QCOMPARE (parts[0].modelOfPart (), model);
+    QCOMPARE (parts[0].atmParams, QStringList {"W"});
+    QCOMPARE (parts[1].modelOfPart (), "ECMWF");
+    QCOMPARE (parts[1].atmParams, QStringList {"current"});
+
+    const QStringList urls = EcmwfProvider ().buildIndexUrls (parts[1]);
+    QCOMPARE (urls.size (), steps);
+    const QString files = ecmwf.toString ("yyyyMMddHH") + "0000-%1h-oper-fc.index";
+    QVERIFY2 (urls.first ().endsWith (files.arg (first)), qPrintable (urls.first ()));
+    QVERIFY2 (urls.last ().endsWith (files.arg (last)), qPrintable (urls.last ()));
+
+    // Only the area is kept of them.
+    GribSizeEstimate size;
+    QVERIFY (EcmwfProvider ().estimateSize (parts[1], size));
+    QVERIFY (size.download > 1000000LL * steps);
+    QVERIFY (size.file < size.download / 50 && size.memory < 1000000LL * steps);
+}
+
+void TestModelRuns::addsTheCurrentsToAnyModel ()
+{
+    // Not a request by themselves; with ECMWF they are two more fields.
+    GribRequestParams p = request ("None", {});
+    p.currents = true;
+    QVERIFY (p.parts ().isEmpty ());
+    p = request ("ECMWF", {"W"});
+    p.currents = true;
+    QCOMPARE (p.parts ().size (), 1);
+    QCOMPARE (p.parts ()[0].atmParams, QStringList ({"W", "current"}));
+    p.waveModel = "WW3";
+    p.waveParams = QStringList {"s"};
+    QCOMPARE (p.parts ().size (), 2);
+    p.model = "None";
+    QCOMPARE (p.parts ().size (), 2);
+    QCOMPARE (p.parts ()[1].modelOfPart (), "ECMWF");
+
+    // Wind of ICON-2I and currents, in one file.
+    const QByteArray sailing = sampleFile ("sailing.grb");
+    QByteArray current;                             // the last message but one
+    for (qsizetype pos = 0, i = 0; pos < sailing.size (); i++) {
+        const qsizetype end = sailing.indexOf ("7777", pos) + 4;
+        if (i == 8)
+            current = sailing.mid (pos, end - pos);
+        pos = end;
+    }
+    FakeNetwork network;
+    network.statusOfMissing = 503;                  // the runs are not known
+    network.files = { { "/T_2M/", sampleFile ("icon2i.grb") },
+                      { "-oper-fc.index",
+                        "{\"param\": \"sve\", \"levtype\": \"sfc\", \"_offset\": 0, \"_length\": 500}\n"
+                        "{\"param\": \"zos\", \"levtype\": \"sfc\", \"_offset\": 500, \"_length\": 500}\n" },
+                      { "-oper-fc.grib2", current } };
+    FileLoaderGRIB loader (&network, nullptr);
+    QSignalSpy data (&loader, &FileLoaderGRIB::signalGribDataReceived);
+    QSignalSpy error (&loader, &FileLoaderGRIB::signalGribLoadError);
+    p = request ("ICON-2I", {"T"});
+    p.x0 = 8.2;  p.x1 = 9.5;
+    p.y0 = 41.2; p.y1 = 42.5;
+    p.currents = true;
+    loader.getGribFile (p);
+    QTRY_VERIFY (! data.isEmpty () || ! error.isEmpty ());
+    QVERIFY (error.isEmpty ());
+    QVERIFY (data[0][1].toString ().startsWith ("ICON-2I_"));
+
+    GribReader reader;
+    reader.openFile (data[0][0].toString (), 1000);
+    QVERIFY (reader.isOk ());
+    QVERIFY (reader.getFirstGribRecord (DataCode (GRB_TEMP, LV_ABOV_GND, 2)) != nullptr);
+    const GribRecord *cropped = reader.getFirstGribRecord (
+                                        DataCode (GRB_CUR_VX, LV_GND_SURF, 0));
+    QVERIFY (cropped != nullptr);
+    QCOMPARE (cropped->getNi (), 3);                // 8, 9 and 10 E
+    QCOMPARE (cropped->getNj (), 3);
+    QVERIFY (std::fabs (cropped->getInterpolatedValue (8.7, 41.9) - 1) < 0.001);
 }
 
 //-------------------------------------------------------------------------------

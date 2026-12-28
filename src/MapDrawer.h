@@ -45,6 +45,9 @@ friend class Terrain;	// TODO (or not) getters setters
         MapDrawer(const MapDrawer &model);
         ~MapDrawer();
 
+        // Seabed and seamarks, drawn when they are switched on. Not owned.
+        void setDepthLayer (class DepthLayer *layer) {depthLayer = layer;}
+
         void draw_GSHHS_and_GriddedData (
                 QPainter &pntGlobal,
                 bool mustRedraw,
@@ -68,6 +71,8 @@ friend class Terrain;	// TODO (or not) getters setters
                 int offsetX = 0, int offsetY = 0);
                         
         DataCode getColorMapData () {return colorMapData;}
+        // Are the colours of some data on the map now?
+        bool hasColorMap (GriddedPlotter *plotter) const;
         void setColorMapData (const DataCode &dtc) {colorMapData = dtc;}
         
         void setGeopotentialData (const DataCode &dtc);
@@ -100,6 +105,7 @@ friend class Terrain;	// TODO (or not) getters setters
         QPixmap     *imgAll;
         
         std::shared_ptr<GshhsReader> gshhsReader;
+        class DepthLayer *depthLayer = nullptr;
         
         std::shared_ptr<GisReader> gisReader;
         

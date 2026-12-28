@@ -103,13 +103,48 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
     }
     globalDial->networkManager = netManager;
     globalDial->setZone (x0, y0, x1, y1);
-    globalDial->savedFileName = "";     // of the previous download
-    globalDial->exec ();
-    globalDial->saveParametersSettings ();
-    if (globalDial->savedFileName != "" && globalDial->wholeDomain
-                                        && globalDial->chkCrop->isChecked ())
-        return globalDial->cropSavedFile (parent);
-    return globalDial->savedFileName;
+    return globalDial->run (parent);
+}
+//-------------------------------------------------------------------------------
+QString DialogLoadGRIB::getFileForRoute (QNetworkAccessManager *netManager, QWidget *parent,
+                        double x0, double y0, double x1, double y1,
+                        const QString &model, int days)
+{
+    // Another window: the choices of the usual one stay as they are.
+    DialogLoadGRIB dial (netManager, parent);
+    dial.remembersChoices = false;
+    dial.prepareForRoute (model, days);
+    dial.setZone (x0, y0, x1, y1);
+    return dial.run (parent);
+}
+//-------------------------------------------------------------------------------
+// Only what a route needs, because the servers can be slow: the wind and the
+// currents, with the isobars to understand them. The rest can be added.
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::prepareForRoute (const QString &model, int days)
+{
+    wantedDays = days;
+    wantedInterval = 3;
+    cbWvModel->setCurrentIndex (0);
+    cbModel->setCurrentText (model);
+    slotAtmModelSettings ();
+    for (DataBox &data : dataBoxes) {
+        const QSignalBlocker blocker (data.box);
+        data.box->setChecked (data.box->isEnabled ()
+                && (data.code == "W" || data.code == "P" || data.group == CURRENTS));
+    }
+    slotParameterUpdated ();
+}
+//-------------------------------------------------------------------------------
+QString DialogLoadGRIB::run (QWidget *parent)
+{
+    savedFileName = "";     // of the previous download
+    exec ();
+    if (remembersChoices)
+        saveParametersSettings ();
+    if (savedFileName != "" && wholeDomain && chkCrop->isChecked ())
+        return cropSavedFile (parent);
+    return savedFileName;
 }
 
 //-------------------------------------------------------------------------------
@@ -591,10 +626,15 @@ GribRequestParams DialogLoadGRIB::requestParams () const
     p.resolution = resolution;
     p.interval   = interval;
     p.days       = days;
-    for (const DataBox &data : dataBoxes)
-        if (data.box->isChecked ())
+    for (const DataBox &data : dataBoxes) {
+        if (! data.box->isChecked ())
+            continue;
+        if (data.group == CURRENTS)
+            p.currents = true;
+        else
             (data.group == WAVES ? p.waveParams : p.atmParams)
                     << codes.value (data.code, QStringList (data.code));
+    }
     return p;
 }
 
@@ -672,7 +712,8 @@ void DialogLoadGRIB::updateDataBoxes ()
         const ModelChoices *choices = choicesFor (model);
         if (choices)
             available << wordsOf (choices->data)
-                      << GribProvider::forModel (model)->moreData (model);
+                      << GribProvider::forModel (model)->moreData (model)
+                      << "current";     // from another server, if need be
     }
     // The choice made is kept for the models that have the data.
     for (DataBox &data : dataBoxes)
@@ -804,23 +845,10 @@ void DialogLoadGRIB::slotParameterUpdated ()
     updateAllBox (chkMoreData_All, boxesOf (MORE));
     chkCrop->setEnabled (! modelsIgnoringArea ().isEmpty ());
 
-    // Atmosphere and waves come from different servers
-    const GribRequestParams request = requestParams ();
-    QList<GribRequestParams> parts;
-    if (atmosphericModel != "None" && ! request.atmParams.isEmpty ()) {
-        parts << request;
-        parts.last ().waveModel = "None";
-        parts.last ().waveParams.clear ();
-    }
-    if (waveModel != "None" && ! request.waveParams.isEmpty ()) {
-        parts << request;
-        parts.last ().model = "None";
-        parts.last ().atmParams.clear ();
-    }
+    const QList<GribRequestParams> parts = requestParams ().parts ();
     GribSizeEstimate size;
     for (const GribRequestParams &part : parts) {
-        const GribProvider *provider = GribProvider::forModel (
-                        part.model != "None" ? part.model : part.waveModel);
+        const GribProvider *provider = GribProvider::forModel (part.modelOfPart ());
         GribSizeEstimate s;
         if (! provider->estimateSize (part, s))
             s = guessSize (part);
@@ -839,12 +867,34 @@ void DialogLoadGRIB::slotParameterUpdated ()
 }
 
 //-------------------------------------------------------------------------------
-// The run of a model that will be downloaded.
+// Those of the lists, and the one with the currents.
+//-------------------------------------------------------------------------------
+QStringList DialogLoadGRIB::modelsChosen () const
+{
+    QStringList models;
+    for (const QString &model : { atmosphericModel, waveModel })
+        if (model != "None")
+            models << model;
+    if (requestParams ().currents && ! models.contains (GribProvider::currentsModel ()))
+        models << GribProvider::currentsModel ();
+    return models;
+}
+
+//-------------------------------------------------------------------------------
+// The run of a model that will be downloaded: the currents that go with another
+// model are always of the last one.
+//-------------------------------------------------------------------------------
+QDateTime DialogLoadGRIB::runOf (const QString &model) const
+{
+    const bool chosen = (model == atmosphericModel || model == waveModel);
+    return GribProvider::forModel (model)->run (model, chosen ? cycle : "last");
+}
+
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::describeRun (const QString &model) const
 {
     const GribProvider *provider = GribProvider::forModel (model);
-    const QDateTime run = provider->run (model, cycle);
+    const QDateTime run = runOf (model);
     QString text = model + ", " + DialogAvailability::runName (run);
     const int lastHour = provider->lastForecastHour (model, run);
     if (lastHour > 0)
@@ -864,7 +914,7 @@ QString DialogLoadGRIB::describeRun (const QString &model) const
 QString DialogLoadGRIB::shortRunNote (const QString &model) const
 {
     const GribProvider *provider = GribProvider::forModel (model);
-    const QDateTime run = provider->run (model, cycle);
+    const QDateTime run = runOf (model);
     const int lastHour = provider->lastForecastHour (model, run);
     if (lastHour <= 0 || days*24 <= lastHour)
         return "";
@@ -892,10 +942,7 @@ QString DialogLoadGRIB::shortRunNote (const QString &model) const
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::updateSummary (const GribSizeEstimate &size)
 {
-    QStringList models;
-    for (const QString &model : { atmosphericModel, waveModel })
-        if (model != "None")
-            models << model;
+    const QStringList models = modelsChosen ();
     const QStringList wholeModels = modelsIgnoringArea ();
     const bool wholeArea = fabs (xmax - xmin) >= 359.9 && fabs (ymax - ymin) >= 179.9;
     const bool cropWanted = ! wholeModels.isEmpty () && chkCrop->isChecked ();
@@ -1110,6 +1157,8 @@ void DialogLoadGRIB::createDataBoxes ()
     add (WAVES, "sea", "downoadWaveSig", tr("Significant height"), false);
     add (WAVES, "swell", "downloadWaveSwell", tr("Swell"), false);
     add (WAVES, "windwaves", "downloadWaveWind", tr("Wind waves"), false);
+    add (CURRENTS, "current", "downloadSeaCurrents",
+         tr("Sea currents (from ECMWF, with any model)"), false);
 }
 
 //-------------------------------------------------------------------------------
@@ -1284,7 +1333,12 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
     vlay->setSpacing (1);
     for (QCheckBox *box : boxesOf (WAVES))
         vlay->addWidget (box);
-    tabWidget->addTab (tab, tr("Wave Data"));
+    vlay->addSpacing (6);
+    for (QCheckBox *box : boxesOf (CURRENTS)) {
+        box->setToolTip (tr("Speed and direction at the surface, every 3 hours, for the selected area.\nThe grid is of about 25 km: good offshore, too coarse for the straits and along the coast."));
+        vlay->addWidget (box);
+    }
+    tabWidget->addTab (tab, tr("Waves and Currents"));
 
     //------------------------------------------------
     // Summary of the request: run, size and notes. A longer text scrolls, it
