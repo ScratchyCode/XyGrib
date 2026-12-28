@@ -56,19 +56,21 @@ class MeteoFranceProvider : public GribProvider
         MeteoFranceProvider ();
 
         QString name () const override;
+        QStringList models () const override;
+        RunSchedule runSchedule (const QString& model) const override;
+        int lastForecastHour (const QString& model,
+                              const QDateTime& run) const override;
+        QString runCatalogueUrl (const QString& model) const override;
+        QList<QDateTime> runsInCatalogue (const QByteArray& body) const override;
         QStringList buildUrls (const GribRequestParams& p) const override;
-        QString suggestedFileName (const GribRequestParams& p) const override;
-        QString waveModelFor (const GribRequestParams& p) const override;
 
         QStringList buildIndexUrls (const GribRequestParams& p) const override;
         QList<GribRangeTask> expandIndex (const QString& indexUrl,
                 const QByteArray& indexBody,
                 const GribRequestParams& p) const override;
 
-        QString unavailableReason (const GribRequestParams& p) const override;
+        QString unavailableReason (const QString& model) const override;
 
-        static QStringList supportedModels ();
-        static bool supportsModel (const QString& model);
         static QString apiKey ();
 
     private:
@@ -83,8 +85,6 @@ class MeteoFranceProvider : public GribProvider
         };
 
         static QString wcsBaseUrl (const QString& model);
-        static int     modelLagHours ();
-        static QList<int> modelCycles (const QString& model);
         static QList<FieldSpec> fieldsFor (const GribRequestParams& p);
 };
 

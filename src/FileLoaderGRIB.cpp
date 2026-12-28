@@ -21,12 +21,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <bzlib.h>
 
 #include "FileLoaderGRIB.h"
-#include "NoaaNomadsProvider.h"
-#include "IconProvider.h"
-#include "ItaliaMeteoProvider.h"
-#include "DwdWaveProvider.h"
-#include "EcmwfProvider.h"
-#include "MeteoFranceProvider.h"
 #include "Util.h"
 
 #include <QDir>
@@ -54,73 +48,6 @@ static const int kBackoffCapMs  = 30000;
 // per-step responses are concatenated into a single multi-message GRIB2 file
 // that the reader already knows how to load.
 //===============================================================================
-
-//-------------------------------------------------------------------------------
-// Provider dispatch. Atmospheric and wave components are resolved
-// independently, so e.g. GFS + EWAM (NOMADS + DWD waves) or ICON + WW3
-// (DWD + NOMADS) both work. A part with no provider aborts the whole request
-// with a clear message rather than half-downloading silently.
-//-------------------------------------------------------------------------------
-static GribProvider* atmosphericProviderFor (const QString& model)
-{
-    // Providers are stateless; function-local singletons keep pointers stable.
-    static IconProvider icon;
-    static ItaliaMeteoProvider italiameteo;
-    static NoaaNomadsProvider noaa;
-    static EcmwfProvider ecmwf;
-    static MeteoFranceProvider meteofrance;
-    if (IconProvider::supportsModel (model))
-        return &icon;
-    if (ItaliaMeteoProvider::supportsModel (model))
-        return &italiameteo;
-    if (EcmwfProvider::supportsModel (model))
-        return &ecmwf;
-    if (MeteoFranceProvider::supportsModel (model))
-        return &meteofrance;
-    if (NoaaNomadsProvider::supportedModels ().contains (model))
-        return &noaa;
-    return nullptr;
-}
-
-//-------------------------------------------------------------------------------
-static GribProvider* waveProviderFor (const QString& waveModel)
-{
-    static DwdWaveProvider dwd;
-    static NoaaNomadsProvider noaa;
-    if (DwdWaveProvider::supportsWaveModel (waveModel))
-        return &dwd;
-    if (NoaaNomadsProvider::supportedWaveModels ().contains (waveModel))
-        return &noaa;
-    return nullptr;
-}
-
-//-------------------------------------------------------------------------------
-bool FileLoaderGRIB::atmModelSupportsCrop (const QString& model)
-{
-    GribProvider* p = atmosphericProviderFor (model);
-    return p != nullptr && p->supportsCrop ();
-}
-
-bool FileLoaderGRIB::waveModelSupportsCrop (const QString& waveModel)
-{
-    GribProvider* p = waveProviderFor (waveModel);
-    return p != nullptr && p->supportsCrop ();
-}
-
-//-------------------------------------------------------------------------------
-QStringList FileLoaderGRIB::moreData (const QString& model)
-{
-    const GribProvider* p = atmosphericProviderFor (model);
-    return p != nullptr ? p->moreData (model) : QStringList ();
-}
-
-//-------------------------------------------------------------------------------
-bool FileLoaderGRIB::estimateSize (const GribRequestParams& p,
-                                   GribSizeEstimate& size)
-{
-    const GribProvider* provider = atmosphericProviderFor (p.model);
-    return provider != nullptr && provider->estimateSize (p, size);
-}
 
 //-------------------------------------------------------------------------------
 // DWD wave products arrive bzip2-compressed (.grib2.bz2). Detected by magic
@@ -166,6 +93,7 @@ FileLoaderGRIB::FileLoaderGRIB (QNetworkAccessManager *manager, QWidget *parent)
             : FileLoader (manager)
 {
     this->parent = parent;
+    runChecker = nullptr;
     downloadError = false;
     localIndex = 0;
     localTotal = 0;
@@ -207,6 +135,8 @@ void FileLoaderGRIB::stop ()
     // replies from localReplies, and walking the live list would skip
     // replies (missed aborts).
     downloadError = true;
+    if (runChecker)
+        runChecker->stop ();
     const QList<QNetworkReply *> replies = localReplies;
     for (int i = 0; i < replies.size(); i++) {
         replies[i]->close ();
@@ -217,6 +147,8 @@ void FileLoaderGRIB::stop ()
 void FileLoaderGRIB::abort ()
 {
     downloadError = true;
+    if (runChecker)
+        runChecker->stop ();
     const QList<QNetworkReply *> replies = localReplies;
     for (int i = 0; i < replies.size(); i++) {
         replies[i]->abort ();
@@ -234,7 +166,33 @@ void FileLoaderGRIB::getGribFile (const GribRequestParams& p)
         downloadError = true;
         return;
     }
-    startLocalDownload (p);
+
+    // Which run is there? What is known may be old, or a guess.
+    QStringList toCheck;
+    for (const QString& model : { p.atmParams.isEmpty () ? QString () : p.model,
+                                  p.waveParams.isEmpty () ? QString () : p.waveModel }) {
+        // (those with a catalogue have to read it anyway)
+        const GribProvider *provider = GribProvider::forModel (model);
+        if (provider != nullptr && ! ModelRuns::isFresh (model)
+                && provider->runCatalogueUrl (model).isEmpty ())
+            toCheck << model;
+    }
+    if (toCheck.isEmpty ()) {
+        startLocalDownload (p);
+        return;
+    }
+    downloadError = false;
+    emit signalGribSendMessage (tr("Looking for the last run available..."));
+    if (runChecker) {
+        runChecker->stop ();
+        runChecker->deleteLater ();
+    }
+    runChecker = new RunChecker (networkManager, this);
+    // Without an answer the download starts anyway, with the run that should
+    // be there.
+    connect (runChecker, &RunChecker::finished, this,
+             [this, p] { startLocalDownload (p); });
+    runChecker->check (toCheck);
 }
 
 //-------------------------------------------------------------------------------
@@ -422,111 +380,72 @@ void FileLoaderGRIB::startLocalDownload (const GribRequestParams& p)
     localAtmProvider    = nullptr;
     localAtmCount       = 0;
 
+    // One request for each part, atmosphere and waves: they often come from
+    // different servers.
+    QList<GribRequestParams> parts;
     if (hasAtm) {
-        GribProvider* prov = atmosphericProviderFor (p.model);
+        parts << p;
+        parts.last ().waveModel = "None";
+        parts.last ().waveParams.clear ();
+    }
+    if (hasWave) {
+        parts << p;
+        parts.last ().model = "None";
+        parts.last ().atmParams.clear ();
+    }
+    for (const GribRequestParams& part : parts) {
+        const bool atmosphere = (part.model != "None");
+        const QString model = atmosphere ? part.model : part.waveModel;
+        const GribProvider *prov = GribProvider::forModel (model);
         if (! prov) {
             emit signalGribLoadError (
                     tr("No download source is available for model %1.")
-                        .arg (p.model));
+                        .arg (model));
             downloadError = true;
             return;
         }
-        GribRequestParams atm = p;
-        atm.waveModel = "None";
-        const QStringList idx = prov->buildIndexUrls (atm);
-        if (! idx.isEmpty ()) {
-            // Index-based provider (ECMWF open data): the small descriptor
-            // files are resolved first and expanded into byte-range tasks.
-            for (const QString& u : idx) {
-                IndexRequest req;
-                req.url      = u;
-                req.provider = prov;
-                req.params   = atm;
-                localIndexQueue.append (req);
-            }
+        // Index-based provider (ECMWF open data): the small descriptor
+        // files are resolved first and expanded into byte-range tasks.
+        const QStringList idx = prov->buildIndexUrls (part);
+        const QStringList urls = idx.isEmpty () ? prov->buildUrls (part) : idx;
+        if (urls.isEmpty ()) {
+            const QString why = prov->unavailableReason (model);
+            emit signalGribLoadError (
+                    tr("%1 returned no files for model %2 with the selected "
+                       "parameters.%3")
+                        .arg (prov->name (), model,
+                              why.isEmpty () ? QString ()
+                                             : QString (" %1").arg (why)));
+            downloadError = true;
+            return;
         }
-        else {
-            const QStringList u = prov->buildUrls (atm);
-            if (u.isEmpty ()) {
-                const QString why = prov->unavailableReason (atm);
-                emit signalGribLoadError (
-                        tr("%1 returned no files for model %2 with the selected "
-                           "parameters.%3")
-                            .arg (prov->name (), p.model,
-                                  why.isEmpty () ? QString ()
-                                                 : QString (" %1").arg (why)));
-                downloadError = true;
-                return;
-            }
-            for (const QString& s : u) {
-                GribRangeTask t;
-                t.url = s;
-                tasks << t;
-            }
+        for (const QString& url : urls) {
+            if (idx.isEmpty ())
+                tasks << GribRangeTask { url };
+            else
+                localIndexQueue << IndexRequest { url, prov, part };
+        }
+        if (atmosphere && idx.isEmpty ()) {
             localAtmProvider = prov;
             localAtmCount    = tasks.size ();
-            localAtmRequest  = atm;
+            localAtmRequest  = part;
             // ICON's leading CLAT/CLON pair describes the native grid for the
             // reader and must never be skipped on 404.
-            if (IconProvider::supportsModel (p.model) && u.size () >= 2
-                && u.at (0).contains ("/CLAT/")
-                && u.at (1).contains ("/CLON/"))
+            if (urls.size () >= 2 && urls.at (0).contains ("/CLAT/")
+                                  && urls.at (1).contains ("/CLON/"))
                 coordCount = 2;
         }
         if (! localSourceName.isEmpty ())
             localSourceName += " + ";
         localSourceName += prov->name ();
         if (localSuggested.isEmpty ())
-            localSuggested = prov->suggestedFileName (atm);
-    }
-
-    if (hasWave) {
-        GribProvider* prov = waveProviderFor (p.waveModel);
-        if (! prov) {
-            emit signalGribLoadError (
-                    tr("No download source is available for wave model %1.")
-                        .arg (p.waveModel));
-            downloadError = true;
-            return;
-        }
-        GribRequestParams wv = p;
-        wv.model = "None";
-        wv.atmParams.clear ();
-        const QStringList u = prov->buildUrls (wv);
-        if (u.isEmpty ()) {
-            emit signalGribLoadError (
-                    tr("%1 returned no files for wave model %2 with the "
-                       "selected parameters.")
-                        .arg (prov->name (), p.waveModel));
-            downloadError = true;
-            return;
-        }
-        for (const QString& s : u) {
-            GribRangeTask t;
-            t.url = s;
-            tasks << t;
-        }
-        if (! localSourceName.isEmpty ())
-            localSourceName += " + ";
-        localSourceName += prov->name ();
-        if (localSuggested.isEmpty ())
-            localSuggested = prov->suggestedFileName (wv);
+            localSuggested = prov->suggestedFileName (part);
     }
 
     localTasks      = tasks;
     localTotal      = localTasks.size ();
     localCoordCount = coordCount;
     localResolving  = ! localIndexQueue.isEmpty ();
-
-    if (localTasks.isEmpty () && ! localResolving) {
-        emit signalGribLoadError (
-                tr("No direct download source is available for model %1 with "
-                   "waves %2. The old broker backend has been removed; this "
-                   "combination is not served by any provider yet.")
-                    .arg (p.model, p.waveModel));
-        downloadError = true;
-        return;
-    }
 
     if (! openContent ()) {
         failDownload (tr("Can't write the downloaded data to the disk."));
@@ -745,9 +664,13 @@ void FileLoaderGRIB::slotLocalStepFinished ()
             fetchNextLocalUrl ();
             return;
         }
-        const QList<GribRangeTask> expanded = localCurrentIndex.provider
-                ->expandIndex (localCurrentIndex.url, body,
-                               localCurrentIndex.params);
+        const GribProvider& provider = *localCurrentIndex.provider;
+        const GribRequestParams& request = localCurrentIndex.params;
+        const QList<GribRangeTask> expanded =
+                provider.expandIndex (localCurrentIndex.url, body, request);
+        // the catalogue of a server has the last word on the run
+        if (! provider.runCatalogueUrl (request.model).isEmpty ())
+            localSuggested = provider.suggestedFileName (request);
         if (expanded.isEmpty ()) {
             localSkipped++;
             emit signalGribSendMessage (

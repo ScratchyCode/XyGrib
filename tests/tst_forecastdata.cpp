@@ -12,6 +12,7 @@
 #include "IconGrid.h"
 #include "IconProvider.h"
 #include "ItaliaMeteoProvider.h"
+#include "Therm.h"
 #include "tst_forecastdata.h"
 
 namespace {
@@ -120,6 +121,30 @@ struct NativeGrid
         grid.setLongitudes (lon);
     }
 };
+
+// The first field of the sample, presented as another one.
+QByteArray sampleAs (int center, int process, int discipline, int category,
+                     int number, int levelType, int level)
+{
+    QByteArray message = contents (sampleFile ());
+    message.truncate (qFromBigEndian<quint64> (message.constData () + 8));
+    message[6] = char (discipline);
+    const auto section = [&message] (int wanted) {
+        qsizetype pos = 16;
+        while (message.at (pos + 4) != wanted)
+            pos += qFromBigEndian<quint32> (message.constData () + pos);
+        return pos;
+    };
+    qToBigEndian<quint16> (center, message.data () + section (1) + 5);
+    char *product = message.data () + section (4);
+    product[9]  = char (category);
+    product[10] = char (number);
+    product[13] = char (process);
+    product[22] = char (levelType);
+    product[23] = 0;
+    qToBigEndian<quint32> (level, product + 24);
+    return message;
+}
 
 } // namespace
 
@@ -361,6 +386,64 @@ void TestForecastData::missingValuesStayMissing ()
     const double v = reader.getDateInterpolatedValue (code, LON_EAST, LAT,
                                                       runDate ());
     QVERIFY2 (! GribDataIsDef (v), qPrintable (QString::number (v)));
+}
+
+// The numbers of the wave fields in the files of WW3, EWAM and CWAM. The two
+// DWD models give the period of the peak.
+void TestForecastData::readsWaves_data ()
+{
+    QTest::addColumn<int> ("number");
+    QTest::addColumn<int> ("levelType");
+    QTest::addColumn<int> ("type");
+
+    QTest::newRow ("height")                  << 3  << 101 << int (GRB_WAV_SIG_HT);
+    QTest::newRow ("wind wave height")        << 5  << 1   << int (GRB_WAV_WND_HT);
+    QTest::newRow ("wind wave period")        << 6  << 1   << int (GRB_WAV_WND_PER);
+    QTest::newRow ("wind wave period, DWD")   << 35 << 101 << int (GRB_WAV_WND_PER);
+    QTest::newRow ("swell height, WW3")       << 8  << 241 << int (GRB_WAV_SWL_HT);
+    QTest::newRow ("swell period, WW3")       << 9  << 241 << int (GRB_WAV_SWL_PER);
+    QTest::newRow ("swell period, DWD")       << 36 << 101 << int (GRB_WAV_SWL_PER);
+}
+
+void TestForecastData::readsWaves ()
+{
+    QFETCH (int, number);
+    QFETCH (int, levelType);
+    QFETCH (int, type);
+
+    QTemporaryFile file;
+    QVERIFY (file.open ());
+    file.write (sampleAs (78, 255, 10, 0, number, levelType, 1));
+    file.close ();
+    GribReader reader;
+    reader.openFile (file.fileName (), 1);
+    QVERIFY (reader.isOk ());
+    QVERIFY (reader.getFirstGribRecord (DataCode (type, LV_GND_SURF, 0)) != nullptr);
+}
+
+// ECMWF gives the geopotential instead of the height of a level, and the dew
+// point instead of the humidity.
+void TestForecastData::readsEcmwf ()
+{
+    QTemporaryFile file;
+    QVERIFY (file.open ());
+    file.write (sampleAs (98, 161, 0, 0, 0, 103, 2));
+    file.write (sampleAs (98, 161, 0, 0, 6, 103, 2));
+    file.write (sampleAs (98, 161, 0, 3, 4, 100, 50000));
+    file.close ();
+    GribReader reader;
+    reader.openFile (file.fileName (), 3);
+    QVERIFY (reader.isOk ());
+    const auto value = [&] (int type, int levelType, int level) {
+        return reader.getDateInterpolatedValue (DataCode (type, levelType, level),
+                                                LON_WEST, LAT, runDate ());
+    };
+    const double sample = value (GRB_TEMP, LV_ABOV_GND, 2);
+    QVERIFY (GribDataIsDef (sample));
+    QCOMPARE (float (value (GRB_GEOPOT_HGT, LV_ISOBARIC, 500)), float (sample / 9.80665));
+    // as warm as its dew point
+    QCOMPARE (float (value (GRB_HUMID_REL, LV_ABOV_GND, 2)), 100.0f);
+    QVERIFY (std::fabs (Therm::relHumidFromDewpoint (293.15, 283.15) - 52.5) < 0.5);
 }
 
 // Half way between a storm (95) and no weather there is no snow.

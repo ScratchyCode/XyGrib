@@ -1122,28 +1122,30 @@ void GribReader::computeMissingData ()
     };
 
     //-----------------------------------------------------
-    // Convert specific humidity to relative humidity
+    // Relative humidity, from the specific one or from the dew point
     //-----------------------------------------------------
     const DataCode humidRel2m  (GRB_HUMID_REL,  LV_ABOV_GND, 2);
     const DataCode humidSpec2m (GRB_HUMID_SPEC, LV_ABOV_GND, 2);
+    const DataCode dewpoint2m  (GRB_DEWPOINT,   LV_ABOV_GND, 2);
     const DataCode temp2m      (GRB_TEMP,       LV_ABOV_GND, 2);
+    const bool fromSpecific = getNumberOfGribRecords (humidSpec2m) > 0;
+    const DataCode source = fromSpecific ? humidSpec2m : dewpoint2m;
     if (   getNumberOfGribRecords (humidRel2m) == 0
-        && getNumberOfGribRecords (humidSpec2m) > 0)
+        && getNumberOfGribRecords (source) > 0)
     {
         for (time_t date : setAllDates)
         {
             if (! progress ())
                 return;
-            GribRecord *recHumidSpec = getRecord (humidSpec2m, date);
+            GribRecord *recSource = getRecord (source, date);
             GribRecord *recTemp = getRecord (temp2m, date);
-            if (recHumidSpec == nullptr || recTemp == nullptr)
+            if (recSource == nullptr || recTemp == nullptr)
                 continue;
-            GribRecord *recHumidRel = new GribRecord (*recHumidSpec);
+            GribRecord *recHumidRel = new GribRecord (*recSource);
             recHumidRel->setDataType (GRB_HUMID_REL);
-            combineRecords (recHumidSpec, recTemp, recHumidRel,
-                            [] (double hs, double tempK) {
-                                return Therm::relHumidFromSpecific (tempK, hs);
-                            });
+            combineRecords (recTemp, recSource, recHumidRel,
+                            fromSpecific ? Therm::relHumidFromSpecific
+                                         : Therm::relHumidFromDewpoint);
             storeRecordInMap (recHumidRel);
         }
     }
@@ -1153,7 +1155,7 @@ void GribReader::computeMissingData ()
     // If no, compute it with Magnus-Tetens formula, if possible.
     //-----------------------------------------------------
     dewpointDataStatus = DATA_IN_FILE;
-    if (getNumberOfGribRecords (DataCode(GRB_DEWPOINT, LV_ABOV_GND, 2)) == 0)
+    if (getNumberOfGribRecords (dewpoint2m) == 0)
     {
         dewpointDataStatus = NO_DATA_IN_FILE;
         if (  getNumberOfGribRecords (humidRel2m) > 0

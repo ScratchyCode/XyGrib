@@ -1,5 +1,50 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Disponibilità delle corse dei modelli
+Nella finestra di download c'è il pulsante "Disponibilità". Mostra, per ogni
+modello, quali corse si possono scaricare in quel momento.
+
+- Per ogni corsa: giorno e ora, fin dove arriva la previsione, da quando è
+  completa sul server. Per ogni modello anche quando dovrebbe arrivare la
+  prossima, calcolato dal tempo impiegato dalle ultime.
+- I dati sono chiesti ai server al momento, leggendo solo le intestazioni di
+  pochi file: servono pochi secondi e quasi nessun traffico. Per i modelli di
+  Météo-France serve la chiave API.
+- "Usa questa corsa" riporta modello e corsa nella finestra di download.
+- La stessa verifica parte da sola prima di ogni download con la corsa
+  "Ultima": si scarica l'ultima corsa **completa**, e non una che il server sta
+  ancora ricevendo. Il nome del file riporta giorno e ora della corsa.
+- ICON-EU: si possono scegliere anche le corse intermedie delle 03, 09, 15 e 21
+  UTC, che arrivano a +51 ore. "Ultima" usa solo quelle lunghe.
+
+## Finestra di download
+- **La dimensione della finestra non cambia più** quando si mettono le spunte o
+  si cambia modello. Gli avvisi stanno in un riquadro di altezza fissa in fondo,
+  insieme alla corsa e alla dimensione stimata. Allargando la finestra si
+  allarga anche il contenuto.
+- Passando a un modello che non ha un certo dato e tornando indietro, le scelte
+  fatte restano. Anche giorni, intervallo e risoluzione.
+- Il codice della finestra è stato riscritto: 1000 righe in meno, con una sola
+  tabella che descrive i modelli.
+- Tolti i modelli **NAM**: NOAA li ha spenti il 3 novembre 2026.
+
+Difetti trovati e corretti con questa revisione:
+- ECMWF, corsa "Ultima": per circa due ore e mezza veniva chiesta una corsa non
+  ancora pubblicata, e il download non trovava niente. Con GFS succedeva nelle
+  prime ore della notte.
+- Isoterma 0 °C di GFS: si poteva scegliere ma non arrivava mai.
+- WW3: onda morta (swell) e onde di vento non arrivavano mai.
+- EWAM e CWAM: il periodo dell'onda morta e quello delle onde di vento erano
+  scaricati ma non comparivano sulla mappa.
+- ECMWF: l'altezza dei livelli in quota e l'umidità relativa a 2 m si potevano
+  scegliere ma non comparivano. L'umidità è calcolata da temperatura e punto di
+  rugiada, perché ECMWF non la fornisce.
+- Con diversi modelli il nome del file aveva l'ora del download e non quella
+  della corsa.
+- I passi oltre la fine della corsa non vengono più chiesti al server.
+- "Mostra i limiti dei modelli": aggiunti ICON-D2, ICON-2I e CWAM, corretto il
+  rettangolo di ICON-EU.
+
 ## Ritaglio sull'area selezionata
 I server di ICON, ICON-EU, ICON-D2, ICON-2I, ECMWF, EWAM e CWAM forniscono
 sempre tutto il dominio del modello: l'area scelta nella finestra di download
@@ -15,7 +60,7 @@ non aveva effetto.
   il file ritagliato si legge anche con altri programmi.
 - In fondo alla finestra compaiono la dimensione del download e quella del file
   ritagliato. L'avviso sulla memoria tiene conto del ritaglio.
-- Con gli altri modelli (GFS, NAM, WW3, Arpege, Arome) la casella è spenta,
+- Con gli altri modelli (GFS, WW3, Arpege, Arome) la casella è spenta,
   perché il server manda già solo l'area scelta.
 
 ## Dati nuovi di ICON-EU e ICON-2I

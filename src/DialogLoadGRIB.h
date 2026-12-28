@@ -25,7 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QLabel>
 #include <QSpinBox>
 #include <QCheckBox>
-#include <QRadioButton>
 #include <QComboBox>
 #include <QPushButton>
 #include <QProgressBar>
@@ -50,6 +49,7 @@ class DialogLoadGRIB : public DialogBoxBase
     public slots:
         void slotBtOK();
         void slotBtCancel();
+        void slotBtAvailability();
         void slotBtProxy();
         void slotBtApiKeys();
         void slotGribDataReceived(QString receivedFile, QString fileName);
@@ -59,12 +59,11 @@ class DialogLoadGRIB : public DialogBoxBase
         void slotGribMessage(const QString& msg);
         void slotGribStartLoadData();
         void slotAtmModelSettings();
-        void updateSourceNote ();
         void slotWaveModelSettings();
+        void slotPeriodChosen();
         void slotParameterUpdated();
         void slotAltitude_All ();
         void slotMoreData_All ();
-//        void slotFnmocWW3_All ();
         void slotFinished (int result);
         void slotAltSelections();
         void slotAltSkew();
@@ -93,96 +92,66 @@ class DialogLoadGRIB : public DialogBoxBase
         QComboBox *cbInterval;
         QComboBox *cbDays;
         QComboBox *cbRunCycle;
+        // The choices of the user, kept while a model without them is selected
+        QString    wantedResolution;
+        int        wantedInterval;
+        int        wantedDays;
 
-        QCheckBox *chkWind;
-        QCheckBox *chkPressure;
-        QCheckBox *chkRain;
-        QCheckBox *chkCloud;
-        QCheckBox *chkTemp;
-        QCheckBox *chkHumid;
-        QCheckBox *chkIsotherm0;
-//        QCheckBox *chkTempMin;
-//        QCheckBox *chkTempMax;
-        QCheckBox *chkSnowCateg;
-        QCheckBox *chkFrzRainCateg;
-        QCheckBox *chkSnowDepth;
-        QCheckBox *chkCAPEsfc;
-        QCheckBox *chkCINsfc;
-        QCheckBox *chkReflectivity;
-        QCheckBox *chkGUSTsfc;
-//        QCheckBox *chkSUNSDsfc;
-        
-        QCheckBox *chkAltitude_SkewT;
-        QCheckBox *chkAltitude_All;
-        QCheckBox *chkAltitude200;
-        QCheckBox *chkAltitude250;
-        QCheckBox *chkAltitude300;
-        QCheckBox *chkAltitude400;
-        QCheckBox *chkAltitude500;
-        QCheckBox *chkAltitude600;
-        QCheckBox *chkAltitude700;
-        QCheckBox *chkAltitude850;
-        QCheckBox *chkAltitude925;
-        QCheckBox *chkAltitude1000;
-        QList<QCheckBox *> altitudeBoxes;       // the ten above
-
-        // Tab "More data": what only some models have. The choice made is kept
-        // while a model without the data is selected.
-        struct MoreData
+        // The data that can be selected, a box for each
+        enum DataGroup { SURFACE, MORE, ALTITUDE, SOUNDING, WAVES };
+        struct DataBox
         {
-            QString    code;                    // see GribProvider::moreData
+            DataGroup  group;       // the tab
+            QString    code;
+            QString    setting;
             QCheckBox *box;
-            bool       wanted;
+            bool       wanted;      // the choice, as above
         };
-        QList<MoreData> moreData;
+        QList<DataBox> dataBoxes;
+        QCheckBox *chkAltitude_All;
         QCheckBox *chkMoreData_All;
-        
-//        QCheckBox *chkWindAll;
-        QCheckBox *chkWaveSig;
-//        QCheckBox *chkWaveMax;
-        QCheckBox *chkWaveSwell;
-        QCheckBox *chkWaveWind;
         
         QPushButton *btOK;
         QPushButton *btCancel;
+        QPushButton *btAvailability;
         QPushButton *btProxy;
         QPushButton *btApiKeys;
 
+        QLabel       *lbSummary;            // run, size and notes
         QProgressBar *progressBar;          // bytes of the file in flight
         QProgressBar *progressBarOverall;  // files done out of files total
-        QLabel       *labelMsg;
-        // Context note shown for models whose upstream throttles (ICON).
-        QLabel       *lblSourceNote;
+        QLabel       *labelMsg;             // what the download is doing
         
-        bool    serverIgnoresArea () const;
+        // Models chosen whose server always gives the whole domain
+        QStringList modelsIgnoringArea () const;
         QString cropSavedFile (QWidget *parent) const;
 
         QFrame *createFrameButtonsZone(QWidget *parent);
+        void createDataBoxes ();
+        QList<QCheckBox *> boxesOf (DataGroup group) const;
+        void uncheckGroup (DataGroup group);
         void resetProgressBars ();
         
-        QString atmosphericModel;
+        // Values of the window: see updateParameters()
+        QString atmosphericModel;           // "None" when there is none
         QString waveModel;
-        double   xmin,ymin,xmax,ymax,resolution;
+        double  xmin,ymin,xmax,ymax,resolution;
         int     interval,days;
         QString cycle;
         
-        bool    rain, cloud, pressure, wind, temp, humid, isotherm0;
-//        bool	tempMin, tempMax, snowDepth, snowCateg, frzRainCateg;
-        bool	snowDepth, snowCateg, frzRainCateg;
-        bool 	CAPEsfc, CINsfc;
-        bool 	reflectivity, GUSTsfc;
-//		bool 	SUNSDsfc;
-        
         void    updateParameters();
         GribRequestParams requestParams () const;
-        void    updateMoreData ();
+        void    fillChoices ();
+        void    updateDataBoxes ();
+        static QString runHourLabel (int hour);
+        QString describeRun (const QString &model) const;
+        QString shortRunNote (const QString &model) const;
+        void    updateSummary (const GribSizeEstimate &size);
+        void    readSettings ();
         void    saveParametersSettings ();
-        void    setWaveSelectors();
 
         void    addSeparator (QLayout *layout, char orientation);	// 'H' or 'V'
         QFrame *newSeparator (char orientation);	// 'H' or 'V'
-//        QString createStringParameters ();
-                
         void    closeEvent (QCloseEvent *event);
 };
 

@@ -43,8 +43,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //       <yyyymmddHH>0000-<step>h-oper-fc.grib2|.index
 //
 // Runs are 00/06/12/18Z. 00/12Z publish 3-hourly steps to +144 h then
-// 6-hourly to +360 h; 06/18Z stop at +144 h. Steps beyond a run's range
-// 404 and are skipped by the loader. Data are CCSDS-packed (GRIB2
+// 6-hourly to +360 h; 06/18Z stop at +144 h. Data are CCSDS-packed (GRIB2
 // template 5.42) and use ECMWF local parameter codes - both are handled
 // downstream (g2clib aecunpack, Grib2Record centre-98 mappings).
 //---------------------------------------------------------------------------
@@ -54,9 +53,13 @@ class EcmwfProvider : public GribProvider
         EcmwfProvider ();
 
         QString name () const override;
+        QStringList models () const override;
+        RunSchedule runSchedule (const QString& model) const override;
+        int lastForecastHour (const QString& model,
+                              const QDateTime& run) const override;
+        QString fileOfRun (const QString& model, const QDateTime& run,
+                           int hour) const override;
         QStringList buildUrls (const GribRequestParams& p) const override;
-        QString suggestedFileName (const GribRequestParams& p) const override;
-        QString waveModelFor (const GribRequestParams& p) const override;
         // Native unstructured grid / global index files: the upstream
         // product cannot be subset server-side, so a requested area is
         // ignored and the whole domain is delivered.
@@ -69,9 +72,6 @@ class EcmwfProvider : public GribProvider
                 const QByteArray& indexBody,
                 const GribRequestParams& p) const override;
 
-        static QStringList supportedModels ();
-        static bool supportsModel (const QString& model);
-
     private:
         struct Field
         {
@@ -80,9 +80,9 @@ class EcmwfProvider : public GribProvider
             QString levelist;  // hPa as string, "" for surface
         };
 
-        static int     modelLagHours ();
-        static QList<int> modelCycles ();
-        static QDateTime resolveRun (const QString& requested);
+        static QString filesOfRun (const QDateTime& run);
+        // Forecast hours of the request that the run publishes.
+        QList<int> forecastHours (const GribRequestParams& p) const;
         static QList<Field> fieldsFor (const GribRequestParams& p);
         // Mean size of a field in the files, which are compressed.
         static double bytesPerPoint (const Field& field);

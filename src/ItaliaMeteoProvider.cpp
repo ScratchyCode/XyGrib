@@ -41,56 +41,47 @@ QString ItaliaMeteoProvider::name () const
     return "ItaliaMeteo Open Data";
 }
 
-QStringList ItaliaMeteoProvider::supportedModels ()
+QStringList ItaliaMeteoProvider::models () const
 {
     return QStringList () << "ICON-2I";
 }
 
-bool ItaliaMeteoProvider::supportsModel (const QString& model)
+//---------------------------------------------------------------------------
+// ICON-2I runs 00/12 UTC and is complete about 1 h 45 min after that.
+//---------------------------------------------------------------------------
+RunSchedule ItaliaMeteoProvider::runSchedule (const QString& /*model*/) const
 {
-    return supportedModels ().contains (model);
+    return RunSchedule { { 0, 12 }, {}, 2 };
+}
+
+int ItaliaMeteoProvider::lastForecastHour (const QString& /*model*/,
+                                           const QDateTime& /*run*/) const
+{
+    return LAST_HOUR;
 }
 
 //---------------------------------------------------------------------------
-// ICON-2I runs 00/12 UTC and is normally published about 1 h 45 min to 2 h
-// after the nominal run time. Keep a two-hour lag so "Last" never points at
-// a run that the server has not finished publishing.
-//---------------------------------------------------------------------------
-QDateTime ItaliaMeteoProvider::resolveRun (const QString& requested)
+static QString fileUrl (const QDateTime& run, const QString& name,
+                        const QString& fileTag)
 {
-    const QDateTime now = QDateTime::currentDateTimeUtc ();
-    const QDateTime cutoff = now.addSecs (-2 * 3600);
-    const QList<int> cycles = QList<int> () << 0 << 12;
+    const QString stamp = run.toString ("yyyyMMddHH");
+    return "https://meteohub.agenziaitaliameteo.it/nwp/"
+           "ICON-2I_SURFACE_PRESSURE_LEVELS/" + stamp + "/" + name
+           + "/ICON_2I_SURFACE_PRESSURE_LEVELS_" + stamp + "_" + fileTag + ".grib";
+}
 
-    int want = -1;
-    if (requested != "last" && requested != "" && requested != "0") {
-        bool ok = false;
-        const int v = requested.toInt (&ok);
-        if (ok)
-            want = v;
-    }
-
-    for (int back = 0; back < 3; back++) {
-        const QDate day = cutoff.date ().addDays (-back);
-        for (int k = cycles.size () - 1; k >= 0; k--) {
-            const int h = cycles.at (k);
-            if (want >= 0 && h != want)
-                continue;
-            const QDateTime run (day, QTime (h, 0), QTimeZone::utc ());
-            if (run <= cutoff)
-                return run;
-        }
-    }
-
-    // Fallback: oldest cycle of the cutoff day.
-    return QDateTime (cutoff.date (), QTime (cycles.first (), 0),
-                      QTimeZone::utc ());
+// The files hold every hour: one of the first and one of the last published.
+QString ItaliaMeteoProvider::fileOfRun (const QString& /*model*/,
+                                        const QDateTime& run, int hour) const
+{
+    return hour == 0 ? fileUrl (run, "T_2M", "heightAboveGround-2")
+                     : fileUrl (run, "WW", "surface-0");
 }
 
 //---------------------------------------------------------------------------
 QStringList ItaliaMeteoProvider::moreData (const QString& model) const
 {
-    if (! supportsModel (model))
+    if (! models ().contains (model))
         return QStringList ();
     return QStringList () << "weather" << "cloudlayers" << "dew" << "tground"
                           << "snowlimit" << "snowfall" << "graupel"
@@ -307,47 +298,22 @@ QByteArray ItaliaMeteoProvider::selectMessages (const QByteArray& body,
 QStringList ItaliaMeteoProvider::buildUrls (const GribRequestParams& p) const
 {
     QStringList urls;
-    if (! supportsModel (p.model))
+    if (! models ().contains (p.model))
         return urls;
 
     const QList<ParamSpec> params = paramsFor (p);
     if (params.isEmpty ())
         return urls;
 
-    const QString stamp = resolveRun (p.cycle).toString ("yyyyMMddHH");
-    const QString base = "https://meteohub.agenziaitaliameteo.it/nwp/"
-                         "ICON-2I_SURFACE_PRESSURE_LEVELS/" + stamp + "/";
-
+    const QDateTime runTime = run (p.model, p.cycle);
     QSet<QString> seen;
     for (int i = 0; i < params.size (); i++) {
         const ParamSpec& s = params.at (i);
-        const QString url = base + s.name + "/"
-                "ICON_2I_SURFACE_PRESSURE_LEVELS_" + stamp + "_"
-                + s.fileTag + ".grib";
+        const QString url = fileUrl (runTime, s.name, s.fileTag);
         if (seen.contains (url))
             continue;
         seen.insert (url);
         urls << url;
     }
     return urls;
-}
-
-//---------------------------------------------------------------------------
-QString ItaliaMeteoProvider::suggestedFileName (const GribRequestParams& p) const
-{
-    const QString stamp = QDateTime::currentDateTimeUtc ().toString ("yyyyMMdd_hh");
-    QString tag = p.model;
-    if (p.waveModel != "None" && p.waveModel != "")
-        tag += "_" + p.waveModel;
-    tag.replace (" ", "_");
-    return QString ("%1_%2_%3d.grb").arg (tag).arg (stamp).arg (p.days);
-}
-
-//---------------------------------------------------------------------------
-QString ItaliaMeteoProvider::waveModelFor (const GribRequestParams& p) const
-{
-    if (p.waveModel != "None" && p.waveModel != ""
-        && NoaaNomadsProvider::supportedWaveModels ().contains (p.waveModel))
-        return p.waveModel;
-    return QString ();
 }

@@ -470,10 +470,10 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     cbModelRect->addItem("Arome 0.025°");
     cbModelRect->addItem("ICON-EU Nest");
     cbModelRect->addItem("Arpege-EU Nest");
-    cbModelRect->addItem("NAM CONUS");
-    cbModelRect->addItem("NAM CACBN");
-    cbModelRect->addItem("NAM PACIFIC");
+    cbModelRect->addItem("ICON-D2");
+    cbModelRect->addItem("ICON-2I");
     cbModelRect->addItem("EWAM");
+    cbModelRect->addItem("CWAM");
 
     acPanToggle = addActionCheck(nullptr,
                             tr("Toggle click to pan"), "", tr("Toggle click to pan"), Util::pathIcon("cursor-openhand"));

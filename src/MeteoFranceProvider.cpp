@@ -20,16 +20,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "Util.h"
 
+#include <QCoreApplication>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTime>
 #include <QTimeZone>
 #include <QUrl>
 
-//---------------------------------------------------------------------------
-// Météo-France publishes the latest runs in real time; the deterministic
-// models are a few hours behind the nominal run time.
-//---------------------------------------------------------------------------
 namespace {
 const char* const kApiKeySetting = "mfApiKey";
 }
@@ -45,15 +42,9 @@ QString MeteoFranceProvider::name () const
 }
 
 //---------------------------------------------------------------------------
-QStringList MeteoFranceProvider::supportedModels ()
+QStringList MeteoFranceProvider::models () const
 {
     return QStringList () << "Arpege" << "Arpege-EU" << "Arome 0.025°";
-}
-
-//---------------------------------------------------------------------------
-bool MeteoFranceProvider::supportsModel (const QString& model)
-{
-    return supportedModels ().contains (model);
 }
 
 //---------------------------------------------------------------------------
@@ -63,15 +54,13 @@ QString MeteoFranceProvider::apiKey ()
 }
 
 //---------------------------------------------------------------------------
-QString MeteoFranceProvider::unavailableReason (const GribRequestParams& p) const
+QString MeteoFranceProvider::unavailableReason (const QString& model) const
 {
-    if (! supportsModel (p.model))
-        return QString ();
-    if (apiKey ().isEmpty ())
-        return QString::fromUtf8 (
+    if (models ().contains (model) && apiKey ().isEmpty ())
+        return QCoreApplication::translate ("MeteoFranceProvider",
                 "Météo-France models need a free API key: register on "
                 "portail-api.meteofrance.fr, subscribe to the model APIs and "
-                "paste the key in the download dialog's 'API keys' button.");
+                "paste the key in the window of the button \"API keys...\".");
     return QString ();
 }
 
@@ -97,17 +86,17 @@ QString MeteoFranceProvider::wcsBaseUrl (const QString& model)
 }
 
 //---------------------------------------------------------------------------
-int MeteoFranceProvider::modelLagHours ()
-{
-    return 3;
-}
-
-//---------------------------------------------------------------------------
-QList<int> MeteoFranceProvider::modelCycles (const QString& model)
+RunSchedule MeteoFranceProvider::runSchedule (const QString& model) const
 {
     if (model == "Arpege")
-        return QList<int> () << 0 << 12;
-    return QList<int> () << 0 << 6 << 12 << 18;
+        return RunSchedule { { 0, 12 }, {}, 3 };
+    return RunSchedule { { 0, 6, 12, 18 }, {}, 3 };
+}
+
+int MeteoFranceProvider::lastForecastHour (const QString& /*model*/,
+                                           const QDateTime& /*run*/) const
+{
+    return 0;       // it changes with the model and the run
 }
 
 //---------------------------------------------------------------------------
@@ -193,24 +182,56 @@ QStringList MeteoFranceProvider::buildUrls (const GribRequestParams& p) const
 }
 
 //---------------------------------------------------------------------------
-QStringList MeteoFranceProvider::buildIndexUrls (const GribRequestParams& p) const
+QString MeteoFranceProvider::runCatalogueUrl (const QString& model) const
 {
-    QStringList urls;
-    if (! supportsModel (p.model))
-        return urls;
-    if (apiKey ().isEmpty () || fieldsFor (p).isEmpty ())
-        return urls;
-    urls << wcsBaseUrl (p.model)
+    return wcsBaseUrl (model)
             + "/GetCapabilities?service=WCS&version=2.0.1&language=eng"
             + "&apikey=" + QString::fromLatin1 (
                   QUrl::toPercentEncoding (apiKey ()));
+}
+
+QStringList MeteoFranceProvider::buildIndexUrls (const GribRequestParams& p) const
+{
+    QStringList urls;
+    if (! models ().contains (p.model))
+        return urls;
+    if (apiKey ().isEmpty () || fieldsFor (p).isEmpty ())
+        return urls;
+    urls << runCatalogueUrl (p.model);
     return urls;
 }
 
 //---------------------------------------------------------------------------
+// Coverage ids look like  PARAM__LEVELTYPE___YYYY-MM-DDThh.mm.ssZ
+//---------------------------------------------------------------------------
+static const QRegularExpression& coverageId ()
+{
+    static const QRegularExpression id (
+            "([A-Z][A-Z0-9_]*__[A-Z0-9_]+___"
+            "(\\d{4}-\\d{2}-\\d{2}T\\d{2}\\.\\d{2}\\.\\d{2})Z)");
+    return id;
+}
+
+QList<QDateTime> MeteoFranceProvider::runsInCatalogue (const QByteArray& body) const
+{
+    QSet<QString> stamps;
+    auto it = coverageId ().globalMatch (QString::fromUtf8 (body));
+    while (it.hasNext ())
+        stamps.insert (it.next ().captured (2));
+    QList<QDateTime> runs;
+    for (const QString& stamp : stamps) {
+        const QDate day = QDate::fromString (stamp.left (10), "yyyy-MM-dd");
+        const QTime clock = QTime::fromString (stamp.mid (11), "hh.mm.ss");
+        if (day.isValid () && clock.isValid ())
+            runs << QDateTime (day, clock, QTimeZone::utc ());
+    }
+    return runs;
+}
+
+//---------------------------------------------------------------------------
 // Scan the WCS catalogue for coverage ids, pick the newest run that fits
-// the requested cycle and publication lag, and emit one GetCoverage URL
-// per (matched field, forecast step).
+// the requested cycle, and emit one GetCoverage URL per (matched field,
+// forecast step).
 //---------------------------------------------------------------------------
 QList<GribRangeTask> MeteoFranceProvider::expandIndex (const QString& indexUrl,
         const QByteArray& indexBody,
@@ -218,67 +239,27 @@ QList<GribRangeTask> MeteoFranceProvider::expandIndex (const QString& indexUrl,
 {
     QList<GribRangeTask> tasks;
     Q_UNUSED (indexUrl);
-    if (! supportsModel (p.model) || apiKey ().isEmpty ())
+    if (! models ().contains (p.model) || apiKey ().isEmpty ())
         return tasks;
 
     const QList<FieldSpec> fields = fieldsFor (p);
     if (fields.isEmpty ())
         return tasks;
 
-    // Coverage ids look like  PARAM__LEVELTYPE___YYYY-MM-DDThh.mm.ssZ
-    static const QRegularExpression idRe (
-            "([A-Z][A-Z0-9_]*__[A-Z0-9_]+___"
-            "(\\d{4}-\\d{2}-\\d{2}T\\d{2}\\.\\d{2}\\.\\d{2})Z)");
+    ModelRuns::storeListed (*this, p.model, runsInCatalogue (indexBody));
+    const QDateTime chosenRun = run (p.model, p.cycle);
+    const QString end = chosenRun.toString ("'___'yyyy-MM-dd'T'HH.mm.ss'Z'");
+
     QSet<QString> seenIds;      // dedupe across specs/steps
-    const QDateTime now = QDateTime::currentDateTimeUtc ();
-    const QDateTime cutoff = now.addSecs (-3600 * modelLagHours ());
-    const QList<int> cycles = modelCycles (p.model);
-
-    int want = -1;
-    if (p.cycle != "last" && ! p.cycle.isEmpty () && p.cycle != "0") {
-        bool ok = false;
-        const int v = p.cycle.toInt (&ok);
-        if (ok)
-            want = v;
-    }
-
-    // First pass: collect every id for the chosen run.
-    QString chosenRun;                       // dots format, as in the ids
-    QDateTime chosenRunDt;
-    auto it = idRe.globalMatch (QString::fromUtf8 (indexBody));
-    while (it.hasNext ()) {
-        const QRegularExpressionMatch m = it.next ();
-        const QString ts  = m.captured (2);
-        // Ids carry the run as YYYY-MM-DDThh.mm.ssZ; build it as UTC.
-        const QDate day = QDate::fromString (ts.left (10), "yyyy-MM-dd");
-        const QTime clock = QTime::fromString (ts.mid (11), "hh.mm.ss");
-        if (! day.isValid () || ! clock.isValid ())
-            continue;
-        const QDateTime dt (day, clock, QTimeZone::utc ());
-        if (dt > cutoff)
-            continue;
-        if (cycles.contains (dt.time ().hour ())
-            && (want < 0 || dt.time ().hour () == want)) {
-            if (! chosenRunDt.isValid () || dt > chosenRunDt) {
-                chosenRunDt = dt;
-                chosenRun   = ts;
-            }
-        }
-    }
-    if (chosenRun.isEmpty ())
-        return tasks;   // nothing published for this cycle yet
-
-    // The catalogue may list each id once per run; keep only chosenRun.
     QSet<QString> runIds;
-    it = idRe.globalMatch (QString::fromUtf8 (indexBody));
+    auto it = coverageId ().globalMatch (QString::fromUtf8 (indexBody));
     while (it.hasNext ()) {
-        const QRegularExpressionMatch m = it.next ();
-        const QString id = m.captured (1);
-        if (id.endsWith ("___" + chosenRun + "Z"))
+        const QString id = it.next ().captured (1);
+        if (id.endsWith (end))
             runIds.insert (id);
     }
     if (runIds.isEmpty ())
-        return tasks;
+        return tasks;           // nothing published for this cycle yet
 
     const int maxHour = p.days * 24;
     int step = (p.interval > 0) ? p.interval : 3;
@@ -302,7 +283,7 @@ QList<GribRangeTask> MeteoFranceProvider::expandIndex (const QString& indexUrl,
             if (! ok) continue;
 
             for (int h = 0; h <= maxHour; h += step) {
-                const QDateTime valid = chosenRunDt.addSecs (h * 3600);
+                const QDateTime valid = chosenRun.addSecs (h * 3600);
                 QString url = base
                         + "/GetCoverage?service=WCS&version=2.0.1"
                         + "&coverageid=" + id
@@ -328,22 +309,4 @@ QList<GribRangeTask> MeteoFranceProvider::expandIndex (const QString& indexUrl,
         }
     }
     return tasks;
-}
-
-//---------------------------------------------------------------------------
-QString MeteoFranceProvider::suggestedFileName (const GribRequestParams& p) const
-{
-    QString tag = p.model;
-    tag.replace (" ", "_");
-    tag.remove (QChar (0xB0));   // degree sign is unfriendly in file names
-    return QString ("%1_%2_%3d.grb")
-            .arg (tag, QDateTime::currentDateTimeUtc ().toString ("yyyyMMdd_hh"))
-            .arg (p.days);
-}
-
-//---------------------------------------------------------------------------
-QString MeteoFranceProvider::waveModelFor (const GribRequestParams& p) const
-{
-    Q_UNUSED (p);
-    return QString ();
 }

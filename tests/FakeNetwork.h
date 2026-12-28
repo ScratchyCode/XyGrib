@@ -1,6 +1,7 @@
 #ifndef FAKENETWORK_H
 #define FAKENETWORK_H
 
+#include <QDateTime>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QTimer>
@@ -13,9 +14,12 @@ class FakeReply : public QNetworkReply
     public:
         // cut: the connection is lost before the end of the body
         FakeReply (const QNetworkRequest &request, int status,
-                   const QByteArray &body, QObject *parent, bool cut = false)
+                   const QByteArray &body, QObject *parent, bool cut = false,
+                   const QDateTime &modified = QDateTime ())
             : QNetworkReply (parent), body (body)
         {
+            if (modified.isValid ())
+                setHeader (QNetworkRequest::LastModifiedHeader, modified);
             setRequest (request);
             setUrl (request.url ());
             setAttribute (QNetworkRequest::HttpStatusCodeAttribute, status);
@@ -56,13 +60,27 @@ class FakeNetwork : public QNetworkAccessManager
     public:
         std::map<QString, QByteArray> files;    // part of the address, contents
         QStringList asked;
+        // The answers to those who ask only for the headers: part of the
+        // address, and when the file was written.
+        std::map<QString, QDateTime> dates;
+        QStringList headersAsked;
+        int statusOfMissing = 404;
         int cuts = 0;       // how many of the next files are incomplete
 
     protected:
-        QNetworkReply * createRequest (Operation, const QNetworkRequest &request,
+        QNetworkReply * createRequest (Operation operation,
+                                       const QNetworkRequest &request,
                                        QIODevice *) override
         {
             const QString url = request.url ().toString ();
+            if (operation == HeadOperation) {
+                headersAsked << url;
+                for (const auto &date : dates)
+                    if (url.contains (date.first))
+                        return new FakeReply (request, 200, "", this, false,
+                                              date.second);
+                return new FakeReply (request, statusOfMissing, "", this);
+            }
             asked << url;
             for (const auto &file : files)
                 if (url.contains (file.first)) {

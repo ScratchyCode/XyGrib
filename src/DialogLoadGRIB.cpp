@@ -23,36 +23,75 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <filesystem>
 
 #include <QFileInfo>
+#include <QLocale>
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QSaveFile>
+#include <QScreen>
+#include <QScrollArea>
 #include <QTabWidget>
 
+#include "DialogApiKeys.h"
+#include "DialogAvailability.h"
 #include "DialogLoadGRIB.h"
 #include "DialogProxy.h"
-#include "DialogApiKeys.h"
 #include "GribCropper.h"
 #include "Util.h"
 
 DialogLoadGRIB *globalDial;
 
-// Tab "More data", in this order. Codes: see GribProvider::moreData().
-static const struct { const char *code; const char *label; } moreDataLabels [] = {
-    { "weather",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Weather type") },
-    { "cloudlayers", QT_TRANSLATE_NOOP("DialogLoadGRIB", "Low, middle and high clouds") },
-    { "ceiling",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Cloud ceiling") },
-    { "dew",         QT_TRANSLATE_NOOP("DialogLoadGRIB", "Dew point (2 m)") },
-    { "tminmax",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Minimum and maximum temperature") },
-    { "tground",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Surface temperature") },
-    { "sun",         QT_TRANSLATE_NOOP("DialogLoadGRIB", "Solar radiation") },
-    { "snowlimit",   QT_TRANSLATE_NOOP("DialogLoadGRIB", "Snow limit") },
-    { "snowfall",    QT_TRANSLATE_NOOP("DialogLoadGRIB", "Snowfall (water)") },
-    { "graupel",     QT_TRANSLATE_NOOP("DialogLoadGRIB", "Snow pellets (water)") },
-    { "lightning",   QT_TRANSLATE_NOOP("DialogLoadGRIB", "Lightning potential") },
-    { "supercell",   QT_TRANSLATE_NOOP("DialogLoadGRIB", "Supercells (index, updraft helicity)") },
-    { "shear",       QT_TRANSLATE_NOOP("DialogLoadGRIB", "Wind shear (0-6 km)") },
-    { "vapour",      QT_TRANSLATE_NOOP("DialogLoadGRIB", "Water vapour (column)") },
+//-------------------------------------------------------------------------------
+// What the window offers for each model. The data are the codes of the boxes
+// (see createDataBoxes), and the runs are asked to the provider.
+//-------------------------------------------------------------------------------
+struct ModelChoices
+{
+    const char *model;
+    const char *resolutions;
+    int         days;
+    const char *intervals;      // hours
+    const char *data;
 };
+static const ModelChoices modelChoices [] = {
+    { "GFS",          "0.25 0.5 1.0", 10, "3 6 12",
+        "W G P T I c i r C H R s S Z 925 850 700 600 500 400 300 200 skewt" },
+    { "ICON",         "0.125",        10, "3 6 12",
+        "W G P T I c C H R S 850 700 500 300 skewt" },
+    { "Arpege",       "0.25",          4, "3 6 12",
+        "W G P T c C H R 925 850 700 600 500 400 300 200 skewt" },
+    { "ECMWF",        "0.25",         10, "3 6 12 24",
+        "W G P T c C H R S 925 850 700 600 500 400 300 200 skewt" },
+    { "ICON-EU",      "0.06",          5, "1 3 6 12",
+        "W G P T I c i C H R S 1000 925 850 700 600 500 400 300 250 200 skewt" },
+    { "Arpege-EU",    "0.1",           3, "1 3 6 12", "W G P T C H R" },
+    { "Arome 0.025°", "0.025",         2, "1 3 6 12", "W G P T C H R" },
+    // no 925 hPa level: 850 jumps to 950
+    { "ICON-D2",      "0.02",          2, "1 3 6 12",
+        "W G P T c C H R S 850 700 600 500 400 300 200 skewt" },
+    { "ICON-2I",      "0.025",         3, "1 3 6",
+        "W G P T I c i C H R S 1000 925 850 700 500 250 skewt" },
+    { "WW3",          "0.25",          8, "3 6 12", "sea swell windwaves" },
+    { "EWAM",         "0.05",          4, "3 6 12", "sea swell windwaves" },
+    { "CWAM",         "0.01",          3, "3 6 12", "sea swell windwaves" },
+};
+
+static const ModelChoices * choicesFor (const QString &model)
+{
+    for (const ModelChoices &choices : modelChoices)
+        if (model == QString::fromUtf8 (choices.model))
+            return &choices;
+    return nullptr;
+}
+
+// Lines of the summary: enough for the usual requests, and the least there are
+// on a small screen.
+static const int SUMMARY_LINES = 8;
+static const int SUMMARY_MIN_LINES = 5;
+
+static QStringList wordsOf (const char *text)
+{
+    return QString::fromUtf8 (text).split (' ', Qt::SkipEmptyParts);
+}
 
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *parent,
@@ -60,11 +99,9 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
 {
     if (!globalDial)
     {
-        qDebug() << "creating first globalDial";
         globalDial = new DialogLoadGRIB(netManager,parent);
-        globalDial->slotAtmModelSettings();
-        globalDial->slotWaveModelSettings();
     }
+    globalDial->networkManager = netManager;
     globalDial->setZone (x0, y0, x1, y1);
     globalDial->savedFileName = "";     // of the previous download
     globalDial->exec ();
@@ -109,142 +146,109 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
     wholeDomain = false;
     setWindowTitle(tr("Download - GRIB"));
     loadInProgress = false;
-    QFrame * frameButtonsZone = createFrameButtonsZone(this);
-
-    rain  = true;
-    cloud = true;
-    pressure = true;
-    wind  = true;
-    temp  = true;
-    humid = true;
-    isotherm0 = true;
-//    tempMin = true;
-//    tempMax = true;
-    snowDepth = true;
-    snowCateg = true;
-    CAPEsfc = true;
-    CINsfc = true;
-    reflectivity = true;
-    GUSTsfc = true;
-//    SUNSDsfc = false;
 
     QGridLayout  *lay = new QGridLayout(this);
     assert(lay);
-    lay->addWidget( frameButtonsZone,1,0, Qt::AlignLeft);
+    lay->addWidget (createFrameButtonsZone(this), 0, 0);
     connect(this, SIGNAL(finished(int)), this, SLOT(slotFinished(int)));
 
     connect(btCancel, SIGNAL(clicked()), this, SLOT(slotBtCancel()));
     connect(btOK, SIGNAL(clicked()), this, SLOT(slotBtOK()));
+    connect(btAvailability, SIGNAL(clicked()), this, SLOT(slotBtAvailability()));
     connect(btProxy, SIGNAL(clicked()), this, SLOT(slotBtProxy()));
     connect(btApiKeys, SIGNAL(clicked()), this, SLOT(slotBtApiKeys()));
 
     //------------------------------------------------------
-    connect(sbNorth, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
-    connect(sbSouth, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
-    connect(sbWest, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
-    connect(sbEast, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
+    for (QDoubleSpinBox *box : { sbNorth, sbSouth, sbWest, sbEast })
+        connect(box, SIGNAL(valueChanged(double)), this,  SLOT(slotParameterUpdated()));
     connect(chkCrop, SIGNAL(stateChanged(int)), this,  SLOT(slotParameterUpdated()));
 
     connect(cbModel, SIGNAL(activated(int)), this,  SLOT(slotAtmModelSettings()));
     connect(cbWvModel, SIGNAL(activated(int)), this,  SLOT(slotWaveModelSettings()));
 
-    connect(cbResolution, SIGNAL(activated(int)), this,  SLOT(slotParameterUpdated()));
-    connect(cbInterval, SIGNAL(activated(int)), this,  SLOT(slotParameterUpdated()));
-    connect(cbDays, SIGNAL(activated(int)), this,  SLOT(slotParameterUpdated()));
+    for (QComboBox *box : { cbResolution, cbInterval, cbDays })
+        connect(box, SIGNAL(activated(int)), this,  SLOT(slotPeriodChosen()));
     connect(cbRunCycle, SIGNAL(activated(int)), this,  SLOT(slotParameterUpdated()));
-    
-    connect(chkWind, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
-    connect(chkPressure, SIGNAL(stateChanged(int)), this,  SLOT(slotParameterUpdated()));
-    connect(chkRain, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
-    connect(chkCloud, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
-    connect(chkTemp, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
-    connect(chkHumid, SIGNAL(stateChanged(int)), 	this,  SLOT(slotParameterUpdated()));
-    connect(chkIsotherm0, SIGNAL(stateChanged(int)), this,  SLOT(slotParameterUpdated()));
-                
-//    connect(chkTempMin, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-//    connect(chkTempMax, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    connect(chkSnowCateg, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    connect(chkFrzRainCateg, SIGNAL(stateChanged(int)), this, SLOT(slotParameterUpdated()));
-    connect(chkSnowDepth, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    connect(chkCAPEsfc, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    connect(chkCINsfc, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    connect(chkReflectivity, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    connect(chkGUSTsfc, SIGNAL(stateChanged(int)), 	this, SLOT(slotParameterUpdated()));
-    
-    connect(chkAltitude_All, SIGNAL(clicked()), this, SLOT(slotAltitude_All()));
-    for (QCheckBox *box : altitudeBoxes)
-        connect(box, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
-    connect(chkAltitude_SkewT, SIGNAL(stateChanged(int)), this, SLOT(slotAltSkew()));
 
+    for (const DataBox &data : dataBoxes) {
+        if (data.group == ALTITUDE)
+            connect(data.box, SIGNAL(stateChanged(int)), this, SLOT(slotAltSelections()));
+        else if (data.group == SOUNDING)
+            connect(data.box, SIGNAL(stateChanged(int)), this, SLOT(slotAltSkew()));
+        else
+            connect(data.box, SIGNAL(stateChanged(int)), this, SLOT(slotParameterUpdated()));
+    }
+    connect(chkAltitude_All, SIGNAL(clicked()), this, SLOT(slotAltitude_All()));
     connect(chkMoreData_All, SIGNAL(clicked()), this, SLOT(slotMoreData_All()));
-    for (const MoreData &data : moreData)
-        connect(data.box, SIGNAL(stateChanged(int)), this, SLOT(slotParameterUpdated()));
-    
-    connect(chkWaveSig, SIGNAL(stateChanged(int)),this, SLOT(slotParameterUpdated()));
-    connect(chkWaveSwell, SIGNAL(stateChanged(int)),this, SLOT(slotParameterUpdated()));
-    connect(chkWaveWind, SIGNAL(stateChanged(int)),this, SLOT(slotParameterUpdated()));
+
+    slotAtmModelSettings ();
+
+    int height = sizeHint ().height () + lbSummary->fontMetrics ().lineSpacing ()
+                                            * (SUMMARY_LINES - SUMMARY_MIN_LINES);
+    height = qMin (height, screen ()->availableGeometry ().height () - 40);
+    resize (sizeHint ().width (), height);
+}
+//-------------------------------------------------------------------------------
+DialogLoadGRIB::~DialogLoadGRIB() = default;
+
+//-------------------------------------------------------------------------------
+QList<QCheckBox *> DialogLoadGRIB::boxesOf (DataGroup group) const
+{
+    QList<QCheckBox *> boxes;
+    for (const DataBox &data : dataBoxes)
+        if (data.group == group)
+            boxes << data.box;
+    return boxes;
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotAltitude_All ()
 {
     const bool check = chkAltitude_All->isChecked ();
-    for (QCheckBox *box : altitudeBoxes)
+    for (QCheckBox *box : boxesOf (ALTITUDE))
         box->setChecked (check && box->isEnabled ());
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotMoreData_All ()
 {
     const bool check = chkMoreData_All->isChecked ();
-    for (const MoreData &data : moreData)
-        data.box->setChecked (check && data.box->isEnabled ());
+    for (QCheckBox *box : boxesOf (MORE))
+        box->setChecked (check && box->isEnabled ());
 }
 //-------------------------------------------------------------------------------
-// Offers the data of the selected model, with the choice made for them before.
-void DialogLoadGRIB::updateMoreData ()
+// The altitude levels and the sounding exclude each other.
+void DialogLoadGRIB::uncheckGroup (DataGroup group)
 {
-    const QStringList available = FileLoaderGRIB::moreData (cbModel->currentText ());
-    for (MoreData &data : moreData) {
-        if (data.box->isEnabled ())
-            data.wanted = data.box->isChecked ();
-        const bool enable = available.contains (data.code);
-        const bool wanted = data.wanted;
-        data.box->setEnabled (enable);
-        data.box->setChecked (enable && wanted);
-    }
-    chkMoreData_All->setEnabled (! available.isEmpty ());
+    for (DataBox &data : dataBoxes)
+        if (data.group == group) {
+            data.wanted = false;
+            data.box->setChecked (false);
+        }
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotAltSelections()
-// individual altitude selection boxes need to be mutually exclusive
-// with skewt selection box
 {
-    for (QCheckBox *box : altitudeBoxes) {
-        if (box->isChecked())
-            chkAltitude_SkewT->setChecked(false);
-    }
+    for (QCheckBox *box : boxesOf (ALTITUDE))
+        if (box->isChecked()) {
+            uncheckGroup (SOUNDING);
+            break;
+        }
     slotParameterUpdated();
-
 }
 void DialogLoadGRIB::slotAltSkew()
-// individual altitude selection boxes need to be mutually exclusive
-// with skewt selection box
 {
-    if (chkAltitude_SkewT->isChecked())
-    {
-        for (QCheckBox *box : altitudeBoxes)
-            box->setChecked(false);
-    }
+    for (QCheckBox *box : boxesOf (SOUNDING))
+        if (box->isChecked())
+            uncheckGroup (ALTITUDE);
     slotParameterUpdated();
-
 }
 
 //-------------------------------------------------------------------------------
-DialogLoadGRIB::~DialogLoadGRIB() = default;
-
-//----------------------------------------------------
+// The state of the download, on one line. The whole text is in the tooltip.
 void DialogLoadGRIB::slotGribMessage(const QString& msg)
 {
-    labelMsg->setText(msg);
+    labelMsg->setText (labelMsg->fontMetrics ().elidedText (msg, Qt::ElideRight,
+                                                            labelMsg->width ()));
+    labelMsg->setToolTip (msg);
 }
 
 //----------------------------------------------------
@@ -390,8 +394,10 @@ void DialogLoadGRIB::endDownload ()
 {
     loadInProgress = false;
     btCancel->setText(tr("Cancel"));
-    btOK->setEnabled(true);
+    btAvailability->setEnabled(true);
     resetProgressBars();
+    slotGribMessage("");
+    slotParameterUpdated();
 }
 
 //----------------------------------------------------
@@ -400,13 +406,11 @@ void DialogLoadGRIB::slotGribLoadError (const QString& error)
     setCursor(oldcursor);
     if (! loadInProgress)
         return;
-    QString s;
     QMessageBox::critical (this,
                     tr("Error"),
                     tr("Error: ") + error );
     
     endDownload ();
-    labelMsg->setText("");
 }
 
 //----------------------------------------------------
@@ -464,53 +468,54 @@ void DialogLoadGRIB::saveParametersSettings ()
     QHash <QString, QVariant> h;
 
     h.insert("downloadCropToArea", chkCrop->isChecked());
-    h.insert("downloadIndModel", cbModel->currentIndex());
-    h.insert("downloadIndWaveModel", cbWvModel->currentIndex());
-
-    h.insert("downloadIndResolution", cbResolution->currentIndex());
-    h.insert("downloadIndInterval",  cbInterval->currentIndex());
-    h.insert("downloadIndNbDays",  cbDays->currentIndex());
-    h.insert("downloadRunCycle",  cbRunCycle->itemData(cbRunCycle->currentIndex()));
-    
-    h.insert("downloadWind",  wind);
-    h.insert("downloadPressure", pressure);
-    h.insert("downloadRain",  rain);
-    h.insert("downloadCloud", cloud);
-    h.insert("downloadTemp",  temp);
-    h.insert("downloadHumid", humid);
-    h.insert("downloadIsotherm0", isotherm0);
-    
-//	Util::setSetting("downloadTempMin",  tempMin);
-//	Util::setSetting("downloadTempMax",  tempMax);
-    h.insert("downloadSnowDepth", snowDepth);
-    h.insert("downloadSnowCateg", snowCateg);
-    h.insert("downloadFrzRainCateg", frzRainCateg);
-    h.insert("downloadCAPEsfc", CAPEsfc);
-    h.insert("downloadCINsfc", CINsfc);
-    h.insert("downloadReflectivity", reflectivity);
-    h.insert("downloadGUSTsfc", GUSTsfc);
-//	Util::setSetting("downloadSUNSDsfc", SUNSDsfc);
-    
-    h.insert("downloadAltitudeData200",  chkAltitude200->isChecked());
-    h.insert("downloadAltitudeData250",  chkAltitude250->isChecked());
-    h.insert("downloadAltitudeData300",  chkAltitude300->isChecked());
-    h.insert("downloadAltitudeData400",  chkAltitude400->isChecked());
-    h.insert("downloadAltitudeData500",  chkAltitude500->isChecked());
-    h.insert("downloadAltitudeData600",  chkAltitude600->isChecked());
-    h.insert("downloadAltitudeData700",  chkAltitude700->isChecked());
-    h.insert("downloadAltitudeData850",  chkAltitude850->isChecked());
-    h.insert("downloadAltitudeData925",  chkAltitude925->isChecked());
-    h.insert("downloadAltitudeData1000",  chkAltitude1000->isChecked());
-    h.insert("downloadSkewtData",  chkAltitude_SkewT->isChecked());
-
-    for (const MoreData &data : moreData)
-        h.insert("downloadMore_"+data.code,
-                 data.box->isEnabled() ? data.box->isChecked() : data.wanted);
-    
-    h.insert("downoadWaveSig",  chkWaveSig->isChecked());
-    h.insert("downloadWaveSwell",  chkWaveSwell->isChecked());
-    h.insert("downloadWaveWind",  chkWaveWind->isChecked());
+    h.insert("downloadModel", atmosphericModel);
+    h.insert("downloadWaveModel", waveModel);
+    h.insert("downloadResolution", wantedResolution);
+    h.insert("downloadInterval", wantedInterval);
+    h.insert("downloadDays", wantedDays);
+    for (const DataBox &data : dataBoxes)
+        h.insert (data.setting, data.box->isEnabled() ? data.box->isChecked()
+                                                      : data.wanted);
     Util::setSettings(h);
+}
+//-------------------------------------------------------------------------------
+// The choices of the last time. They were saved as positions in the lists,
+// which change with the models: read once, if there is nothing newer.
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::readSettings ()
+{
+    const QStringList oldModels { "None", "GFS", "ICON", "Arpege", "ECMWF",
+            "NAM CONUS", "NAM CACBN", "NAM PACIFIC", "ICON-EU", "Arpege-EU",
+            "Arome 0.025°", "ICON-D2", "ICON-2I" };
+    const QStringList oldWaveModels { "None", "WW3", "EWAM", "CWAM" };
+    const auto oldChoice = [] (const char *setting, int defaultChoice,
+                               const QStringList &list) {
+        return list.value (Util::getSetting (setting, defaultChoice).toInt (),
+                           list.last ());
+    };
+    QString model = Util::getSetting ("downloadModel", "").toString ();
+    if (model == "")
+        model = oldChoice ("downloadIndModel", 0, oldModels);
+    cbModel->setCurrentIndex (qMax (0, cbModel->findText (model)));
+    model = Util::getSetting ("downloadWaveModel", "").toString ();
+    if (model == "")
+        model = oldChoice ("downloadIndWaveModel", 0, oldWaveModels);
+    cbWvModel->setCurrentIndex (qMax (0, cbWvModel->findText (model)));
+
+    const ModelChoices *choices = choicesFor (cbModel->currentText ());
+    if (! choices)
+        choices = &modelChoices [0];
+    wantedResolution = Util::getSetting ("downloadResolution", "").toString ();
+    if (wantedResolution == "")
+        wantedResolution = oldChoice ("downloadIndResolution", 0,
+                                      wordsOf (choices->resolutions));
+    wantedInterval = Util::getSetting ("downloadInterval", 0).toInt ();
+    if (wantedInterval <= 0)
+        wantedInterval = oldChoice ("downloadIndInterval", 0,
+                                    wordsOf (choices->intervals)).toInt ();
+    wantedDays = Util::getSetting ("downloadDays", 0).toInt ();
+    if (wantedDays <= 0)
+        wantedDays = Util::getSetting ("downloadIndNbDays", 7).toInt () + 1;
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::updateParameters ()
@@ -524,8 +529,6 @@ void DialogLoadGRIB::updateParameters ()
     xmin = l.toDouble(sbWest->cleanText());
     xmax = l.toDouble(sbEast->cleanText());
 
-//    DBG("Language is: %d", l.language());
-//    DBG("Dialog ymax etc are set to: %f,%f   %f,%f", xmin, ymin, xmax, ymax);
 
     if (cbModel->currentIndex() == 0)
         atmosphericModel = "None";
@@ -538,7 +541,6 @@ void DialogLoadGRIB::updateParameters ()
         waveModel = cbWvModel->currentText();
 
     resolution = cbResolution->currentText().toDouble();
-//    DBG("Resolution is: %d", resolution);
     interval   = cbInterval->currentText().toInt();
     days       = cbDays->currentText().toInt();
     cycle      = cbRunCycle->currentData().toString();
@@ -566,28 +568,6 @@ void DialogLoadGRIB::updateParameters ()
         ymin = ym - 2*resolution;
         ymax = ym + 2*resolution;
     }
-//    DBG("Dialog ymax etc after manipulations: %f,%f   %f,%f", xmin, ymin, xmax, ymax);
-
-    wind     = chkWind->isChecked();
-    pressure = chkPressure->isChecked();
-    rain     = chkRain->isChecked();
-    cloud    = chkCloud->isChecked();
-    temp     = chkTemp->isChecked();
-    humid    = chkHumid->isChecked();
-    isotherm0    = chkIsotherm0->isChecked();
-    
-//    tempMin     = chkTempMin->isChecked();
-//    tempMax     = chkTempMax->isChecked();
-    snowDepth   = chkSnowDepth->isChecked();
-    snowCateg   = chkSnowCateg->isChecked();
-    frzRainCateg = chkFrzRainCateg->isChecked();
-    CAPEsfc      = chkCAPEsfc->isChecked();
-    CINsfc      = chkCINsfc->isChecked();
-    reflectivity      = chkReflectivity->isChecked();
-    GUSTsfc      = chkGUSTsfc->isChecked();
-//    SUNSDsfc     = chkSUNSDsfc->isChecked();
-    
-    
 }
 
 //-------------------------------------------------------------------------------
@@ -595,6 +575,13 @@ void DialogLoadGRIB::updateParameters ()
 //-------------------------------------------------------------------------------
 GribRequestParams DialogLoadGRIB::requestParams () const
 {
+    // The levels and the waves have shorter codes there.
+    static const QHash<QString, QStringList> codes {
+        { "200", {"2"} }, { "300", {"3"} }, { "400", {"4"} }, { "500", {"5"} },
+        { "600", {"6"} }, { "700", {"7"} }, { "850", {"8"} }, { "925", {"9"} },
+        { "sea", {"s"} }, { "swell", {"H", "D", "P"} },
+        { "windwaves", {"h", "d", "p"} } };
+
     GribRequestParams p;
     p.model      = atmosphericModel;
     p.waveModel  = waveModel;
@@ -604,42 +591,10 @@ GribRequestParams DialogLoadGRIB::requestParams () const
     p.resolution = resolution;
     p.interval   = interval;
     p.days       = days;
-
-    const auto addAtm = [&p] (bool selected, const QString &code) {
-        if (selected)
-            p.atmParams << code;
-    };
-    addAtm (wind,         "W");
-    addAtm (pressure,     "P");
-    addAtm (rain,         "R");
-    addAtm (cloud,        "C");
-    addAtm (temp,         "T");
-    addAtm (humid,        "H");
-    addAtm (isotherm0,    "I");
-    addAtm (snowDepth,    "S");
-    addAtm (snowCateg,    "s");
-    addAtm (frzRainCateg, "Z");
-    addAtm (CAPEsfc,      "c");
-    addAtm (CINsfc,       "i");
-    addAtm (reflectivity, "r");
-    addAtm (GUSTsfc,      "G");
-    addAtm (chkAltitude200->isChecked(),  "2");
-    addAtm (chkAltitude250->isChecked(),  "250");
-    addAtm (chkAltitude300->isChecked(),  "3");
-    addAtm (chkAltitude400->isChecked(),  "4");
-    addAtm (chkAltitude500->isChecked(),  "5");
-    addAtm (chkAltitude600->isChecked(),  "6");
-    addAtm (chkAltitude700->isChecked(),  "7");
-    addAtm (chkAltitude850->isChecked(),  "8");
-    addAtm (chkAltitude925->isChecked(),  "9");
-    addAtm (chkAltitude1000->isChecked(), "1000");
-    addAtm (chkAltitude_SkewT->isChecked(), "skewt");
-    for (const MoreData &data : moreData)
-        addAtm (data.box->isChecked(), data.code);
-
-    if (chkWaveSig->isChecked())    p.waveParams << "s";
-    if (chkWaveSwell->isChecked())  p.waveParams << "H" << "D" << "P";
-    if (chkWaveWind->isChecked())   p.waveParams << "h" << "d" << "p";
+    for (const DataBox &data : dataBoxes)
+        if (data.box->isChecked ())
+            (data.group == WAVES ? p.waveParams : p.atmParams)
+                    << codes.value (data.code, QStringList (data.code));
     return p;
 }
 
@@ -647,873 +602,123 @@ GribRequestParams DialogLoadGRIB::requestParams () const
 // Native unstructured grids and global files can't be cropped on the server:
 // the whole domain is downloaded.
 //-------------------------------------------------------------------------------
-bool DialogLoadGRIB::serverIgnoresArea () const
+QStringList DialogLoadGRIB::modelsIgnoringArea () const
 {
-    return (atmosphericModel != "None"
-                && ! FileLoaderGRIB::atmModelSupportsCrop (atmosphericModel))
-        || (waveModel != "None"
-                && ! FileLoaderGRIB::waveModelSupportsCrop (waveModel));
+    QStringList models;
+    for (const QString &model : { atmosphericModel, waveModel }) {
+        const GribProvider *provider = GribProvider::forModel (model);
+        if (provider && ! provider->supportsCrop ())
+            models << model;
+    }
+    return models;
 }
 
 //-------------------------------------------------------------------------------
-// sets allowed meta data values in dialog and activates relevent parameter choices
+// The lists for the model chosen, with the choices made before when they are
+// among them.
 //-------------------------------------------------------------------------------
-// Shows the source-specific note for the selected atmospheric model. DWD
-// throttles long-running ICON downloads server-side (~320 kbit/s after a
-// while); research in 2026-12 found no unthrottled GRIB mirror of ICON to
-// offer instead (see SVILUPPO.md), so the note is the honest answer.
-//-------------------------------------------------------------------------------
-void DialogLoadGRIB::updateSourceNote ()
+void DialogLoadGRIB::fillChoices ()
 {
-    if (! lblSourceNote)
-        return;
-    const QString m = cbModel->currentText ();
-    const bool dwdIcon = (m == "ICON" || m == "ICON-EU" || m == "ICON-D2");
-    const bool icon2i  = (m == "ICON-2I");
-    lblSourceNote->setVisible (dwdIcon || icon2i);
-    if (icon2i)
-        lblSourceNote->setText (tr("Note: ItaliaMeteo publishes one file of about 85 MB, with the whole area and every hour to +72 h, for each parameter and level; an altitude level takes five of them. They are downloaded whole, then only the days and the interval selected here are kept."));
-    else if (dwdIcon)
-        lblSourceNote->setText (tr("Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - many parameters or long horizons simply take longer. The box under the area makes a second file with the area only, once the download is over."));
+    const bool nothing = atmosphericModel == "None" && waveModel == "None";
+    const QString model = atmosphericModel != "None" ? atmosphericModel : waveModel;
+    const ModelChoices *choices = nothing ? &modelChoices [0] : choicesFor (model);
+
+    cbResolution->clear ();
+    cbResolution->addItems (wordsOf (choices->resolutions));
+    cbResolution->setCurrentIndex (qMax (0, cbResolution->findText (wantedResolution)));
+    cbResolution->setEnabled (! nothing && cbResolution->count () > 1);
+
+    cbInterval->clear ();
+    cbInterval->addItems (wordsOf (choices->intervals));
+    int ind = 0;
+    while (ind < cbInterval->count ()-1
+                && cbInterval->itemText (ind).toInt () < wantedInterval)
+        ind ++;
+    cbInterval->setCurrentIndex (ind);
+    cbInterval->setEnabled (! nothing);
+
+    cbDays->clear ();
+    for (int day = 1; day <= choices->days; day++)
+        cbDays->addItem (QString::number (day));
+    cbDays->setCurrentIndex (qBound (1, wantedDays, choices->days) - 1);
+    cbDays->setEnabled (! nothing);
+
+    cbRunCycle->clear ();
+    cbRunCycle->addItem (tr("Last"), "last");
+    if (! nothing)
+        for (int hour : GribProvider::forModel (model)->runSchedule (model).allCycles ())
+            cbRunCycle->addItem (runHourLabel (hour),
+                                 QString ("%1").arg (hour, 2, 10, QChar ('0')));
+    cbRunCycle->setEnabled (! nothing);
+}
+
+//-------------------------------------------------------------------------------
+QString DialogLoadGRIB::runHourLabel (int hour)
+{
+    static const char* const labels [] = {
+        QT_TR_NOOP("0 hr"), QT_TR_NOOP("3 hr"), QT_TR_NOOP("6 hr"),
+        QT_TR_NOOP("9 hr"), QT_TR_NOOP("12 hr"), QT_TR_NOOP("15 hr"),
+        QT_TR_NOOP("18 hr"), QT_TR_NOOP("21 hr") };
+    return tr (labels [hour/3]);
+}
+
+//-------------------------------------------------------------------------------
+// Only the data of the models chosen can be selected.
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::updateDataBoxes ()
+{
+    QStringList available;
+    for (const QString &model : { atmosphericModel, waveModel }) {
+        const ModelChoices *choices = choicesFor (model);
+        if (choices)
+            available << wordsOf (choices->data)
+                      << GribProvider::forModel (model)->moreData (model);
+    }
+    // The choice made is kept for the models that have the data.
+    for (DataBox &data : dataBoxes)
+        if (data.box->isEnabled ())
+            data.wanted = data.box->isChecked ();
+    for (DataBox &data : dataBoxes) {
+        const QSignalBlocker blocker (data.box);
+        data.box->setEnabled (available.contains (data.code));
+        data.box->setChecked (data.box->isEnabled () && data.wanted);
+    }
+    const auto anyEnabled = [] (const QList<QCheckBox *> &boxes) {
+        for (const QCheckBox *box : boxes)
+            if (box->isEnabled ())
+                return true;
+        return false;
+    };
+    chkAltitude_All->setEnabled (anyEnabled (boxesOf (ALTITUDE)));
+    chkMoreData_All->setEnabled (anyEnabled (boxesOf (MORE)));
 }
 
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotAtmModelSettings()
 {
-    updateSourceNote ();
-    QString amod = cbModel->currentText();
-    int ind = 0;
-
-    cbInterval->setEnabled(true);
-    cbResolution->setEnabled(true);
-    if (amod == "GFS")
-    {
-        // set res, days, cyc options
-
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.25"<< "0.5" << "1.0");
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
-        ind = Util::getSetting("downloadIndNbDays", 9).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<< "3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24 || ind == 1) ind = 3;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkIsotherm0->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCINsfc->setEnabled(true);
-        chkReflectivity->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkSnowCateg->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-        chkFrzRainCateg->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-    }
-    else if (amod == "ICON")
-    {
-        cbResolution->clear();
-        cbResolution->addItem("0.125");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
-        ind = Util::getSetting("downloadIndNbDays", 7).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<< "3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24 || ind == 1) ind = 3;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // activate what might have been off
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkIsotherm0->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-
-        chkAltitude300->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-    }
-    else if (amod == "Arpege")
-    {
-        cbResolution->clear();
-        cbResolution->addItem("0.25");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4");
-        ind = Util::getSetting("downloadIndNbDays", 3).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<< "3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24 || ind == 1) ind = 3;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-
-        // reactivate what might have been off
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
-
-    }
-
-    else if (amod == "ECMWF")
-    {
-        // ECMWF open data: IFS 0.25 deg, runs 00/06/12/18Z. 00/12Z publish
-        // 3-hourly steps to +144 h then 6-hourly to +360 h; 06/18Z stop at
-        // +144 h - later steps 404 and are skipped by the loader.
-        cbResolution->clear();
-        cbResolution->addItem("0.25");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<<"1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
-        ind = Util::getSetting("downloadIndNbDays", 3).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"3"<<"6"<<"12"<<"24");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters (no open-data equivalent)
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-
-    }
-    else if (amod == "NAM CONUS")
-    {
-        // set res, days, cyc options
-
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.11");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2");
-        ind = Util::getSetting("downloadIndNbDays", 1).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24) ind = 1;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCINsfc->setEnabled(true);
-        chkReflectivity->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(false); chkAltitude500->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(false); chkAltitude700->setChecked(false);
-        chkAltitude850->setEnabled(false); chkAltitude850->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-        chkAltitude_All->setEnabled(false); chkAltitude_All->setChecked(false);
-        chkAltitude_SkewT->setEnabled(false); chkAltitude_SkewT->setChecked(false);
-
-    }
-    else if (amod == "NAM CACBN" || amod == "NAM PACIFIC")
-    {
-        // set res, days, cyc options
-
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.11");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4");
-        ind = Util::getSetting("downloadIndNbDays", 3).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"3");
-        cbInterval->setEnabled(false);
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24) ind = 1;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCINsfc->setEnabled(true);
-        chkReflectivity->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkGUSTsfc->setEnabled(false); chkGUSTsfc->setChecked(false);
-        chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
-
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(false); chkAltitude500->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(false); chkAltitude700->setChecked(false);
-        chkAltitude850->setEnabled(false); chkAltitude850->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-        chkAltitude_All->setEnabled(false); chkAltitude_All->setChecked(false);
-        chkAltitude_SkewT->setEnabled(false); chkAltitude_SkewT->setChecked(false);
-
-    }
-    else if (amod == "ICON-EU")
-    {
-        // set res, days, cyc options
-
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.06");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5");
-        ind = Util::getSetting("downloadIndNbDays", 4).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24) ind = 1;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-        chkIsotherm0->setEnabled(true);
-        chkCINsfc->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-    }
-    else if (amod == "ICON-D2")
-    {
-        // ICON-D2: 2.2 km over central Europe, runs every three hours,
-        // hourly steps to +48 h. It does not publish a 925 hPa level
-        // (850 jumps to 950), so that checkbox stays off.
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.02");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2");
-        ind = Util::getSetting("downloadIndNbDays", 2).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24) ind = 1;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("3 hr"), "03");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("9 hr"), "09");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("15 hr"), "15");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-        cbRunCycle->insertItem (ind++, tr("21 hr"), "21");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        // no 925 hPa level in the D2 output
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-    }
-    else if (amod == "ICON-2I")
-    {
-        // ItaliaMeteo/ARPAE ICON-2I: regular 0.025 x 0.02 deg domain over
-        // Italy, runs 00/12Z, hourly to +72 h. Upstream serves one whole-
-        // domain file per parameter/level with all hourly steps inside.
-        cbResolution->clear();
-        cbResolution->addItem("0.025");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3");
-        ind = Util::getSetting("downloadIndNbDays", 2).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6");
-        cbInterval->setMinimumWidth(0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem(ind++, tr("Last"), "last");
-        cbRunCycle->insertItem(ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem(ind++, tr("12 hr"), "12");
-
-        // reactivate supported parameters
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCAPEsfc->setEnabled(true);
-        chkCINsfc->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-        chkIsotherm0->setEnabled(true);
-        chkSnowDepth->setEnabled(true);
-
-        // ICON-2I publishes 250/500/700/850/925/1000 hPa (250 and 1000: below)
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unsupported parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-    }
-    else if (amod == "Arpege-EU")
-    {
-        // set res, days, cyc options
-
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.1");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3");
-        ind = Util::getSetting("downloadIndNbDays", 2).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24) ind = 1;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
-        chkCAPEsfc->setEnabled(false); chkCAPEsfc->setChecked(false);
-
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(false); chkAltitude500->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(false); chkAltitude700->setChecked(false);
-        chkAltitude850->setEnabled(false); chkAltitude850->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-        chkAltitude_All->setEnabled(false); chkAltitude_All->setChecked(false);
-        chkAltitude_SkewT->setEnabled(false); chkAltitude_SkewT->setChecked(false);
-
-
-    }
-    else if (amod == "Arome 0.025°")
-    {
-        // set res, days, cyc options
-
-        cbResolution->clear();
-        cbResolution->addItems(QStringList()<< "0.025");
-        cbResolution->setEnabled(false);
-        cbDays->clear();
-        cbDays->addItems(QStringList()<< "1"<<"2");
-        ind = Util::getSetting("downloadIndNbDays", 2).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbInterval->clear();
-        cbInterval->addItems(QStringList()<<"1"<<"3"<<"6"<<"12");
-        cbInterval->setMinimumWidth (0);
-        ind = Util::getSetting("downloadIndInterval", 0).toInt();
-        if (ind == 24) ind = 1;
-        ind = Util::inRange(ind, 0, cbInterval->count()-1);
-        cbInterval->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->clear();
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-
-        // reactivate parameters that may have been disabled
-        chkWind->setEnabled(true);
-        chkGUSTsfc->setEnabled(true);
-        chkPressure->setEnabled(true);
-        chkTemp->setEnabled(true);
-        chkCloud->setEnabled(true);
-        chkHumid->setEnabled(true);
-        chkRain->setEnabled(true);
-
-        chkAltitude200->setEnabled(true);
-        chkAltitude300->setEnabled(true);
-        chkAltitude400->setEnabled(true);
-        chkAltitude500->setEnabled(true);
-        chkAltitude600->setEnabled(true);
-        chkAltitude700->setEnabled(true);
-        chkAltitude850->setEnabled(true);
-        chkAltitude925->setEnabled(true);
-
-        chkAltitude_All->setEnabled(true);
-        chkAltitude_SkewT->setEnabled(true);
-
-        // deactivate unvalid parameters
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
-        chkCAPEsfc->setEnabled(false); chkCAPEsfc->setChecked(false);
-
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(false); chkAltitude500->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(false); chkAltitude700->setChecked(false);
-        chkAltitude850->setEnabled(false); chkAltitude850->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-        chkAltitude_All->setEnabled(false); chkAltitude_All->setChecked(false);
-        chkAltitude_SkewT->setEnabled(false); chkAltitude_SkewT->setChecked(false);
-
-
-    }
-
-    // check also for "None" by index (translatable text)
-    else if (cbModel->currentIndex() == 0)
-    {
-        //set all atmos chkboxes off
-        chkWind->setEnabled(false); chkWind->setChecked(false);
-        chkGUSTsfc->setEnabled(false); chkGUSTsfc->setChecked(false);
-        chkPressure->setEnabled(false); chkPressure->setChecked(false);
-        chkTemp->setEnabled(false); chkTemp->setChecked(false);
-        chkIsotherm0->setEnabled(false); chkIsotherm0->setChecked(false);
-        chkCAPEsfc->setEnabled(false); chkCAPEsfc->setChecked(false);
-        chkCINsfc->setEnabled(false); chkCINsfc->setChecked(false);
-        chkReflectivity->setEnabled(false); chkReflectivity->setChecked(false);
-        chkCloud->setEnabled(false); chkCloud->setChecked(false);
-        chkHumid->setEnabled(false); chkHumid->setChecked(false);
-        chkRain->setEnabled(false); chkRain->setChecked(false);
-        chkSnowCateg->setEnabled(false); chkSnowCateg->setChecked(false);
-        chkSnowDepth->setEnabled(false); chkSnowDepth->setChecked(false);
-        chkFrzRainCateg->setEnabled(false); chkFrzRainCateg->setChecked(false);
-
-        chkAltitude200->setEnabled(false); chkAltitude200->setChecked(false);
-        chkAltitude300->setEnabled(false); chkAltitude300->setChecked(false);
-        chkAltitude400->setEnabled(false); chkAltitude400->setChecked(false);
-        chkAltitude500->setEnabled(false); chkAltitude500->setChecked(false);
-        chkAltitude600->setEnabled(false); chkAltitude600->setChecked(false);
-        chkAltitude700->setEnabled(false); chkAltitude700->setChecked(false);
-        chkAltitude850->setEnabled(false); chkAltitude850->setChecked(false);
-        chkAltitude925->setEnabled(false); chkAltitude925->setChecked(false);
-
-        chkAltitude_All->setEnabled(false); chkAltitude_All->setChecked(false);
-        chkAltitude_SkewT->setEnabled(false); chkAltitude_SkewT->setChecked(false);
-
-        // set appropriate settings for wave mode if selected
-        setWaveSelectors();
-    }
-
-    const bool has1000and250 = (amod == "ICON-EU" || amod == "ICON-2I");
-    for (QCheckBox *box : { chkAltitude1000, chkAltitude250 }) {
-        box->setEnabled(has1000and250);
-        if (! has1000and250)
-            box->setChecked(false);
-    }
-    updateMoreData ();
-
-    // propagate the change
+    updateParameters ();
+    fillChoices ();
+    updateDataBoxes ();
     slotParameterUpdated ();
-
 }
-
 //-------------------------------------------------------------------------------
-// activates or deactivates wave parameter options
 void DialogLoadGRIB::slotWaveModelSettings()
 {
-
-    if (cbWvModel->currentIndex() == 0) // none
-    {
-        // deactivate the parameter check boxes
-        chkWaveSig->setEnabled(false); chkWaveSig->setChecked(false);
-        chkWaveSwell->setEnabled(false); chkWaveSwell->setChecked(false);
-        chkWaveWind->setEnabled(false); chkWaveWind->setChecked(false);
-    }
-    else
-    {
-        // activate all of them
-        chkWaveSig->setEnabled(true);
-        chkWaveSwell->setEnabled(true);
-        chkWaveWind->setEnabled(true);
-
-        // if we are wave only then set selectors according to wave models
-        if (cbModel->currentIndex() == 0) // none for atm model
-        {
-            // set appropriate settings for wave mode if selected
-            setWaveSelectors();
-        }
-    }
-    // propagate the change
+    updateParameters ();
+    if (atmosphericModel == "None")
+        fillChoices ();
+    updateDataBoxes ();
     slotParameterUpdated ();
 }
 //-------------------------------------------------------------------------------
-void DialogLoadGRIB::setWaveSelectors ()
+void DialogLoadGRIB::slotPeriodChosen ()
 {
-    if (cbWvModel->currentIndex() == 0) // none
-        return;
-
-    int ind = 0;
-
-    cbResolution->setEnabled(false);
-    cbResolution->clear();
-    cbDays->clear();
-    cbRunCycle->clear();
-    if (cbWvModel->currentText() == "EWAM")
-    {
-        cbResolution->addItem("0.05");
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4");
-        ind = Util::getSetting("downloadIndNbDays", 3).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-    }
-    else if (cbWvModel->currentText() == "CWAM")
-    {
-        // German Bight coastal model, ~900 m, hourly to +78 h, runs 00/12Z
-        cbResolution->addItem("0.01");
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3");
-        ind = Util::getSetting("downloadIndNbDays", 2).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-    }
-    else if (cbWvModel->currentText() == "WW3")
-    {
-        cbResolution->addItem("0.5");
-        cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8");
-        ind = Util::getSetting("downloadIndNbDays", 7).toInt();
-        ind = Util::inRange(ind, 0, cbDays->count()-1);
-        cbDays->setCurrentIndex(ind);
-        ind = 0;
-        cbRunCycle->insertItem (ind++, tr("Last"), "last");
-        cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-        cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-        cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-        cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-    }
-    cbInterval->clear();
-    cbInterval->addItems(QStringList()<<"3"<<"6"<<"12");
-    cbInterval->setMinimumWidth (0);
+    wantedResolution = cbResolution->currentText ();
+    wantedInterval   = cbInterval->currentText ().toInt ();
+    wantedDays       = cbDays->currentText ().toInt ();
+    slotParameterUpdated ();
 }
+
 //-------------------------------------------------------------------------------
 // "All" is checked when every box available is.
 static void updateAllBox (QCheckBox *all, const QList<QCheckBox *> &boxes)
@@ -1541,241 +746,222 @@ static QString formatSize (double bytes)
     return QString("%1 GB").arg(kb/1024.0/1024.0,0,'f',1);
 }
 //-------------------------------------------------------------------------------
-void DialogLoadGRIB::slotParameterUpdated ()
+// For the servers that cut the area out: from the points in the area and from
+// the average number of bits of a value, which changes with the data.
+//-------------------------------------------------------------------------------
+static GribSizeEstimate guessSize (const GribRequestParams &p)
 {
-    // propage the change
-    updateParameters();
+    static const struct {
+        const char *code; int fields; int bits; bool accumulated;
+    } fields [] = {
+        { "W", 2, 12, false },  { "T", 1,  9, false },  { "R", 1,  9, true },
+        { "P", 1, 14, false },  { "C", 1,  7, true },   { "S", 1,  8, false },
+        { "s", 1,  8, true },   { "Z", 1,  8, true },   { "H", 1, 10, false },
+        { "I", 1, 14, false },  { "c", 1, 12, false },  { "i", 1, 11, false },
+        { "r", 1, 11, false },  { "G", 1,  9, false },
+        // temperature, altitude, wind and humidity on a level
+        { "2", 5, 12, false },  { "3", 5, 12, false },  { "4", 5, 12, false },
+        { "5", 5, 12, false },  { "6", 5, 12, false },  { "7", 5, 12, false },
+        { "8", 5, 12, false },  { "9", 5, 12, false },  { "skewt", 40, 12, false },
+    };
+    const double packing = 0.65;
+    const int header = 181;             // of a GRIB message
+    const bool waves = (p.model == "None");
+    const double resolution = waves ? 0.25 : p.resolution;
+    const qint64 points = qint64 (ceil ((p.x1 - p.x0) / resolution)
+                                * ceil ((p.y1 - p.y0) / resolution));
+    const qint64 steps = p.days*24 / qMax (1, p.interval) + 1;
 
-    const bool cropWanted = serverIgnoresArea () && chkCrop->isChecked ();
-    chkCrop->setEnabled (serverIgnoresArea ());
-
-    updateAllBox (chkAltitude_All, altitudeBoxes);
-    QList<QCheckBox *> moreDataBoxes;
-    for (const MoreData &data : moreData)
-        moreDataBoxes << data.box;
-    updateAllBox (chkMoreData_All, moreDataBoxes);
-
-    // then start to calculate the size of the request
-
-    // number of points according to atmospheric resolution
-    qint64 npts = (qint64) (  ceil(fabs(xmax-xmin)/resolution)
-                       * ceil(fabs(ymax-ymin)/resolution) );
-
-
-    // Number of GribRecords
-    int nbrec = (int) days*24/interval +1;
-    
-    int nbPress = pressure ?  nbrec   : 0;
-    int nbWind  = wind     ?  2*nbrec : 0;
-    int nbRain  = rain     ?  nbrec-1 : 0;
-    int nbCloud = cloud    ?  nbrec-1 : 0;
-    int nbTemp  = temp     ?  nbrec   : 0;
-    int nbHumid = humid    ?  nbrec   : 0;
-    int nbIsotherm0 = isotherm0    ?  nbrec   : 0;
-    
-//    int nbTempMin  = tempMin ?  nbrec-1  : 0;
-//    int nbTempMax  = tempMax ?  nbrec-1  : 0;
-    int nbSnowDepth  = snowDepth ?  nbrec  : 0;
-    int nbSnowCateg  = snowCateg ?  nbrec-1  : 0;
-    int nbFrzRainCateg = frzRainCateg ?  nbrec-1  : 0;
-    int nbCAPEsfc  = CAPEsfc ?  nbrec : 0;
-    int nbCINsfc  = CINsfc ?  nbrec : 0;
-    int nbReflectivity  = reflectivity ?  nbrec : 0;
-    int nbGUSTsfc  = GUSTsfc ?  nbrec : 0;
-//    int nbSUNSDsfc  = SUNSDsfc ?  nbrec : 0;
-    
-    int head = 179;
-    qint64 estimate = 0;
-    int nbits;  // this can vary when c3 packing is used. Average numbers are used here
-    
-    nbits = 12;
-    estimate += nbWind*(head+(nbits*npts)/8+2 );
-
-    nbits = 9;
-    estimate += nbTemp*(head+(nbits*npts)/8+2 );
-
-//    estime += nbTempMin*(head+(nbits*npts)/8+2 );
-//    estime += nbTempMax*(head+(nbits*npts)/8+2 );
-
-    nbits = 9;
-    estimate += nbRain*(head+24+(nbits*npts)/8+2 );
-
-    nbits = 14;
-    estimate += nbPress*(head+(nbits*npts)/8+2 );
-
-    nbits = 7;
-    estimate += nbCloud*(head+24+(nbits*npts)/8+2 );
-
-    nbits = 8;
-    estimate += nbSnowDepth*(head+(nbits*npts)/8+2 );
-    estimate += nbSnowCateg*(head+24+(nbits*npts)/8+2 );
-    estimate += nbFrzRainCateg*(head+24+(nbits*npts)/8+2 );
-
-    nbits = 10;
-    estimate += nbHumid*(head+(nbits*npts)/8+2 );
-
-    nbits = 14;
-    estimate += nbIsotherm0*(head+(nbits*npts)/8+2 );
-
-    nbits = 12;
-    estimate += nbCAPEsfc*(head+(nbits*npts)/8+2 );
-
-    nbits = 11;
-    estimate += nbCINsfc*(head+(nbits*npts)/8+2 );
-    estimate += nbReflectivity*(head+(nbits*npts)/8+2 );
-
-    nbits = 9;
-    estimate += nbGUSTsfc*(head+(nbits*npts)/8+2 );
-//    estime += nbSUNSDsfc*(head+(nbits*npts)/8+2 );
-
-    int nbalt = 0;
-    for (const QCheckBox *box : altitudeBoxes)
-        if (box->isChecked()) nbalt++;
-
-    nbits = 12;
-    if (atmosphericModel == "ECMWF")
-        estimate += nbrec*nbalt*2*(head+(nbits*npts)/8+2 );
-    else
-        estimate += nbrec*nbalt*5*(head+(nbits*npts)/8+2 );
-
-    int nbskewt = 0;
-    if (chkAltitude_SkewT->isChecked())
-    {
-        if (atmosphericModel == "GFS") nbskewt = 70;
-        if (atmosphericModel == "Arpege") nbskewt = 66;
-        estimate += nbrec*nbskewt*(head+(nbits*npts)/8+2 );
-    }
-    // keep a record of the atmosphere estimate. if 0 nothing was selected
-    qint64 atmEstimate = estimate;
-
-    // and now the wave estimate
-    // recalculate number of points based on which model is used
-    if (waveModel == "WW3") // 0.5 deg
-    {
-        npts = (qint64) (  ceil(fabs(xmax-xmin)/0.5)
-                               * ceil(fabs(ymax-ymin)/0.5) );
-        nbrec = (int) fmin(8,days)*24/interval +1;
-    }
-    // EWAM and CWAM are always downloaded whole
-    RegularGrid waveGrid { 0, 0, 0, 0, 0, 0 };
-    if (waveModel == "EWAM") // 0.1 x 0.05 deg
-    {
-        waveGrid = RegularGrid { -10.5, 30, 0.1, 0.05, 526, 721 };
-        npts = waveGrid.points ();
-        nbrec = (int) fmin(4,days)*24/interval +1;
-    }
-    if (waveModel == "CWAM") // German Bight, ~0.01 deg
-    {
-        waveGrid = RegularGrid { 6.1667, 53.2292, 1/72.0, 1/120.0, 630, 387 };
-        npts = waveGrid.points ();
-        nbrec = (int) fmin(3,days)*24/interval +1;
-    }
-
-
-    if (chkWaveSig->isChecked())
-    {
-        nbits = 9;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-    }
-
-
-    if (chkWaveSwell->isChecked())
-    {
-        nbits = 15;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-        nbits = 9;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-        nbits = 10;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-
-    }
-    if (chkWaveWind->isChecked())
-    {
-        nbits = 15;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-        nbits = 8;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-        nbits = 10;
-        estimate += nbrec*(head+(nbits*npts)/8+2);
-
-    }
-
-    qint64 wavEstimate = estimate - atmEstimate;
-    // reduce wave estimate due to land overlapping by average of 40%
-    wavEstimate = wavEstimate * 0.6;
-    // now adjusted estimate is, with packing ~ 65%
-    // (the size of the files is known better for some models)
-    const qint64 wavSize = qint64 (wavEstimate * 0.65);
-    qint64 wavInArea = wavSize;
-    if (waveGrid.points () > 0)
-        wavInArea = wavSize * waveGrid.pointsIn (requestParams ().area ())
-                            / waveGrid.points ();
-    GribSizeEstimate atmSize;
-    QString sizeNote;
-    if (FileLoaderGRIB::estimateSize (requestParams (), atmSize)) {
-        atmEstimate = atmSize.download;
-        estimate = atmEstimate + wavSize;
-        if (atmSize.file < atmSize.download)
-            sizeNote += tr(" (saved file: ≃ %1)")
-                            .arg (formatSize (atmSize.file + wavSize));
-        // The reader makes the grid coarser beyond this.
-        const double available = Util::memoryForData ();
-        const qint64 memory = cropWanted ? atmSize.croppedMemory : atmSize.memory;
-        if (memory > available)
-            sizeNote += (atmSize.adaptsToMemory
-                ? tr(" - NOTE: too much for the memory of this computer in full "
-                     "detail (%1 once open), the grid will be coarser. Select "
-                     "fewer data or days, or a longer interval.")
-                : tr(" - NOTE: %1 of memory needed once open, a lot for this "
-                     "computer. Select fewer data or days, or a longer interval."))
-                        .arg (formatSize (memory));
+    double bytes = 0;
+    qint64 count = 0;
+    const auto add = [&] (qint64 n, int bits, int more) {
+        count += n;
+        bytes += double (n) * (header + more + bits*points/8);
+    };
+    if (waves) {
+        // height, direction and period; 40 % less because of the land
+        for (int i = 0; i < p.waveParams.size (); i++)
+            add (p.waveParams.at (i) == "s" ? 3*steps : steps, 11, 0);
+        bytes *= 0.6;
     }
     else {
-        estimate = (atmEstimate + wavEstimate) * 0.65;
-        atmSize.croppedFile = estimate - wavSize;
+        for (const auto &f : fields)
+            if (p.atmParams.contains (f.code))
+                add (f.fields * (f.accumulated ? steps-1 : steps), f.bits,
+                     f.accumulated ? 24 : 0);
+    }
+    GribSizeEstimate size;
+    size.download = size.file = size.croppedFile = qint64 (bytes * packing);
+    size.memory = size.croppedMemory = count * points * qint64 (sizeof (float));
+    return size;
+}
+
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::slotParameterUpdated ()
+{
+    updateParameters();
+    updateAllBox (chkAltitude_All, boxesOf (ALTITUDE));
+    updateAllBox (chkMoreData_All, boxesOf (MORE));
+    chkCrop->setEnabled (! modelsIgnoringArea ().isEmpty ());
+
+    // Atmosphere and waves come from different servers
+    const GribRequestParams request = requestParams ();
+    QList<GribRequestParams> parts;
+    if (atmosphericModel != "None" && ! request.atmParams.isEmpty ()) {
+        parts << request;
+        parts.last ().waveModel = "None";
+        parts.last ().waveParams.clear ();
+    }
+    if (waveModel != "None" && ! request.waveParams.isEmpty ()) {
+        parts << request;
+        parts.last ().model = "None";
+        parts.last ().atmParams.clear ();
+    }
+    GribSizeEstimate size;
+    for (const GribRequestParams &part : parts) {
+        const GribProvider *provider = GribProvider::forModel (
+                        part.model != "None" ? part.model : part.waveModel);
+        GribSizeEstimate s;
+        if (! provider->estimateSize (part, s))
+            s = guessSize (part);
+        size.download      += s.download;
+        size.file          += s.file;
+        size.memory        += s.memory;
+        size.croppedFile   += s.croppedFile;
+        size.croppedMemory += s.croppedMemory;
+        size.adaptsToMemory = size.adaptsToMemory || s.adaptsToMemory;
+    }
+    updateSummary (size);
+
+    // No size cap: the data of ICON easily take gigabytes. Only a request with
+    // nothing selected is refused.
+    btOK->setEnabled (! parts.isEmpty () && ! loadInProgress);
+}
+
+//-------------------------------------------------------------------------------
+// The run of a model that will be downloaded.
+//-------------------------------------------------------------------------------
+QString DialogLoadGRIB::describeRun (const QString &model) const
+{
+    const GribProvider *provider = GribProvider::forModel (model);
+    const QDateTime run = provider->run (model, cycle);
+    QString text = model + ", " + DialogAvailability::runName (run);
+    const int lastHour = provider->lastForecastHour (model, run);
+    if (lastHour > 0)
+        text += ", " + tr("forecast to +%1 h").arg (lastHour);
+    for (const ModelRun &r : ModelRuns::runs (model))
+        if (r.time == run && r.state == ModelRun::Complete)
+            return r.published.isValid ()
+                ? tr("%1 (complete since %2)")
+                        .arg (text, DialogAvailability::localTime (r.published))
+                : text;
+    return tr("%1 (expected, checked at the start)").arg (text);
+}
+
+//-------------------------------------------------------------------------------
+// When the period asked goes beyond the end of the run.
+//-------------------------------------------------------------------------------
+QString DialogLoadGRIB::shortRunNote (const QString &model) const
+{
+    const GribProvider *provider = GribProvider::forModel (model);
+    const QDateTime run = provider->run (model, cycle);
+    const int lastHour = provider->lastForecastHour (model, run);
+    if (lastHour <= 0 || days*24 <= lastHour)
+        return "";
+    int longest = 0;
+    QStringList hours;
+    for (int hour : provider->runSchedule (model).cycles) {
+        const int last = provider->lastForecastHour (model,
+                                    QDateTime (run.date (), QTime (hour, 0), Qt::UTC));
+        if (last > longest) {
+            longest = last;
+            hours.clear ();
+        }
+        if (last == longest)
+            hours << QString ("%1").arg (hour, 2, 10, QChar ('0'));
+    }
+    if (longest <= lastHour)
+        return tr("%1 ends at +%2 h.").arg (model).arg (lastHour);
+    return tr("This run of %1 ends at +%2 h, those of %3 UTC at +%4 h.")
+                .arg (model).arg (lastHour).arg (hours.join (", ")).arg (longest);
+}
+
+//-------------------------------------------------------------------------------
+// The summary has a place of its own, always of the same height: whatever is
+// chosen, the window keeps its size.
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::updateSummary (const GribSizeEstimate &size)
+{
+    QStringList models;
+    for (const QString &model : { atmosphericModel, waveModel })
+        if (model != "None")
+            models << model;
+    const QStringList wholeModels = modelsIgnoringArea ();
+    const bool wholeArea = fabs (xmax - xmin) >= 359.9 && fabs (ymax - ymin) >= 179.9;
+    const bool cropWanted = ! wholeModels.isEmpty () && chkCrop->isChecked ();
+
+    const auto line = [] (const QString &title, const QString &text) {
+        return "<b>" + title.toHtmlEscaped () + "</b> " + text.toHtmlEscaped ();
+    };
+    QStringList lines;
+    QStringList notes;
+    if (models.isEmpty ())
+        lines << tr("Choose a model.").toHtmlEscaped ();
+    for (const QString &model : models) {
+        const QString why = GribProvider::forModel (model)->unavailableReason (model);
+        if (! why.isEmpty ())
+            notes << why;
+        else
+            lines << line (tr("Run:"), describeRun (model));
     }
 
-    QString ssz = formatSize (estimate);
+    if (size.download > 0) {
+        QString text = tr("≃ %1 to download").arg (formatSize (size.download));
+        if (size.file < size.download*0.95 || size.file > size.download*1.05)
+            text += ", " + tr("≃ %1 saved").arg (formatSize (size.file));
+        if (cropWanted)
+            text += ", " + tr("≃ %1 for the area alone")
+                                .arg (formatSize (size.croppedFile));
+        lines << line (tr("Size:"), text);
+
+        // The reader makes the grid coarser beyond this.
+        const qint64 memory = cropWanted ? size.croppedMemory : size.memory;
+        if (memory > Util::memoryForData ())
+            notes << (size.adaptsToMemory
+                ? tr("Too much for the memory of this computer in full detail "
+                     "(%1 once open): the grid will be coarser.")
+                : tr("%1 of memory needed once open, a lot for this computer: "
+                     "select fewer data or days."))
+                        .arg (formatSize (memory));
+    }
+    else if (! models.isEmpty ())
+        notes << tr("Select at least one of the data above.");
+
+    for (const QString &model : models) {
+        const QString note = shortRunNote (model);
+        if (! note.isEmpty ())
+            notes << note;
+    }
     if (cropWanted)
-        ssz += tr(" (cropped file: ≃ %1)")
-                    .arg (formatSize (atmSize.croppedFile + wavInArea));
-    ssz += sizeNote;
+        notes << tr("The whole domain is saved, then the area goes in a second "
+                    "file, the one opened.");
+    else if (! wholeModels.isEmpty () && ! wholeArea)
+        notes << tr("%1: the server gives the whole domain. The box under the "
+                    "area makes a second file with the area only.")
+                    .arg (wholeModels.join (", "));
+    // Research in 2026-12 found no unthrottled mirror of ICON to offer instead
+    // (see SVILUPPO.md): the note is the honest answer.
+    if (atmosphericModel == "ICON" || atmosphericModel == "ICON-EU"
+            || atmosphericModel == "ICON-D2")
+        notes << tr("DWD slows the long downloads of ICON down, to about 320 kbit/s.");
+    else if (atmosphericModel == "ICON-2I")
+        notes << tr("ItaliaMeteo has a file of about 85 MB for each of the data, "
+                    "five for a level: only the days and the interval selected "
+                    "are kept.");
 
-    // Providers serving native unstructured grids or global index files
-    // cannot crop server-side: say so instead of silently delivering the
-    // whole domain for a cropped request.
-    QString cropNote;
-    const bool cropped = (fabs (xmax - xmin) < 359.9)
-                      || (fabs (ymax - ymin) < 179.9);
-    if (cropped && cropWanted) {
-        cropNote = tr (" - NOTE: the whole model domain will be downloaded and "
-                       "saved, then the selected area in a second file, which "
-                       "will be opened.");
-    }
-    else if (cropped) {
-        if (atmosphericModel != "None"
-            && !FileLoaderGRIB::atmModelSupportsCrop (atmosphericModel))
-            cropNote += tr (" - NOTE: %1 cannot crop the area; the whole "
-                            "model domain will be downloaded.")
-                            .arg (atmosphericModel);
-        if (waveModel != "None"
-            && !FileLoaderGRIB::waveModelSupportsCrop (waveModel))
-            cropNote += tr (" - NOTE: wave model %1 cannot crop the area; "
-                            "the whole domain will be downloaded.")
-                            .arg (waveModel);
-    }
-
-    //message if atm model selected but no parameters set
-    if (atmEstimate == 0 && cbModel->currentIndex() != 0)
-        slotGribMessage(tr("Size: ≃ ") + ssz
-                + tr(" - NOTE: No sfc. or alt. parameters are selected!")
-                + cropNote);
-    else
-        slotGribMessage(tr("Size: ≃ ") + ssz + cropNote);
-    
-    // No hard size cap: ICON global fields can easily exceed the old 50 MB
-    // estimate. Only reject a request with nothing selected.
-    btOK->setEnabled(estimate != 0 && ! loadInProgress);
+    for (const QString &note : notes)
+        lines << "• " + note.toHtmlEscaped ();
+    lbSummary->setText (lines.join ("<br>"));
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotBtOK()
@@ -1784,6 +970,7 @@ void DialogLoadGRIB::slotBtOK()
     btCancel->setText(tr("Stop"));
     loadInProgress = true;
     btOK->setEnabled(false);
+    btAvailability->setEnabled(false);
     if (loadgrib) {
         loadgrib->abort();
         loadgrib->deleteLater ();
@@ -1799,10 +986,33 @@ void DialogLoadGRIB::slotBtOK()
             this,  SLOT(slotGribMessage(QString)));
     connect(loadgrib, SIGNAL(signalGribStartLoadData()),
             this,  SLOT(slotGribStartLoadData()));
-    wholeDomain = serverIgnoresArea ();
+    wholeDomain = ! modelsIgnoringArea ().isEmpty ();
     loadgrib->getGribFile (requestParams ());
 }
 
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::slotBtAvailability ()
+{
+    DialogAvailability dial (networkManager,
+                             QStringList () << atmosphericModel << waveModel, this);
+    if (dial.exec () == QDialog::Accepted) {
+        const QString model = dial.chosenModel ();
+        const bool waves = GribProvider::waveModels ().contains (model);
+        QComboBox *combo = waves ? cbWvModel : cbModel;
+        if (combo->currentText () != model) {
+            combo->setCurrentText (model);
+            if (waves)
+                slotWaveModelSettings ();
+            else
+                slotAtmModelSettings ();
+        }
+        // (the runs offered are those of the atmospheric model, if there is one)
+        const int ind = cbRunCycle->findData (dial.chosenCycle ());
+        if (ind >= 0)
+            cbRunCycle->setCurrentIndex (ind);
+    }
+    slotParameterUpdated ();
+}
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotBtProxy ()
 {
@@ -1814,6 +1024,7 @@ void DialogLoadGRIB::slotBtApiKeys ()
 {
     DialogApiKeys dial (this);
     dial.exec ();
+    slotParameterUpdated ();
 }
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::slotBtCancel()
@@ -1822,7 +1033,6 @@ void DialogLoadGRIB::slotBtCancel()
     if (loadInProgress)
     {
         stopDownload ();
-        slotParameterUpdated();
     }
     else {
         reject();
@@ -1831,11 +1041,9 @@ void DialogLoadGRIB::slotBtCancel()
 //-------------------------------------------------------------------------------
 void DialogLoadGRIB::setZone (double x0, double y0, double x1, double y1)
 {
-//    DBG("Original setting: %f, %f,   %f, %f", x0, y0, x1, y1);
     double tmp;
     if (x0 > x1)  { tmp=x0; x0=x1; x1=tmp; }
     if (y0 > y1)  { tmp=y0; y0=y1; y1=tmp; }
-//    DBG("After checking x0 > x1 etc: %f, %f,   %f, %f", x0, y0, x1, y1);
 
     sbNorth->setValue ( y1 );
     sbSouth->setValue ( y0 );
@@ -1846,273 +1054,110 @@ void DialogLoadGRIB::setZone (double x0, double y0, double x1, double y1)
     slotParameterUpdated ();
 }
 //-------------------------------------------------------------------------------
+// All the data that can be selected, whatever the model.
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::createDataBoxes ()
+{
+    const auto add = [this] (DataGroup group, const char *code, const QString &setting,
+                             const QString &label, bool wanted) {
+        DataBox data;
+        data.group   = group;
+        data.code    = code;
+        data.setting = setting;
+        data.box     = new QCheckBox (label);
+        data.wanted  = Util::getSetting (setting, wanted).toBool ();
+        data.box->setEnabled (false);           // see updateDataBoxes()
+        dataBoxes << data;
+    };
+    add (SURFACE, "W", "downloadWind", tr("Wind (10 m)"), true);
+    add (SURFACE, "G", "downloadGUSTsfc", tr("Wind gust (surface)"), true);
+    add (SURFACE, "P", "downloadPressure", tr("Mean sea level pressure"), true);
+    add (SURFACE, "T", "downloadTemp", tr("Temperature (2 m)"), true);
+    add (SURFACE, "I", "downloadIsotherm0", tr("Isotherm 0°C"), true);
+    add (SURFACE, "c", "downloadCAPEsfc", tr("CAPE")+" ("+tr("surface")+")", true);
+    add (SURFACE, "i", "downloadCINsfc", tr("CIN")+" ("+tr("surface")+")", true);
+    add (SURFACE, "r", "downloadReflectivity", tr("Reflectivity")+" ("+tr("atmosphere")+")", true);
+    add (SURFACE, "C", "downloadCloud", tr("Cloud cover")+" ("+tr("total")+")", true);
+    add (SURFACE, "H", "downloadHumid", tr("Relative humidity (2 m)"), true);
+    add (SURFACE, "R", "downloadRain", tr("Total precipitation"), true);
+    add (SURFACE, "s", "downloadSnowCateg", tr("Snow (snowfall possible)"), true);
+    add (SURFACE, "S", "downloadSnowDepth", tr("Snow (depth)"), true);
+    add (SURFACE, "Z", "downloadFrzRainCateg", tr("Frozen rain (rainfall possible)"), true);
+
+    // see GribProvider::moreData
+    add (MORE, "weather", "downloadMore_weather", tr("Weather type"), false);
+    add (MORE, "cloudlayers", "downloadMore_cloudlayers", tr("Low, middle and high clouds"), false);
+    add (MORE, "ceiling", "downloadMore_ceiling", tr("Cloud ceiling"), false);
+    add (MORE, "dew", "downloadMore_dew", tr("Dew point (2 m)"), false);
+    add (MORE, "tminmax", "downloadMore_tminmax", tr("Minimum and maximum temperature"), false);
+    add (MORE, "tground", "downloadMore_tground", tr("Surface temperature"), false);
+    add (MORE, "sun", "downloadMore_sun", tr("Solar radiation"), false);
+    add (MORE, "snowlimit", "downloadMore_snowlimit", tr("Snow limit"), false);
+    add (MORE, "snowfall", "downloadMore_snowfall", tr("Snowfall (water)"), false);
+    add (MORE, "graupel", "downloadMore_graupel", tr("Snow pellets (water)"), false);
+    add (MORE, "lightning", "downloadMore_lightning", tr("Lightning potential"), false);
+    add (MORE, "supercell", "downloadMore_supercell", tr("Supercells (index, updraft helicity)"), false);
+    add (MORE, "shear", "downloadMore_shear", tr("Wind shear (0-6 km)"), false);
+    add (MORE, "vapour", "downloadMore_vapour", tr("Water vapour (column)"), false);
+
+    for (const char *level : { "1000", "925", "850", "700", "600",
+                               "500", "400", "300", "250", "200" })
+        add (ALTITUDE, level, QString ("downloadAltitudeData") + level,
+             QString (level) + " " + tr("mb"), false);
+    add (SOUNDING, "skewt", "downloadSkewtData", tr("Skewt-T"), false);
+
+    // (the first name has always been written like this in the settings)
+    add (WAVES, "sea", "downoadWaveSig", tr("Significant height"), false);
+    add (WAVES, "swell", "downloadWaveSwell", tr("Swell"), false);
+    add (WAVES, "windwaves", "downloadWaveWind", tr("Wind waves"), false);
+}
+
+//-------------------------------------------------------------------------------
+// A list whose width does not follow its contents.
+//-------------------------------------------------------------------------------
+static QComboBox * newComboBox (int nbChars)
+{
+    QComboBox *box = new QComboBox;
+    box->setSizeAdjustPolicy (QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    box->setMinimumContentsLength (nbChars);
+    return box;
+}
+
+static QDoubleSpinBox * newDegreesBox (double limit)
+{
+    QDoubleSpinBox *box = new QDoubleSpinBox;
+    box->setDecimals (2);
+    box->setRange (-limit, limit);
+    return box;
+}
+
+static void addTitle (QGridLayout *grid, const QString &text, int col)
+{
+    QLabel *label = new QLabel (text);
+    label->setStyleSheet ("font-weight: bold; color:orange;");
+    grid->addWidget (label, 0, col, Qt::AlignRight);
+}
+
+//-------------------------------------------------------------------------------
 QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
 {
-    int ind, lig,col;
-    QFrame * ftmp;
     QFrame * frm = new QFrame(parent);
-    assert(frm);
     QVBoxLayout  *lay = new QVBoxLayout(frm);
-    assert(lay);
     lay->setContentsMargins (0,0,0,0);
     lay->setSpacing (3);
+
     //------------------------------------------------
     // Geographic area
     //------------------------------------------------
-    int sizemin = 0;
-    sbSouth = new QDoubleSpinBox(this);
-    assert(sbSouth);
-    sbSouth->setDecimals(2);
-    sbSouth->setMinimum(-90);
-    sbSouth->setMaximum(90);
-//    sbSouth->setSuffix(tr(" °N"));
-    sbNorth = new QDoubleSpinBox(this);
-    assert(sbNorth);
-    sbNorth->setDecimals(2);
-    sbNorth->setMinimum(-90);
-    sbNorth->setMaximum(90);
-    // TODO suffix needs to be part of value. i.e. -25N is not acceptable
-//    sbNorth->setSuffix(tr(" °N"));
-    sbWest = new QDoubleSpinBox(this);
-    assert(sbWest);
-    sbWest->setDecimals(2);
-    sbWest->setMinimum(-360);
-    sbWest->setMaximum(360);
-//    sbWest->setSuffix(tr(" °E"));
-    sbEast = new QDoubleSpinBox(this);
-    assert(sbEast);
-    sbEast->setDecimals(2);
-    sbEast->setMinimum(-360);
-    sbEast->setMaximum(360);
-//    sbEast->setSuffix(tr(" °E"));
+    sbSouth = newDegreesBox (90);
+    sbNorth = newDegreesBox (90);
+    sbWest  = newDegreesBox (360);
+    sbEast  = newDegreesBox (360);
     chkCrop = new QCheckBox(tr("After the download, crop to this area in a new file"));
-    assert(chkCrop);
     chkCrop->setToolTip (tr("For the models whose server always gives the whole domain: ICON, ICON-EU, ICON-D2, ICON-2I, ECMWF, EWAM and CWAM.\nThe whole file is kept; the new one has only the selected area, and is the one opened."));
     chkCrop->setChecked (Util::getSetting("downloadCropToArea", false).toBool());
 
-    //model combobox
-    cbModel = new QComboBox(this);
-    assert(cbModel);
-    cbModel->addItems(QStringList()<< tr("None") << "GFS"<< "ICON" << "Arpege" << "ECMWF"
-                                    << "NAM CONUS" << "NAM CACBN" << "NAM PACIFIC" << "ICON-EU"
-                                    << "Arpege-EU" << "Arome 0.025°" << "ICON-D2" << "ICON-2I" );
-    cbModel->setMinimumWidth (sizemin);
-    cbModel->setMaxVisibleItems(15);
-    ind = Util::getSetting("downloadIndModel", 0).toInt();
-    ind = Util::inRange(ind, 0, cbModel->count()-1);
-    cbModel->setCurrentIndex(ind);
-
-    //Wave model combobox
-    cbWvModel = new QComboBox(this);
-    assert(cbWvModel);
-    cbWvModel->addItems(QStringList()<< tr("None") << "WW3"<< "EWAM" << "CWAM"  );
-    cbWvModel->setMinimumWidth (sizemin);
-    ind = Util::getSetting("downloadIndWaveModel", 0).toInt();
-    ind = Util::inRange(ind, 0, cbWvModel->count()-1);
-    cbWvModel->setCurrentIndex(ind);
-
-
-    //------------------------------------------------
-    // Résolution, intervalle, durée
-    //------------------------------------------------
-    cbResolution = new QComboBox(this);
-    assert(cbResolution);
-    cbResolution->addItems(QStringList()<< "0.025" << "0.06" << "0.1" << "0.11" << "0.25" << "0.5" << "1.0");
-    //arome_025, icon_eu_p10_, arpege_eu_p10_, nam..._, gfs_p25_, gfs_p50_, gfs_1p0_, icon_p25_, arpege_p50_
-    cbResolution->setMinimumWidth (65);
-    ind = Util::getSetting("downloadIndResolution", 0).toInt();
-    ind = Util::inRange(ind, 0, cbResolution->count()-1);
-    cbResolution->setCurrentIndex(ind);
-
-    
-    cbInterval = new QComboBox(this);
-    assert(cbInterval);
-    cbInterval->addItems(QStringList()<< "1" << "3" << "6" << "12");
-    cbInterval->setMinimumWidth (sizemin);
-    ind = Util::getSetting("downloadIndInterval", 0).toInt();
-    ind = Util::inRange(ind, 0, cbInterval->count()-1);
-    cbInterval->setCurrentIndex(ind);
-    
-    cbDays = new QComboBox(this);
-    assert(cbDays);
-    cbDays->addItems(QStringList()<< "1"<<"2"<<"3"<<"4"<<"5"<<"6"<<"7"<<"8"<<"9"<<"10");
-    cbDays->setMinimumWidth (sizemin);
-    ind = Util::getSetting("downloadIndNbDays", 7).toInt();	
-    ind = Util::inRange(ind, 0, cbDays->count()-1);
-    cbDays->setCurrentIndex(ind);
-    
-    cbRunCycle = new QComboBox(this);
-    assert(cbRunCycle);
-    ind = 0;
-    cbRunCycle->insertItem (ind++, tr("Last"), "last");
-    cbRunCycle->insertItem (ind++, tr("0 hr"), "00");
-    cbRunCycle->insertItem (ind++, tr("6 hr"), "06");
-    cbRunCycle->insertItem (ind++, tr("12 hr"), "12");
-    cbRunCycle->insertItem (ind++, tr("18 hr"), "18");
-    cbRunCycle->setMinimumWidth (sizemin);
-    QString data = Util::getSetting("downloadRunCycle", "").toString();
-    ind = cbRunCycle->findData (data);
-    ind = Util::inRange(ind, 0, cbRunCycle->count()-1);
-    cbRunCycle->setCurrentIndex (ind);
-
-    //------------------------------------------------
-    // Choice of weather data
-    //------------------------------------------------
-    chkWind     = new QCheckBox(tr("Wind (10 m)"));
-    assert(chkWind);
-    chkPressure = new QCheckBox(tr("Mean sea level pressure"));
-    assert(chkPressure);
-    chkRain     = new QCheckBox(tr("Total precipitation"));
-    assert(chkRain);
-    chkCloud     = new QCheckBox(tr("Cloud cover")+" ("+tr("total")+")");
-    assert(chkCloud);
-    chkTemp     = new QCheckBox(tr("Temperature (2 m)"));
-    assert(chkTemp);
-    chkHumid    = new QCheckBox(tr("Relative humidity (2 m)"));
-    assert(chkHumid);
-    chkIsotherm0    = new QCheckBox(tr("Isotherm 0°C"));
-    assert(chkIsotherm0);
-    
-//    chkTempMin     = new QCheckBox(tr("Temperature min (2 m)"));
-//    assert(chkTempMin);
-//    chkTempMax     = new QCheckBox(tr("Temperature max (2 m)"));
-//    assert(chkTempMax);
-    chkSnowCateg     = new QCheckBox(tr("Snow (snowfall possible)"));
-    assert(chkSnowCateg);
-    chkFrzRainCateg     = new QCheckBox(tr("Frozen rain (rainfall possible)"));
-    assert(chkFrzRainCateg);
-    chkSnowDepth     = new QCheckBox(tr("Snow (depth)"));
-    assert(chkSnowDepth);
-    chkCAPEsfc     = new QCheckBox(tr("CAPE")+" ("+tr("surface")+")");
-    assert(chkCAPEsfc);
-    chkCINsfc     = new QCheckBox(tr("CIN")+" ("+tr("surface")+")");
-    assert(chkCINsfc);
-    chkReflectivity     = new QCheckBox(tr("Reflectivity")+" ("+tr("atmosphere")+")");
-    assert(chkReflectivity);
-    chkGUSTsfc     = new QCheckBox(tr("Wind gust (surface)"));
-    assert(chkGUSTsfc);
-//    chkSUNSDsfc     = new QCheckBox(tr("Sunshine duration"));
-//    assert(chkSUNSDsfc);
-    
-    //--------------------------------------------------------------------------------
-    chkWind->setChecked    (Util::getSetting("downloadWind", true).toBool());
-    chkPressure->setChecked(Util::getSetting("downloadPressure", true).toBool());
-    chkRain->setChecked    (Util::getSetting("downloadRain", true).toBool());
-    chkCloud->setChecked   (Util::getSetting("downloadCloud", true).toBool());
-    chkTemp->setChecked    (Util::getSetting("downloadTemp", true).toBool());
-    chkHumid->setChecked   (Util::getSetting("downloadHumid", true).toBool());
-    chkIsotherm0->setChecked  (Util::getSetting("downloadIsotherm0", true).toBool());
-        
-//    chkTempMin->setChecked    (Util::getSetting("downloadTempMin", false).toBool());
-//    chkTempMax->setChecked    (Util::getSetting("downloadTempMax", false).toBool());
-    chkSnowDepth->setChecked  (Util::getSetting("downloadSnowDepth", true).toBool());
-    chkSnowCateg->setChecked  (Util::getSetting("downloadSnowCateg", true).toBool());
-    chkFrzRainCateg->setChecked  (Util::getSetting("downloadFrzRainCateg", true).toBool());
-    chkCAPEsfc->setChecked  (Util::getSetting("downloadCAPEsfc", true).toBool());
-    chkCINsfc->setChecked  (Util::getSetting("downloadCINsfc", true).toBool());
-    chkReflectivity->setChecked  (Util::getSetting("downloadReflectivity", true).toBool());
-    chkGUSTsfc->setChecked  (Util::getSetting("downloadGUSTsfc", true).toBool());
-//    chkSUNSDsfc->setChecked (Util::getSetting("downloadSUNSDsfc", false).toBool());
-    //----------------------------------------------------------------
-    chkAltitude1000  = new QCheckBox ("1000 "+tr("mb"));
-    assert (chkAltitude1000);
-    chkAltitude1000->setChecked  (Util::getSetting("downloadAltitudeData1000", false).toBool());
-    chkAltitude925  = new QCheckBox ("925 "+tr("mb"));
-    assert (chkAltitude925);
-    chkAltitude925->setChecked  (Util::getSetting("downloadAltitudeData925", false).toBool());
-
-    chkAltitude850  = new QCheckBox ("850 "+tr("mb"));
-    assert (chkAltitude850);
-    chkAltitude850->setChecked  (Util::getSetting("downloadAltitudeData850", false).toBool());
-    chkAltitude700  = new QCheckBox ("700 "+tr("mb"));
-    assert (chkAltitude700);
-    chkAltitude700->setChecked  (Util::getSetting("downloadAltitudeData700", false).toBool());
-    
-    chkAltitude600  = new QCheckBox ("600 "+tr("mb"));
-    assert (chkAltitude600);
-    chkAltitude600->setChecked  (Util::getSetting("downloadAltitudeData600", false).toBool());
-
-    chkAltitude500  = new QCheckBox ("500 "+tr("mb"));
-    assert (chkAltitude500);
-    chkAltitude500->setChecked  (Util::getSetting("downloadAltitudeData500", false).toBool());
-    
-    chkAltitude400  = new QCheckBox ("400 "+tr("mb"));
-    assert (chkAltitude400);
-    chkAltitude400->setChecked  (Util::getSetting("downloadAltitudeData400", false).toBool());
-
-    chkAltitude300  = new QCheckBox ("300 "+tr("mb"));
-    assert (chkAltitude300);
-    chkAltitude300->setChecked  (Util::getSetting("downloadAltitudeData300", false).toBool());
-    chkAltitude250  = new QCheckBox ("250 "+tr("mb"));
-    assert (chkAltitude250);
-    chkAltitude250->setChecked  (Util::getSetting("downloadAltitudeData250", false).toBool());
-    chkAltitude200  = new QCheckBox ("200 "+tr("mb"));
-    assert (chkAltitude200);
-    chkAltitude200->setChecked  (Util::getSetting("downloadAltitudeData200", false).toBool());
-
-    chkAltitude_SkewT  = new QCheckBox (tr("Skewt-T"));
-    assert (chkAltitude_SkewT);
-    chkAltitude_SkewT->setChecked  (Util::getSetting("downloadSkewtData", false).toBool());
-
-    chkAltitude_All = new QCheckBox (tr("All"));
-    assert (chkAltitude_All);
-    altitudeBoxes << chkAltitude1000 << chkAltitude925 << chkAltitude850
-                  << chkAltitude700 << chkAltitude600 << chkAltitude500
-                  << chkAltitude400 << chkAltitude300 << chkAltitude250
-                  << chkAltitude200;
-    //----------------------------------------------------------------
-    // More data
-    //----------------------------------------------------------------
-    for (const auto &label : moreDataLabels) {
-        MoreData data;
-        data.code   = label.code;
-        data.box    = new QCheckBox (tr(label.label));
-        data.wanted = Util::getSetting("downloadMore_"+data.code, false).toBool();
-        data.box->setEnabled (false);           // see updateMoreData()
-        moreData << data;
-    }
-    chkMoreData_All = new QCheckBox (tr("All"));
-    //----------------------------------------------------------------
-    // Waves
-    //----------------------------------------------------------------
-    chkWaveSig  = new QCheckBox (tr("Significant height"));
-    assert (chkWaveSig);
-    chkWaveSwell  = new QCheckBox (tr("Swell"));
-    assert (chkWaveSwell);
-    chkWaveWind  = new QCheckBox (tr("Wind waves"));
-    assert (chkWaveWind);
-    
-    chkWaveSig->setChecked  (Util::getSetting("downoadWaveSig", false).toBool());
-    chkWaveSwell->setChecked  (Util::getSetting("downloadWaveSwell", false).toBool());
-    chkWaveWind->setChecked  (Util::getSetting("downloadWaveWind", false).toBool());
-    
-    //----------------------------------------------------------------
-    btOK     = new QPushButton(tr("Download"), this);
-    assert(btOK);
-    btProxy = new QPushButton(tr("Connection"), this);
-    assert(btProxy);
-    btApiKeys = new QPushButton(tr("API keys..."), this);
-    assert(btApiKeys);
-    btCancel = new QPushButton(tr("Cancel"), this);
-    assert(btCancel);
-
-    // Two bars: overall progress counts files, the lower one tracks the bytes
-    // of the file currently in flight.
-    progressBar = new QProgressBar();
-    assert(progressBar);
-    progressBarOverall = new QProgressBar();
-    assert(progressBarOverall);
-    resetProgressBars ();
-
-    QLayout  *tlay, *vlay;
-    QGridLayout  *tgrid;
-    //------------------------------------------------
-    // Layout of widgets
-    //------------------------------------------------
-    ftmp = new QFrame(this);
-    tgrid = new QGridLayout(ftmp);
-    assert(tgrid);
-    tgrid->setContentsMargins (0,0,0,0);
+    QGridLayout *tgrid = new QGridLayout;
         tgrid->addWidget( new QLabel(tr("Latitude min :")), 0, 0, Qt::AlignRight);
         tgrid->addWidget( sbSouth, 0, 1);
         tgrid->addWidget( new QLabel(tr("Latitude max :")), 0, 2, Qt::AlignRight);
@@ -2122,211 +1167,177 @@ QFrame *DialogLoadGRIB::createFrameButtonsZone(QWidget *parent)
         tgrid->addWidget( new QLabel(tr("Longitude max :")), 1, 2, Qt::AlignRight);
         tgrid->addWidget( sbEast, 1, 3);
         tgrid->addWidget( chkCrop, 2, 0, 1, 4);
-    lay->addWidget( ftmp);
-    //-------------------------
+    lay->addLayout (tgrid);
     addSeparator (lay, 'H');
 
+    //------------------------------------------------
+    // Models
+    //------------------------------------------------
+    cbModel = new QComboBox;
+    cbModel->addItem (tr("None"));
+    cbModel->addItems (GribProvider::atmosphericModels ());
+    cbModel->setMaxVisibleItems(15);
+    cbWvModel = new QComboBox;
+    cbWvModel->addItem (tr("None"));
+    cbWvModel->addItems (GribProvider::waveModels ());
 
-    ftmp = new QFrame(this);
-    tgrid = new QGridLayout(ftmp);
-    assert(tgrid);
-    tgrid->setContentsMargins (0,0,0,0);
-    QLabel* atmLabel = new QLabel;
-    atmLabel->setText(tr("Atmospheric Model :"));
-    atmLabel->setStyleSheet("font-weight: bold; color:orange;");
-    tgrid->addWidget( atmLabel, 0, 0, Qt::AlignRight);
-    tgrid->addWidget( cbModel, 0, 1);
-    //-------------------------
-//    addSeparator (tlay, 'V');
-    //-------------------------
-    QLabel* wvLabel = new QLabel;
-    wvLabel->setText(tr("Wave Model :"));
-    wvLabel->setStyleSheet("font-weight: bold; color:orange;");
-    tgrid->addWidget( wvLabel, 0, 2, Qt::AlignRight);
-    tgrid->addWidget( cbWvModel, 0, 3);
-    lay->addWidget( ftmp);
-
-
+    tgrid = new QGridLayout;
+        addTitle (tgrid, tr("Atmospheric Model :"), 0);
+        tgrid->addWidget (cbModel, 0, 1);
+        addTitle (tgrid, tr("Wave Model :"), 2);
+        tgrid->addWidget (cbWvModel, 0, 3);
+    lay->addLayout (tgrid);
     addSeparator (lay, 'H');
-    //-------------------------
-    ftmp = new QFrame(this);
-    tlay = new QHBoxLayout(ftmp);
-    assert(tlay);
-    tlay->setContentsMargins (0,0,0,0);
+
+    //------------------------------------------------
+    // Resolution, interval, period, run
+    //------------------------------------------------
+    cbResolution = newComboBox (5);
+    cbInterval   = newComboBox (2);
+    cbDays       = newComboBox (2);
+    cbRunCycle   = newComboBox (qMax (tr("Last").size (), tr("12 hr").size ()));
+
+    QHBoxLayout *tlay = new QHBoxLayout;
         tlay->addWidget( new QLabel(tr("Resolution:")));
         tlay->addWidget( cbResolution);
         tlay->addWidget( new QLabel(tr("°")));
-        //-------------------------
-        addSeparator (tlay, 'V'); 
-        //-------------------------
+        addSeparator (tlay, 'V');
         tlay->addWidget( new QLabel(tr("Interval:")));
         tlay->addWidget( cbInterval);
         tlay->addWidget( new QLabel(tr("hours")));
-        //-------------------------
-        addSeparator (tlay, 'V'); 
-        //-------------------------
+        addSeparator (tlay, 'V');
         tlay->addWidget( new QLabel(tr("Period:")));
         tlay->addWidget( cbDays);
         tlay->addWidget( new QLabel(tr("days")));
-        //-------------------------
-        addSeparator (tlay, 'V'); 
-        //-------------------------
+        addSeparator (tlay, 'V');
         tlay->addWidget( new QLabel(tr("Run cycle:")));
         tlay->addWidget( cbRunCycle);
-    lay->addWidget( ftmp);
-    //-------------------------
-    addSeparator (lay, 'H'); 
-    //-------------------------
-    QTabWidget *tabWidget = new QTabWidget (this);
+    lay->addLayout (tlay);
+    addSeparator (lay, 'H');
+
+    //------------------------------------------------
+    // Choice of weather data
+    //------------------------------------------------
+    createDataBoxes ();
+    chkAltitude_All = new QCheckBox (tr("All"));
+    chkMoreData_All = new QCheckBox (tr("All"));
+    const auto addColumns = [] (QGridLayout *grid, const QList<QCheckBox *> &boxes,
+                                int row) {
+        const int nbrows = (int (boxes.size ()) + 1) / 2;
+        for (int i=0; i < boxes.size(); i++)
+            grid->addWidget (boxes.at(i), row + i%nbrows, i/nbrows, Qt::AlignLeft);
+        return row + nbrows;
+    };
+    QTabWidget *tabWidget = new QTabWidget;
     lay->addWidget (tabWidget);
     //-------------------------------------------
     // Standard TAB
     //-------------------------------------------
-    QWidget  *tabbox;
-    ftmp = new QFrame (this);
-    tgrid = new QGridLayout (ftmp);
-    assert (tgrid);
+    QWidget *tab = new QWidget;
+    tgrid = new QGridLayout (tab);
     tgrid->setContentsMargins (4,2,4,2);
     tgrid->setSpacing (2);
-        // Column 1
-        col = 0;
-        lig = 0;
-        tgrid->addWidget( chkWind ,      lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkGUSTsfc , lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkPressure ,  lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkTemp ,      lig++, col, Qt::AlignLeft);
-//		tgrid->addWidget( chkTempMin ,   lig++, col, Qt::AlignLeft);
-//		tgrid->addWidget( chkTempMax ,   lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkIsotherm0 , lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkCAPEsfc , lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkCINsfc , lig++, col, Qt::AlignLeft);
-
-        // CAPE + CIN in the same frame
-//		ftmp2 = new QFrame(this);
-//		assert (ftmp2);
-//		tlay = new QHBoxLayout (ftmp2);
-//		assert (tlay);
-//		tlay->setContentsMargins (0,0,0,0);
-//			tlay->addWidget( chkCAPEsfc );
-//			tlay->addWidget( chkCINsfc );
-//		tgrid->addWidget( ftmp2,  lig++, col, Qt::AlignLeft);
-        // Colonne 2
-        col = 1;
-        lig = 0;
-        tgrid->addWidget( chkReflectivity ,   lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkCloud ,   lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkHumid ,   lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkRain ,    lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkSnowCateg ,  lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkSnowDepth ,  lig++, col, Qt::AlignLeft);
-        tgrid->addWidget( chkFrzRainCateg , lig++, col, Qt::AlignLeft);
-    tabWidget->addTab (ftmp, tr("Surface Data"));
+    addColumns (tgrid, boxesOf (SURFACE), 0);
+    tabWidget->addTab (tab, tr("Surface Data"));
     //-------------------------------------------
     // More data TAB
     //-------------------------------------------
-    ftmp = new QFrame (this);
-    tgrid = new QGridLayout (ftmp);
+    tab = new QWidget;
+    tgrid = new QGridLayout (tab);
     tgrid->setContentsMargins (4,2,4,2);
     tgrid->setSpacing (2);
     tgrid->addWidget (new QLabel (
             tr("Published by ICON-EU and ICON-2I, not all of them by both models.")),
             0, 0, 1, 2);
-    {
-        const int nbrows = (moreData.size() + 1) / 2;
-        for (int i=0; i < moreData.size(); i++)
-            tgrid->addWidget (moreData.at(i).box, 1 + i%nbrows, i/nbrows, Qt::AlignLeft);
-        tgrid->addWidget (chkMoreData_All, 1 + nbrows, 0, Qt::AlignLeft);
-    }
-    tabWidget->addTab (ftmp, tr("More Data"));
+    tgrid->addWidget (chkMoreData_All, addColumns (tgrid, boxesOf (MORE), 1), 0,
+                      Qt::AlignLeft);
+    tabWidget->addTab (tab, tr("More Data"));
     //-------------------------------------------
     // Altitude TAB
     //-------------------------------------------
-    tabbox = new QWidget (ftmp);
-    assert (tabbox);
-    vlay = new QVBoxLayout (tabbox);
-    assert (vlay);
+    tab = new QWidget;
+    QVBoxLayout *vlay = new QVBoxLayout (tab);
     vlay->addWidget (new QLabel (
             tr("Atmosphere: geopotential altitude, wind, temperature, theta-e, relative humidity.") 
             +"\n"+
             tr("Warning: Selecting this data significantly increases the size of the GRIB file.")
         ));
-        ftmp = new QFrame(this);
-        assert (ftmp);
-        tlay = new QHBoxLayout (ftmp);
-        assert (tlay);
-        tlay->setContentsMargins (0,0,0,0);
-        QFrame *fgrid = new QFrame(this);
-        assert (fgrid);
-        QGridLayout *gtmp = new QGridLayout (fgrid);
-        assert (gtmp);
-        gtmp->setContentsMargins (0,0,0,0);
-            for (int i=0; i < altitudeBoxes.size(); i++)
-                gtmp->addWidget (altitudeBoxes.at(i), i/5, i%5);
-        tlay->addWidget (fgrid);
-        addSeparator (tlay, 'V'); 
+    tlay = new QHBoxLayout;
+        tgrid = new QGridLayout;
+        const QList<QCheckBox *> levels = boxesOf (ALTITUDE);
+        for (int i=0; i < levels.size(); i++)
+            tgrid->addWidget (levels.at(i), i/5, i%5);
+        tlay->addLayout (tgrid);
+        addSeparator (tlay, 'V');
         tlay->addWidget (chkAltitude_All);
-        addSeparator (tlay, 'V'); 
-        tlay->addWidget (chkAltitude_SkewT);
-    vlay->addWidget (ftmp);
-    tabWidget->addTab (tabbox, tr("Altitude Data"));
+        addSeparator (tlay, 'V');
+        for (QCheckBox *box : boxesOf (SOUNDING))
+            tlay->addWidget (box);
+    vlay->addLayout (tlay);
+    tabWidget->addTab (tab, tr("Altitude Data"));
     //-------------------------------------------
     // Waves TAB
     //-------------------------------------------
-    tabbox = new QWidget (ftmp);
-    assert (tabbox);
-    tgrid = new QGridLayout (tabbox);
-    assert (tgrid);
-    tgrid->setContentsMargins (4,2,4,2);
-    tgrid->setSpacing (1);
-        // Colonne 1
-        col = 0;
-        lig = 0;
-        tgrid->addWidget (chkWaveSig, lig++, col, Qt::AlignLeft);
-        tgrid->addWidget (chkWaveSwell, lig++, col, Qt::AlignLeft);
-        tgrid->addWidget (chkWaveWind, lig++, col, Qt::AlignLeft);
-        
+    tab = new QWidget;
+    vlay = new QVBoxLayout (tab);
+    vlay->setContentsMargins (4,2,4,2);
+    vlay->setSpacing (1);
+    for (QCheckBox *box : boxesOf (WAVES))
+        vlay->addWidget (box);
+    tabWidget->addTab (tab, tr("Wave Data"));
 
-    tabWidget->addTab (tabbox, tr("Wave Data"));
-    
-    //-------------------------
-    // Context note for the selected atmospheric model (see
-    // updateSourceNote()): DWD throttles long-running ICON downloads
-    // server-side, which users otherwise mistake for a broken download.
-    //-------------------------
-    lblSourceNote = new QLabel();
-    assert(lblSourceNote);
-    lblSourceNote->setWordWrap(true);
-    lblSourceNote->setVisible(false);
-    lay->addWidget(lblSourceNote);
-    //-------------------------
-    addSeparator (lay, 'H');
-    //-------------------------
-    {
-        QGridLayout *pgrid = new QGridLayout();
-        pgrid->setContentsMargins (0, 0, 0, 0);
-        pgrid->addWidget (new QLabel (tr("Overall :")),  0, 0, Qt::AlignRight);
-        pgrid->addWidget (progressBarOverall,            0, 1);
-        pgrid->addWidget (new QLabel (tr("This file :")), 1, 0, Qt::AlignRight);
-        pgrid->addWidget (progressBar,                   1, 1);
-        lay->addLayout (pgrid);
-    }
-    //-------------------------
+    //------------------------------------------------
+    // Summary of the request: run, size and notes. A longer text scrolls, it
+    // does not change the window; a taller window shows more of it.
+    //------------------------------------------------
+    lbSummary = new QLabel;
+    lbSummary->setWordWrap (true);
+    lbSummary->setTextFormat (Qt::RichText);
+    lbSummary->setAlignment (Qt::AlignLeft | Qt::AlignTop);
+    lbSummary->setMargin (3);
+    QScrollArea *area = new QScrollArea;
+    area->setWidget (lbSummary);
+    area->setWidgetResizable (true);
+    area->setHorizontalScrollBarPolicy (Qt::ScrollBarAlwaysOff);
+    area->setMinimumHeight (lbSummary->fontMetrics ().lineSpacing () * SUMMARY_MIN_LINES
+                            + 2*(lbSummary->margin () + area->frameWidth ()));
+    lay->addWidget (area, 1);
+
+    //------------------------------------------------
+    // Two bars: overall progress counts files, the lower one tracks the bytes
+    // of the file currently in flight.
+    //------------------------------------------------
+    progressBar = new QProgressBar();
+    progressBarOverall = new QProgressBar();
+    resetProgressBars ();
+    tgrid = new QGridLayout;
+        tgrid->addWidget (new QLabel (tr("Overall :")),  0, 0, Qt::AlignRight);
+        tgrid->addWidget (progressBarOverall,            0, 1);
+        tgrid->addWidget (new QLabel (tr("This file :")), 1, 0, Qt::AlignRight);
+        tgrid->addWidget (progressBar,                   1, 1);
+    lay->addLayout (tgrid);
     labelMsg = new QLabel();
-    labelMsg->setWordWrap(true);
+    labelMsg->setSizePolicy (QSizePolicy::Ignored, QSizePolicy::Fixed);
+    labelMsg->setFixedHeight (labelMsg->fontMetrics ().lineSpacing () + 4);
     lay->addWidget( labelMsg );
-    //-------------------------
     addSeparator (lay, 'H');
-    //-------------------------
-    ftmp = new QFrame(this);
-    tlay = new QHBoxLayout(ftmp);
-    assert(tlay);
-    tlay->setContentsMargins (0,0,0,0);
-        tlay->addWidget (btOK);
-        tlay->addWidget (btProxy);
-        tlay->addWidget (btApiKeys);
-        tlay->addWidget (btCancel);
-    lay->addWidget( ftmp);
 
+    //------------------------------------------------
+    btOK           = new QPushButton(tr("Download"));
+    btAvailability = new QPushButton(tr("Availability"));
+    btAvailability->setToolTip (tr("Which runs of each model can be downloaded now, and when the next ones arrive"));
+    btProxy        = new QPushButton(tr("Connection"));
+    btApiKeys      = new QPushButton(tr("API keys..."));
+    btCancel       = new QPushButton(tr("Stop"));
+    const int width = btCancel->sizeHint ().width ();
+    btCancel->setText (tr("Cancel"));
+    btCancel->setMinimumWidth (qMax (width, btCancel->sizeHint ().width ()));
+    tlay = new QHBoxLayout;
+    for (QPushButton *button : { btOK, btAvailability, btProxy, btApiKeys, btCancel })
+        tlay->addWidget (button);
+    lay->addLayout (tlay);
+
+    readSettings ();
     return frm;
 }
 //----------------------------------------------------------------------------
@@ -2338,9 +1349,7 @@ void DialogLoadGRIB::addSeparator (QLayout *layout, char orientation)
 //----------------------------------------------------------------------------
 QFrame *DialogLoadGRIB::newSeparator (char orientation)
 {
-    QFrame *ftmp;
-    ftmp = new QFrame ();
-    assert (ftmp);
+    QFrame *ftmp = new QFrame ();
     if (orientation == 'H') {
         ftmp->setFrameShape(QFrame::HLine);
     }
@@ -2350,12 +1359,3 @@ QFrame *DialogLoadGRIB::newSeparator (char orientation)
     ftmp->setStyleSheet ("color:#AAAAAA");
     return ftmp;
 }
-
-
-
-
-
-
-
-
-

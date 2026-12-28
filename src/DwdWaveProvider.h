@@ -50,23 +50,27 @@ class DwdWaveProvider : public GribProvider
         DwdWaveProvider ();
 
         QString name () const override;
+        QStringList models () const override;
+        RunSchedule runSchedule (const QString& model) const override;
+        int lastForecastHour (const QString& model,
+                              const QDateTime& run) const override;
+        QString fileOfRun (const QString& model, const QDateTime& run,
+                           int hour) const override;
         QStringList buildUrls (const GribRequestParams& p) const override;
-        QString suggestedFileName (const GribRequestParams& p) const override;
-        QString waveModelFor (const GribRequestParams& p) const override;
         // Native unstructured grid / global index files: the upstream
         // product cannot be subset server-side, so a requested area is
         // ignored and the whole domain is delivered.
         bool supportsCrop () const override {return false;}
-
-        static QStringList supportedWaveModels ();
-        static bool supportsWaveModel (const QString& waveModel);
+        bool estimateSize (const GribRequestParams& p,
+                           GribSizeEstimate& size) const override;
 
     private:
         static QString modelDir (const QString& waveModel);
-        static int     modelLagHours ();
-        static QList<int> modelCycles ();
-        static QDateTime resolveRun (const QString& requested);
+        static QString fileUrl (const QString& waveModel, const QDateTime& run,
+                                const QString& param, int hour);
         static QStringList waveParamsFor (const GribRequestParams& p);
+        // Forecast hours of the request that the run publishes.
+        QList<int> forecastHours (const GribRequestParams& p) const;
 };
 
 #endif // DWDWAVEPROVIDER_H

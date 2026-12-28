@@ -51,9 +51,13 @@ class ItaliaMeteoProvider : public GribProvider
         ItaliaMeteoProvider ();
 
         QString name () const override;
+        QStringList models () const override;
+        RunSchedule runSchedule (const QString& model) const override;
+        int lastForecastHour (const QString& model,
+                              const QDateTime& run) const override;
+        QString fileOfRun (const QString& model, const QDateTime& run,
+                           int hour) const override;
         QStringList buildUrls (const GribRequestParams& p) const override;
-        QString suggestedFileName (const GribRequestParams& p) const override;
-        QString waveModelFor (const GribRequestParams& p) const override;
         // Whole-domain parameter files: the upstream product cannot be
         // cropped server-side, so the requested zone is ignored.
         bool supportsCrop () const override {return false;}
@@ -63,9 +67,6 @@ class ItaliaMeteoProvider : public GribProvider
         QByteArray selectMessages (const QByteArray& body,
                                    const GribRequestParams& p) const override;
 
-        static QStringList supportedModels ();
-        static bool supportsModel (const QString& model);
-
     private:
         struct ParamSpec
         {
@@ -74,7 +75,6 @@ class ItaliaMeteoProvider : public GribProvider
             QString fileTag;    // filename suffix after <run>_
         };
 
-        static QDateTime resolveRun (const QString& requested);
         static QList<ParamSpec> paramsFor (const GribRequestParams& p);
 };
 

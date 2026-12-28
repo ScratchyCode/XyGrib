@@ -216,8 +216,9 @@ This is the actively-developed area. How it works:
    `GribRequestParams`: `model`, `waveModel`, `cycle`, bbox, `resolution`, `interval`,
    `days`, and the `atmParams` / `waveParams` codes (single letters of the old broker,
    words for the "More data" tab; see the comment in `GribProvider.h`).
-2. `DialogLoadGRIB::slotBtOK()` gives it to `FileLoaderGRIB::getGribFile(p)` →
-   `startLocalDownload`.
+2. `DialogLoadGRIB::slotBtOK()` gives it to `FileLoaderGRIB::getGribFile(p)`, which first
+   lets a `RunChecker` look for the newest complete run (see "Runs and availability"),
+   then calls `startLocalDownload`.
 3. `startLocalDownload` asks a provider for the list of URLs, then `fetchNextLocalUrl`
    fetches them **one at a time, sequentially**, concatenating GRIB2 bodies (a GRIB2
    file is a sequence of self-contained messages, so byte-concatenation is valid).
@@ -246,17 +247,48 @@ other 4xx stay fatal. The per-step attempt counter resets only in
 
 ### Provider contract (`src/GribProvider.h`)
 
-A provider implements four pure virtuals: `name()`, `buildUrls(p)` (one URL per step;
-**empty list ⇒ "cannot serve"**), `suggestedFileName(p)`, `waveModelFor(p)`. By
-convention (not enforced) it also exposes statics `supportedModels()` /
-`supportedWaveModels()`, and a `resolveCycle/resolveRun` for publication-lag
-handling.
+A provider implements five pure virtuals: `name()`, `models()`, `buildUrls(p)` (one URL
+per step; **empty list ⇒ "cannot serve"**), `runSchedule(model)` and
+`lastForecastHour(model, run)`. For the availability it also gives `fileOfRun(model, run,
+hour)`, or `runCatalogueUrl()` + `runsInCatalogue()` when the server has a catalogue.
 
-`FileLoaderGRIB::startLocalDownload` resolves the **atmospheric** and the
-**wave** component independently via `atmosphericProviderFor()` /
-`waveProviderFor()` (function-local singletons in `FileLoaderGRIB.cpp`).
-A new atmospheric provider registers in `atmosphericProviderFor`, a new wave
-provider in `waveProviderFor` — no other wiring needed.
+`FileLoaderGRIB::startLocalDownload` serves the **atmospheric** and the **wave** part of
+a request separately, each with the provider that `GribProvider::forModel()` finds.
+A new provider is added to the list in `GribProvider.cpp`, its models to `atmosphericModels()`
+or `waveModels()`, and what the dialog offers for them to the table `modelChoices` in
+`DialogLoadGRIB.cpp` — no other wiring needed.
+
+### Runs and availability
+
+`ModelRuns` keeps, for the whole program, the runs seen on the servers;
+`RunChecker` fills it, `DialogAvailability` shows it, `GribProvider::run()` uses it.
+Rules to keep:
+
+- **The run of a request comes from `GribProvider::run()` only.** It gives the newest
+  complete run seen on the server or, when the server was not asked, the newest one
+  older than `RunSchedule::lagHours`. Every provider had its own copy of this
+  calculation, and two of them asked for runs not published yet.
+- A run is complete when the file of its last forecast hour is there: `HEAD` on
+  `fileOfRun(model, run, lastForecastHour)`. Its `Last-Modified` is the time shown.
+  Check that the file is really the last to arrive before choosing one for a new model.
+- NOMADS answers 403, not 404, for a run that has not started to arrive ("Request for
+  future data"). So 403 is an error only when every run gets it.
+- `lagHours` must be longer than the real delay: too short means a download that finds
+  nothing, too long only means the run before.
+- The short runs of ICON-EU (`shortCycles`) are never "last", because they end at +51 h.
+- What is known is good for 10 minutes (`isFresh`), then it is asked again.
+- Messages never contain the address asked: the one of Météo-France has the user's key.
+
+### The download dialog
+
+- **Its size must not depend on the choices.** What changes in length goes in the summary
+  area (`lbSummary`, a fixed number of lines, it scrolls when there is more) or in the one
+  line of `labelMsg`, which is shortened. Never show or hide widgets in the layout.
+  `tst_downloaddialog::windowKeepsItsSize` goes through every model.
+- `modelChoices` says what each model offers. The boxes a model does not have are
+  disabled, and `DataBox::wanted` remembers what the user had chosen.
+- The settings keep the names of the models, not their position in the list. The
+  positions of the previous versions are still read (`readSettings()`).
 
 Optional overrides: `moreData(model)` (which boxes of the "More data" tab are
 enabled), `estimateSize(p)` (real size of whole-domain files and of the cropped one,
@@ -308,12 +340,13 @@ Data notes:
 
 | Model | Source | Status |
 |---|---|---|
-| GFS, NAM CONUS/CACBN/Pacific | NOAA NOMADS GRIB filter (server-side crop) | done |
-| WW3 | NOAA NOMADS (`filter_gfswave.pl`) | done. GWAM is **not** offered: NOMADS removed `filter_gwam.pl` in 2026-12 (every GWAM URL 404s at the web server); the reader still labels already-downloaded GWAM files (local model 199). |
+| GFS | NOAA NOMADS GRIB filter (server-side crop) | done |
+| NAM CONUS/CACBN/Pacific | was NOAA NOMADS | removed: NOAA stopped NAM on 3 November 2026 (service change notices 26-47 and 26-48). The reader still knows its files. |
+| WW3 | NOAA NOMADS (`filter_gfswave.pl`) | done. The swell is in "1 in sequence" levels, only the first one is asked for. GWAM is **not** offered: NOMADS removed `filter_gwam.pl` in 2026-12 (every GWAM URL 404s at the web server); the reader still labels already-downloaded GWAM files (local model 199). |
 | ICON, ICON-EU, ICON-D2 | DWD open data `v1` native-icosahedral (+ libaec) | done — D2 runs 3-hourly, no 925 hPa. ICON-EU also has the "More data" fields (`GribProvider::moreData`) and 1000/250 hPa; steps are 3-hourly after +78 h |
 | ICON-2I | ItaliaMeteo/ARPAE `meteohub.agenziaitaliameteo.it` | done — `ItaliaMeteoProvider`: regular 0.025 x 0.02 deg Italy/central Mediterranean, runs 00/12Z, hourly to +72 h; one whole-domain file per parameter/level containing every step (~85 MB), so no crop and URLs deduplicate; `selectMessages()` drops the steps not requested; pressure levels 1000/925/850/700/500/250 hPa; "More data" fields. `GribRecord` centre-80 branch converts FI m²/s²→gpm and normalizes CLCT/CAPE/CIN levels |
 | EWAM, CWAM | DWD open data `weather/maritime/wave_models/` (`.grib2.bz2`) | done — `DwdWaveProvider`; bzip2 unpacked in `FileLoaderGRIB` |
-| ECMWF | ECMWF open data `data.ecmwf.int/forecasts/...` | done — `EcmwfProvider`: 0.25 deg only; per-step files (~100 MB, all params) are pulled field-by-field via `.index` + HTTP byte ranges (two-phase resolve in `FileLoaderGRIB`); CCSDS via libaec; ECMWF-local parameter codes mapped centre-98-only in `Grib2Record` with unit rescaling (precip m→kg/m², cloud fraction→%) |
+| ECMWF | ECMWF open data `data.ecmwf.int/forecasts/...` | done — `EcmwfProvider`: 0.25 deg only; per-step files (~100 MB, all params) are pulled field-by-field via `.index` + HTTP byte ranges (two-phase resolve in `FileLoaderGRIB`); CCSDS via libaec; ECMWF-local parameter codes mapped centre-98-only in `Grib2Record` with unit rescaling (precip m→kg/m², cloud fraction→%, geopotential→height); it has no relative humidity at 2 m, `GribReader::computeMissingData` gets it from the dew point |
 | Arpege, Arpege-EU, Arome 0.025° | Météo-France "API Ciblée" WCS (`public-api.meteofrance.fr`) | done — `MeteoFranceProvider`: free-account API key entered via the download dialog's **API keys...** button (setting `mfApiKey`, sent as `apikey` query param). Catalogue-driven: `GetCapabilities` is the index; only coverage ids that exist are requested, so name-vocabulary drift degrades to skipped fields, not 404s. **Untested against a live authenticated response** — first real download with a valid key is the acceptance test; pressure-subset unit (Pa vs hPa) is the most likely fix point. |
 
 **ICON mirrors (researched 2026-12): none usable — do not re-add a mirror

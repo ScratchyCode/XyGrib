@@ -42,10 +42,10 @@ bytes of the file currently in flight.
 | Model | Direct download | Notes |
 |---|---|---|
 | GFS 0.25 / 0.50 / 1.0 | yes | NOAA NOMADS GRIB filter |
-| NAM CONUS / CACBN / Pacific | yes | NOAA NOMADS |
-| WW3, GWAM | yes | wave fields, same host |
+| NAM CONUS / CACBN / Pacific | no | retired by NOAA on 3 November 2026 |
+| WW3 | yes | wave fields, same host |
 | ICON (global) | yes | DWD open data, hourly; +180 h on 00/12Z runs, +120 h on 06/18Z runs |
-| ICON-EU | yes | DWD open data, hourly to +78 h, then every 3 h to +120 h; levels 1000 to 200 hPa and the fields of the "More data" tab |
+| ICON-EU | yes | DWD open data, hourly to +78 h, then every 3 h to +120 h; the runs of 03/09/15/21Z end at +51 h and are used only when chosen; levels 1000 to 200 hPa and the fields of the "More data" tab |
 | ICON-D2 | yes | DWD open data, 2.2 km central Europe, runs every 3 h, hourly to +48 h; no 925 hPa level |
 | ICON-2I | yes | ItaliaMeteo/ARPAE open data, Italy and central Mediterranean on a regular 0.025 x 0.02 deg grid, runs 00/12Z, hourly to +72 h. One whole-domain file per parameter/level holds every forecast step (~85 MB per file), so there is no server-side crop; the steps out of the selected days and interval are dropped after the download. Pressure levels 1000/925/850/700/500/250 hPa and the fields of the "More data" tab |
 | EWAM | yes | DWD open-data waves, Europe 0.05x0.1 deg, runs 00/12Z, hourly to +78 h |
@@ -61,9 +61,35 @@ so e.g. GFS + EWAM (NOMADS + DWD) or ICON-D2 + WW3 (DWD + NOMADS) both work.
 A combination with no provider for one part reports a clear error instead of
 half-downloading.
 
-The requested forecast horizon is not artificially capped: ICON steps beyond a
-run's published range simply return 404 and are skipped, so the rest of the
-download still completes.
+The steps beyond the end of a run are not requested. When a run ends before the days
+selected, the dialog says so.
+
+## Which runs are available
+
+The button **Availability** of the download dialog lists, for every model, the runs that
+its server has at that moment, since when they are complete, how far they go, and when the
+next one should arrive. **Use this run** takes the model and the run back to the dialog.
+
+Nothing is downloaded for it: XyGrib asks for the headers of the last file of each run of
+the last 30 hours (`HEAD`). The file is there only when the run is complete, and
+`Last-Modified` tells since when. Météo-France has no such files, its list of coverages is
+read instead, and it needs the API key.
+
+The same check is made before a download with the cycle "Last", so it gets the newest
+complete run and never one still arriving. Without an answer from the server the run is
+chosen from the usual delay of the model:
+
+| Model | Runs (UTC) | Last forecast hour | Complete after about |
+|---|---|---|---|
+| ICON | 00/06/12/18 | 180 (00/12), 120 (06/18) | 3 h 25 min |
+| ICON-EU | 00/06/12/18, and 03/09/15/21 | 120, and 51 | 3 h 15 min |
+| ICON-D2 | every 3 h | 48 | 1 h 10 min |
+| ICON-2I | 00/12 | 72 | 1 h 50 min |
+| EWAM, CWAM | 00/12 | 78 | 4 h |
+| ECMWF | 00/06/12/18 | 240 (00/12), 144 (06/18) | 7 h 35 min, 6 h 30 min |
+| GFS, WW3 | 00/06/12/18 | 240 used here | 4 h 35 min |
+
+(Measured on the servers on 28 December 2026.)
 
 ## Cropping to the selected area
 
@@ -94,8 +120,7 @@ surface fields, and isobaric geopotential (FI, m²/s²) is converted to geopoten
 height in metres.
 
 NOAA NOMADS crops by bounding box, parameter **and** level server-side:
-`filter_gfs_<res>.pl` for GFS and NAM, and `filter_gfswave.pl` / `filter_gwam.pl` for
-waves. The provider builds one URL per forecast step; the results are concatenated. A
+`filter_gfs_<res>.pl` for GFS and `filter_gfswave.pl` for waves. The provider builds one URL per forecast step; the results are concatenated. A
 GRIB2 file is a sequence of self-contained messages, so byte concatenation yields a
 valid multi-message file, the same shape the reader already handles on load.
 
@@ -157,9 +182,8 @@ DWD ICON files cannot be decoded without it.
 **Download reports "Upstream returned no GRIB data".**
 The requested forecast cycle is not published yet. The server answers a non-200 with an
 HTML body in that case, which the client detects by checking for the `GRIB` magic rather
-than trusting the status code. GFS/NAM cycles run 00/06/12/18 UTC with roughly a 3.5-5 h
-publication lag; DWD ICON cycles are usually complete about 2.5-4 h after the nominal
-time. Retry, or wait for the next cycle.
+than trusting the status code. The button **Availability** shows which cycles are complete
+and when the next one is expected.
 
 **ICON is selected but no coloured field appears.**
 Check that the parameter selected in the left panel actually exists in the downloaded

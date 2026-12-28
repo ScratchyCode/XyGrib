@@ -30,6 +30,8 @@ FileLoaderGRIB.h
 ForecastFields.h
 GribCropper.h
 GribProvider.h
+ModelRuns.h
+DialogAvailability.h
 NoaaNomadsProvider.h
 IconProvider.h
 ItaliaMeteoProvider.h
@@ -93,6 +95,9 @@ MapDataFiles.cpp
 FileLoaderGRIB.cpp
 ForecastFields.cpp
 GribCropper.cpp
+GribProvider.cpp
+ModelRuns.cpp
+DialogAvailability.cpp
 NoaaNomadsProvider.cpp
 IconProvider.cpp
 ItaliaMeteoProvider.cpp

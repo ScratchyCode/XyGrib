@@ -6,7 +6,7 @@ Changes in version 1.3.0 (release candidate)
 - Migrated to Qt 6 and C++17; Qt 5 is no longer supported.
 - The OpenGribs broker (grbsrv.opengribs.org) is dead and has been removed
   entirely. All GRIB downloads now go directly to upstream providers:
-  - GFS, NAM (CONUS / CACBN / Pacific), WW3, GWAM: NOAA NOMADS
+  - GFS, WW3: NOAA NOMADS (NOAA retired the NAM models on 3 November 2026)
   - ICON, ICON-EU, ICON-D2: DWD open data (native icosahedral grids are
     resampled client-side onto regular lat/lon). Note: DWD throttles
     long-running ICON downloads to around 320 kbit/s after a while — that
@@ -22,6 +22,8 @@ Changes in version 1.3.0 (release candidate)
   - For the models served as whole-domain files (ICON, ICON-EU, ICON-D2,
     ICON-2I, ECMWF, EWAM, CWAM) the download dialog can crop the file to the
     selected area afterwards. The cropped data go in a second file.
+  - The button "Availability" of the download dialog shows which runs of each
+    model are complete on the servers, and when the next ones arrive.
   - ICON-EU and ICON-2I also have a "More data" tab: weather type, cloud
     layers, snow limit, lightning, supercells, radiation and others.
   - EWAM, CWAM: DWD open-data wave models (bzip2-compressed, unpacked on

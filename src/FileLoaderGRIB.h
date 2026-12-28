@@ -23,8 +23,9 @@ Download GRIB File.
 Data is always fetched directly from upstream providers (NOAA NOMADS,
 DWD open data, ...): a GribProvider turns the request into a list of
 URLs and the responses are concatenated into one multi-message GRIB2
-file on disk: a long forecast takes gigabytes, too much for the memory. The legacy OpenGribs broker has been removed; the server it
-talked to no longer exists.
+file on disk: a long forecast takes gigabytes, too much for the memory.
+The legacy OpenGribs broker has been removed; the server it talked to no
+longer exists.
 
 *************************/
 
@@ -48,17 +49,6 @@ class FileLoaderGRIB : public QObject, FileLoader
         FileLoaderGRIB (QNetworkAccessManager *manager, QWidget *parent);
         ~FileLoaderGRIB();
 
-        // Does the provider for this model/wave model honour the requested
-        // area? The download dialog warns when it does not.
-        static bool atmModelSupportsCrop (const QString& model);
-        static bool waveModelSupportsCrop (const QString& waveModel);
-
-        // What else than the usual data the provider of a model has, and what
-        // a request would cost (see GribProvider).
-        static QStringList moreData (const QString& model);
-        static bool estimateSize (const GribRequestParams& p,
-                                  GribSizeEstimate& size);
-
         void getGribFile (const GribRequestParams& p);
         void stop();
         void abort();
@@ -66,6 +56,7 @@ class FileLoaderGRIB : public QObject, FileLoader
     private:
         std::unique_ptr<QTemporaryFile> content;    // what was received so far
         QWidget *parent;
+        RunChecker *runChecker;     // which run to download
 
         bool downloadError;
 

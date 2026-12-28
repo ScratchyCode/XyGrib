@@ -23,6 +23,9 @@ class TestForecastData : public QObject
         void readsIcon2iFields_data ();
         void readsIcon2iFields ();
         void missingValuesStayMissing ();
+        void readsWaves_data ();
+        void readsWaves ();
+        void readsEcmwf ();
         void weatherCodesAreNotMixed ();
         void everyWeatherCodeHasAName ();
 

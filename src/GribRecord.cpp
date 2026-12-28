@@ -24,7 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // Adjust data type from different meteo center
 // and identify the grib source
 //-------------------------------------------------------------------------------
-// ICON gives the geopotential (m2/s2), the program shows heights.
+// ICON and ECMWF give the geopotential (m2/s2), the program shows heights.
 //-------------------------------------------------------------------------------
 void  GribRecord::geopotentialToHeight ()
 {
@@ -301,6 +301,7 @@ void  GribRecord::translateDataType ()
     else if (idCenter==98 && idModel==161)
     {
         dataCenterModel = ECMWF;
+        geopotentialToHeight ();
     }
     //----------------------------------------------
     // ECMWF ERA5

@@ -6,11 +6,13 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QTreeWidget>
 #include <QtTest>
 
 #include "DialogLoadGRIB.h"
 #include "FakeNetwork.h"
 #include "Font.h"
+#include "GribProvider.h"
 #include "GribReader.h"
 #include "Settings.h"
 #include "Util.h"
@@ -184,7 +186,7 @@ void TestDownloadDialog::boxIsForServersThatCantCrop_data ()
     QTest::addColumn<bool> ("offered");
     for (const char *model : {"ICON", "ICON-EU", "ICON-D2", "ICON-2I", "ECMWF"})
         QTest::newRow (model) << model << "None" << true;
-    for (const char *model : {"GFS", "NAM CONUS", "None"})
+    for (const char *model : {"GFS", "Arpege", "None"})
         QTest::newRow (model) << model << "None" << false;
     QTest::newRow ("waves") << "None" << "EWAM" << true;
     QTest::newRow ("waves of the other kind") << "GFS" << "WW3" << false;
@@ -210,6 +212,188 @@ void TestDownloadDialog::boxIsForServersThatCantCrop ()
     QCOMPARE (DialogLoadGRIB::getFile (&network, nullptr, 6, 36, 19, 47), QString ());
     QCOMPARE (enabled, offered);
     QVERIFY (network.asked.isEmpty ());
+}
+
+//-------------------------------------------------------------------------------
+// Whatever is selected, nothing has to be resized by hand.
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::windowKeepsItsSize ()
+{
+    FakeNetwork network;
+    DialogLoadGRIB dialog (&network, nullptr);
+    dialog.setZone (6, 36, 19, 47);
+    dialog.show ();
+    QVERIFY (QTest::qWaitForWindowExposed (&dialog));
+    const QSize size = dialog.size ();
+    const QSize smallest = dialog.minimumSizeHint ();
+    QComboBox *models = comboWith (&dialog, "ICON-EU");
+    QComboBox *waves = comboWith (&dialog, "EWAM");
+    const QLabel *summary = nullptr;
+    for (const QLabel *label : dialog.findChildren<QLabel *> ())
+        if (label->textFormat () == Qt::RichText)
+            summary = label;
+    QVERIFY (summary);
+    for (int i = 0; i < models->count (); i++)
+        for (int k = 0; k < waves->count (); k++) {
+            models->setCurrentIndex (i);
+            emit models->activated (i);
+            waves->setCurrentIndex (k);
+            emit waves->activated (k);
+            for (bool check : { false, true }) {
+                for (QCheckBox *box : dialog.findChildren<QCheckBox *> ())
+                    if (box->isEnabled ())
+                        box->setChecked (check);
+                QCoreApplication::processEvents ();
+                const QString what = models->currentText () + " " + waves->currentText ();
+                QVERIFY2 (dialog.size () == size, qPrintable (what));
+                QVERIFY2 (dialog.minimumSizeHint () == smallest, qPrintable (what));
+                // the whole text can be read, scrolling if it is long
+                QVERIFY2 (summary->height () >= summary->heightForWidth (summary->width ()),
+                          qPrintable (what));
+                QVERIFY (! summary->text ().isEmpty ());
+            }
+        }
+}
+
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::choicesAreKeptForTheModelsThatHaveThem ()
+{
+    FakeNetwork network;
+    DialogLoadGRIB dialog (&network, nullptr);
+    QComboBox *models = comboWith (&dialog, "ICON-EU");
+    QComboBox *intervals = comboWith (&dialog, "6");
+    const auto choose = [] (QComboBox *combo, const QString &text) {
+        combo->setCurrentText (text);
+        emit combo->activated (combo->currentIndex ());
+    };
+    QCheckBox *level = nullptr;
+    for (QCheckBox *box : dialog.findChildren<QCheckBox *> ())
+        if (box->text ().startsWith ("600"))
+            level = box;
+    QVERIFY (models && intervals && level);
+
+    choose (models, "ICON-EU");
+    level->setChecked (true);
+    choose (intervals, "1");
+    choose (models, "ICON-2I");             // no 600 hPa
+    QVERIFY (! level->isEnabled () && ! level->isChecked ());
+    QCOMPARE (intervals->currentText (), "1");
+    choose (models, "GFS");                 // no hourly data
+    QVERIFY (level->isEnabled () && level->isChecked ());
+    QCOMPARE (intervals->currentText (), "3");
+    choose (models, "None");
+    QVERIFY (! level->isEnabled () && ! level->isChecked ());
+    choose (models, "ICON-EU");
+    QVERIFY (level->isEnabled () && level->isChecked ());
+    QCOMPARE (intervals->currentText (), "1");
+}
+
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::takesTheRunChosen ()
+{
+    // ICON-2I: every run is there. ICON-EU: only the short ones.
+    FakeNetwork network;
+    const QDateTime now = QDateTime::currentDateTimeUtc ();
+    QDateTime other, eu;
+    for (const char *model : { "ICON-2I", "ICON-EU" }) {
+        const GribProvider *provider = GribProvider::forModel (model);
+        const RunSchedule schedule = provider->runSchedule (model);
+        const bool italy = QString (model) == "ICON-2I";
+        const QList<QDateTime> runs = ModelRuns::startedRuns (
+                    italy ? schedule.cycles : schedule.shortCycles, 24, now);
+        (italy ? other : eu) = italy ? runs.at (1) : runs.first ();
+        for (const QDateTime &run : runs)
+            network.dates [QUrl (provider->fileOfRun (model, run,
+                            provider->lastForecastHour (model, run))).toString ()] = now;
+    }
+    ModelRuns::clear ();
+
+    int step = 0;
+    QStringList texts;
+    QString cycle, model;
+    Visitor user ([&] (QDialog *dialog) {
+        QTreeWidget *tree = dialog->findChild<QTreeWidget *> ();
+        if (qobject_cast<DialogLoadGRIB *> (dialog)) {
+            if (step++ == 0) {
+                for (QPushButton *button : dialog->findChildren<QPushButton *> ())
+                    if (button->text () == "Availability")      // after this visit
+                        QMetaObject::invokeMethod (button, "click", Qt::QueuedConnection);
+                return;
+            }
+            model = comboWith (dialog, "ICON-EU")->currentText ();
+            cycle = comboWith (dialog, "Last")->currentData ().toString ();
+            dialog->reject ();
+        }
+        else if (tree && ! dialog->findChild<RunChecker *> ()->isRunning ()) {
+            QPushButton *use = nullptr;
+            for (QPushButton *button : dialog->findChildren<QPushButton *> ())
+                if (button->text () == "Use this run")
+                    use = button;
+            for (int i = 0; i < tree->topLevelItemCount (); i++) {
+                QTreeWidgetItem *row = tree->topLevelItem (i);
+                texts << row->text (0) + ": " + row->text (1);
+                if (row->text (0) == "GFS") {       // nothing to choose
+                    tree->setCurrentItem (row);
+                    QVERIFY (! use->isEnabled ());
+                }
+                if (row->text (0) == "ICON-EU") {
+                    QCOMPARE (row->text (1), "no complete run");
+                    QVERIFY (row->childCount () > 0);
+                    QVERIFY (row->child (0)->text (2).contains ("51"));
+                }
+                if (row->text (0) == "ICON-2I") {
+                    QCOMPARE (row->childCount (), 1);
+                    tree->setCurrentItem (row->child (0));
+                }
+            }
+            QVERIFY (use->isEnabled ());
+            use->click ();
+        }
+    });
+    DialogLoadGRIB::getFile (&network, nullptr, 6, 36, 19, 47);
+    user.stop ();
+    QCOMPARE (texts.size (), 12);
+    QCOMPARE (model, "ICON-2I");
+    QCOMPARE (cycle, other.toString ("HH"));
+    QVERIFY (texts.join ("|").contains ("Arpege: needs an API key"));
+    ModelRuns::clear ();
+}
+
+//-------------------------------------------------------------------------------
+// The settings of the older versions have the positions in the lists.
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::startsWithTheChoicesOfTheLastTime ()
+{
+    FakeNetwork network;
+    for (const char *setting : { "downloadModel", "downloadWaveModel" })
+        Util::setSetting (setting, "");
+    Util::setSetting ("downloadDays", 0);
+    Util::setSetting ("downloadInterval", 0);
+    const auto choices = [&network] {
+        DialogLoadGRIB dialog (&network, nullptr);
+        QStringList list;
+        for (const char *item : { "ICON-EU", "EWAM", "5", "12" }) {
+            const QComboBox *combo = comboWith (&dialog, item);
+            list << (combo ? combo->currentText () : QString ("-"));
+        }
+        return list.join (" ");
+    };
+    Util::setSetting ("downloadIndModel", 8);
+    Util::setSetting ("downloadIndWaveModel", 2);
+    Util::setSetting ("downloadIndNbDays", 1);
+    Util::setSetting ("downloadIndInterval", 2);
+    QCOMPARE (choices (), "ICON-EU EWAM 2 6");
+    Util::setSetting ("downloadIndModel", 12);
+    QVERIFY (choices ().startsWith ("ICON-2I EWAM"));
+    // a model that is gone
+    Util::setSetting ("downloadIndModel", 6);
+    QVERIFY (choices ().startsWith ("None EWAM"));
+    // the names of this version
+    Util::setSetting ("downloadModel", "ICON-D2");
+    Util::setSetting ("downloadWaveModel", "None");
+    Util::setSetting ("downloadDays", 1);
+    Util::setSetting ("downloadInterval", 3);
+    QCOMPARE (choices (), "ICON-D2 None - 3");
 }
 
 //-------------------------------------------------------------------------------

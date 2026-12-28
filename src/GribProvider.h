@@ -20,11 +20,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define GRIBPROVIDER_H
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
 #include "GridWindow.h"
+#include "ModelRuns.h"
 
 //---------------------------------------------------------------------------
 // One unit of download work: fetch [begin, end] (inclusive byte offsets) of
@@ -49,9 +51,9 @@ struct GribRangeTask
 //---------------------------------------------------------------------------
 struct GribRequestParams
 {
-    QString model;          // "GFS", "NAM CONUS", "None", ...
+    QString model;          // "GFS", "ICON-EU", "None", ...
     QString waveModel;      // "WW3", "EWAM", "CWAM", "None"
-    QString cycle;          // "last", or "00"/"06"/"12"/"18"
+    QString cycle;          // "last", or the hour of the run: "00", "06"...
 
     float   x0 = -180.0f;   // west
     float   y0 = -90.0f;    // south
@@ -105,15 +107,50 @@ class GribProvider
     public:
         virtual ~GribProvider() {}
 
+        // All the models that can be downloaded, by the names the dialog
+        // shows, and the provider of one (nullptr when there is none).
+        static QStringList atmosphericModels ();
+        static QStringList waveModels ();
+        static const GribProvider * forModel (const QString& model);
+
         // Human-readable name, for messages and diagnostics.
         virtual QString name () const = 0;
+
+        // The models served, atmospheric and wave ones.
+        virtual QStringList models () const = 0;
+
+        //-------------------------------------------------------------------
+        // The runs of a model
+        //-------------------------------------------------------------------
+        virtual RunSchedule runSchedule (const QString& model) const = 0;
+
+        // Last forecast hour of a run that this program can download, 0 when
+        // not known.
+        virtual int lastForecastHour (const QString& model,
+                                      const QDateTime& run) const = 0;
+
+        // A small file, or one asked only for its headers, that is on the
+        // server as soon as the run got to this forecast hour.
+        virtual QString fileOfRun (const QString& model, const QDateTime& run,
+                                   int hour) const
+        { Q_UNUSED (model); Q_UNUSED (run); Q_UNUSED (hour); return QString (); }
+
+        // For the servers that answer with the list of what they have instead.
+        virtual QString runCatalogueUrl (const QString& model) const
+        { Q_UNUSED (model); return QString (); }
+        virtual QList<QDateTime> runsInCatalogue (const QByteArray& body) const
+        { Q_UNUSED (body); return QList<QDateTime> (); }
+
+        // The run a request gets: see ModelRuns::resolve().
+        QDateTime run (const QString& model, const QString& cycle) const
+        { return ModelRuns::resolve (runSchedule (model), model, cycle); }
 
         // Build the list of URLs for this request, one per forecast step.
         // Empty list means "this request cannot be served".
         virtual QStringList buildUrls (const GribRequestParams& p) const = 0;
 
-        // Suggested file name for the saved GRIB.
-        virtual QString suggestedFileName (const GribRequestParams& p) const = 0;
+        // Suggested file name for the saved GRIB: model, run and days.
+        QString suggestedFileName (const GribRequestParams& p) const;
 
         // Can this provider subset the request to the requested area?
         // Providers serving native unstructured grids or global index files
@@ -145,10 +182,6 @@ class GribProvider
                                            const GribRequestParams& p) const
         { Q_UNUSED (p); return body; }
 
-        // Which wave model, if any, this provider can supply for p.model.
-        // Empty means the request has no wave component.
-        virtual QString waveModelFor (const GribRequestParams& p) const = 0;
-
         // Index-based providers (see GribRangeTask) override these two.
         // buildIndexUrls returns the small descriptor files to fetch before
         // the real download; expandIndex turns one descriptor body into the
@@ -165,17 +198,10 @@ class GribProvider
         }
 
         // Optional human-readable explanation of why this provider cannot
-        // serve the request (e.g. missing credentials). The loader appends
+        // serve the model (e.g. missing credentials). The loader appends
         // it to its error when the provider comes back empty.
-        virtual QString unavailableReason (const GribRequestParams& p) const
-        { Q_UNUSED (p); return QString (); }
-
-    protected:
-        // Shared helper: is this provider able to serve (model, waveModel)?
-        static bool isKnownModel (const QString& model, const QStringList& known)
-        {
-            return known.contains (model);
-        }
+        virtual QString unavailableReason (const QString& model) const
+        { Q_UNUSED (model); return QString (); }
 };
 
 #endif

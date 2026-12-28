@@ -25,10 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimeZone>
 
 //---------------------------------------------------------------------------
-// IFS open data is published with a few hours' delay after the nominal run
-// time; five hours is a safe lag for all four cycles. Steps beyond a run's
-// published range are not capped here - they 404 and the loader skips them.
-//---------------------------------------------------------------------------
 EcmwfProvider::EcmwfProvider ()
 {
 }
@@ -40,62 +36,54 @@ QString EcmwfProvider::name () const
 }
 
 //---------------------------------------------------------------------------
-QStringList EcmwfProvider::supportedModels ()
+QStringList EcmwfProvider::models () const
 {
     return QStringList () << "ECMWF";
 }
 
 //---------------------------------------------------------------------------
-bool EcmwfProvider::supportsModel (const QString& model)
+// The open data appear all together, in the runs of December 2026 about
+// 7 h 35 min after the start of the 00/12Z runs and 6 h 30 min after 06/18Z.
+//---------------------------------------------------------------------------
+RunSchedule EcmwfProvider::runSchedule (const QString& /*model*/) const
 {
-    return supportedModels ().contains (model);
+    return RunSchedule { { 0, 6, 12, 18 }, {}, 8 };
+}
+
+// 00/12Z go to +360 h, more than the ten days of the dialog.
+int EcmwfProvider::lastForecastHour (const QString& /*model*/,
+                                     const QDateTime& run) const
+{
+    return run.time ().hour () % 12 == 0 ? 240 : 144;
 }
 
 //---------------------------------------------------------------------------
-int EcmwfProvider::modelLagHours ()
+QString EcmwfProvider::filesOfRun (const QDateTime& run)
 {
-    return 5;
+    return "https://data.ecmwf.int/forecasts/" + run.toString ("yyyyMMdd") + "/"
+            + run.toString ("HH") + "z/ifs/0p25/oper/"
+            + run.toString ("yyyyMMddHH") + "0000-";
+}
+
+QString EcmwfProvider::fileOfRun (const QString& /*model*/, const QDateTime& run,
+                                  int hour) const
+{
+    return filesOfRun (run) + QString::number (hour) + "h-oper-fc.index";
 }
 
 //---------------------------------------------------------------------------
-QList<int> EcmwfProvider::modelCycles ()
-{
-    return QList<int> () << 0 << 6 << 12 << 18;
-}
-
+// 3-hourly steps to +144 h, then 6-hourly.
 //---------------------------------------------------------------------------
-// Same idiom as IconProvider::resolveRun: newest run old enough to exist,
-// honouring an explicit cycle only if it is published by now.
-//---------------------------------------------------------------------------
-QDateTime EcmwfProvider::resolveRun (const QString& requested)
+QList<int> EcmwfProvider::forecastHours (const GribRequestParams& p) const
 {
-    const QDateTime now = QDateTime::currentDateTimeUtc ();
-    const QDateTime cutoff = now.addSecs (-3600 * modelLagHours ());
-    const QList<int> cycles = modelCycles ();
-
-    int want = -1;
-    if (requested != "last" && requested != "" && requested != "0") {
-        bool ok = false;
-        const int v = requested.toInt (&ok);
-        if (ok)
-            want = v;
-    }
-
-    for (int back = 0; back < 3; back++) {
-        const QDate day = cutoff.date ().addDays (-back);
-        for (int k = cycles.size () - 1; k >= 0; k--) {
-            const int h = cycles.at (k);
-            if (want >= 0 && h != want)
-                continue;
-            const QDateTime run (day, QTime (h, 0), QTimeZone::utc ());
-            if (run <= cutoff)
-                return run;
-        }
-    }
-
-    const QDateTime fallback (cutoff.date (), QTime (cycles.first (), 0),
-                              QTimeZone::utc ());
-    return fallback;
+    const int maxHour = qMin (p.days * 24,
+                    lastForecastHour (p.model, run (p.model, p.cycle)));
+    const int step = (p.interval > 0) ? p.interval : 3;
+    QList<int> hours;
+    for (int h = 0; h <= maxHour; h += step)
+        if (h % (h <= 144 ? 3 : 6) == 0)
+            hours << h;
+    return hours;
 }
 
 //---------------------------------------------------------------------------
@@ -128,7 +116,8 @@ QList<EcmwfProvider::Field> EcmwfProvider::fieldsFor (const GribRequestParams& p
     if (a.contains ("R"))      add ("tp",    "sfc");
     if (a.contains ("C"))      add ("tcc",   "sfc");
     if (a.contains ("T"))      add ("2t",    "sfc");
-    if (a.contains ("H"))      add ("2d",    "sfc");
+    // the humidity is not there, the reader computes it from these
+    if (a.contains ("H")) { add ("2d", "sfc"); add ("2t", "sfc"); }
     if (a.contains ("S"))      add ("sd",    "sfc");
     if (a.contains ("c"))      add ("mucape","sfc");
 
@@ -175,16 +164,7 @@ double EcmwfProvider::bytesPerPoint (const Field& field)
 bool EcmwfProvider::estimateSize (const GribRequestParams& p,
                                   GribSizeEstimate& size) const
 {
-    // the steps of a run that exist, see buildIndexUrls()
-    const int run = resolveRun (p.cycle).time ().hour ();
-    const int maxHour = qMin (p.days * 24, run % 12 == 0 ? 360 : 144);
-    const int step = (p.interval > 0) ? p.interval : 3;
-    qint64 nbSteps = 0;
-    for (int h = 0; h <= maxHour; h += step) {
-        if (h % (h <= 144 ? 3 : 6) == 0)
-            nbSteps ++;
-    }
-
+    const qint64 nbSteps = forecastHours (p).size ();
     const RegularGrid grid { -180, -90, 0.25, 0.25, 1440, 721 };
     const qint64 pointsInArea = grid.pointsIn (p.area ());
     size = GribSizeEstimate ();
@@ -210,27 +190,14 @@ QStringList EcmwfProvider::buildUrls (const GribRequestParams& p) const
 QStringList EcmwfProvider::buildIndexUrls (const GribRequestParams& p) const
 {
     QStringList urls;
-    if (! supportsModel (p.model))
+    if (! models ().contains (p.model))
         return urls;
     if (fieldsFor (p).isEmpty ())
         return urls;
 
-    const QDateTime runDt = resolveRun (p.cycle);
-    const QString base = "https://data.ecmwf.int/forecasts/"
-            + runDt.toString ("yyyyMMdd") + "/"
-            + runDt.toString ("HH") + "z/ifs/0p25/oper/";
-    const QString stamp = runDt.toString ("yyyyMMddHH") + "0000";
-
-    const int maxHour = p.days * 24;
-    int step = (p.interval > 0) ? p.interval : 3;
-    if (step <= 0)
-        step = 3;
-
-    for (int h = 0; h <= maxHour; h += step) {
-        // 00/12Z runs go 3-hourly to +144 h then 6-hourly to +360 h;
-        // 06/18Z stop at +144 h. Missing steps 404 and are skipped.
-        urls << base + stamp + "-" + QString::number (h) + "h-oper-fc.index";
-    }
+    const QString files = filesOfRun (run (p.model, p.cycle));
+    for (int h : forecastHours (p))
+        urls << files + QString::number (h) + "h-oper-fc.index";
     return urls;
 }
 
@@ -281,22 +248,4 @@ QList<GribRangeTask> EcmwfProvider::expandIndex (const QString& indexUrl,
         }
     }
     return tasks;
-}
-
-//---------------------------------------------------------------------------
-QString EcmwfProvider::suggestedFileName (const GribRequestParams& p) const
-{
-    const QDateTime runDt = resolveRun (p.cycle);
-    return QString ("ECMWF_%1_%2d.grb")
-            .arg (runDt.toString ("yyyyMMdd_hh"))
-            .arg (p.days);
-}
-
-//---------------------------------------------------------------------------
-QString EcmwfProvider::waveModelFor (const GribRequestParams& p) const
-{
-    // The wave streams exist in the open-data archive but are not wired to
-    // any dialog wave model; waves come from NOMADS/DWD instead.
-    Q_UNUSED (p);
-    return QString ();
 }

@@ -57,6 +57,7 @@ class Therm
         
         static double specHumidFromRelative (double tempK, double hr);   // kg/kg
         static double relHumidFromSpecific (double tempK, double hs);   // 0..100
+        static double relHumidFromDewpoint (double tempK, double dewpointK); // 0..100
         
         // Compute the equivalent potential temperature (Theta-e) 
         static double thetaEfromHR (double tempK, double hpa, double hr); // hr: 0..100

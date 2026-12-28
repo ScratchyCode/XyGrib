@@ -26,30 +26,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimeZone>
 
 //---------------------------------------------------------------------------
-QStringList IconProvider::supportedModels ()
-{
-    return QStringList () << "ICON" << "ICON-EU" << "ICON-D2";
-}
-
-bool IconProvider::supportsModel (const QString& model)
-{
-    return supportedModels ().contains (model);
-}
-
-//---------------------------------------------------------------------------
-// The atmosphere side only; wave overlays are resolved separately by the
-// dispatcher (NOMADS for WW3/GWAM, DwdWaveProvider for EWAM/CWAM).
-//---------------------------------------------------------------------------
-bool IconProvider::supports (const QString& model, const QString& waveModel)
-{
-    if (! supportsModel (model))
-        return false;
-    if (waveModel != "None" && waveModel != ""
-        && ! NoaaNomadsProvider::supportedWaveModels ().contains (waveModel))
-        return false;
-    return true;
-}
-
 IconProvider::IconProvider ()
 {
 }
@@ -68,61 +44,53 @@ QString IconProvider::modelDir (const QString& model)
     return "icon";
 }
 
-int IconProvider::modelLagHours (const QString& model)
+//---------------------------------------------------------------------------
+QStringList IconProvider::models () const
 {
-    // ICON/ICON-EU: published with a 3-4 h delay. ICON-D2 runs every three
-    // hours and its fields appear sooner (the 00Z CLAT was observable ~2 h
-    // after run time); keep a small margin.
-    return (model == "ICON-D2") ? 3 : 4;
+    return QStringList () << "ICON" << "ICON-EU" << "ICON-D2";
 }
 
-QList<int> IconProvider::modelCycles (const QString& model)
+//---------------------------------------------------------------------------
+// Hours needed by the runs of December 2026, from their start to the last file:
+// ICON and ICON-EU 3 h 15 min (00/12Z of ICON, which go further, 3 h 25 min),
+// ICON-D2 1 h 08 min.
+//---------------------------------------------------------------------------
+RunSchedule IconProvider::runSchedule (const QString& model) const
 {
     if (model == "ICON-D2")
-        // D2 runs every three hours.
-        return QList<int> () << 0 << 3 << 6 << 9 << 12 << 15 << 18 << 21;
-    return QList<int> () << 0 << 6 << 12 << 18;
+        return RunSchedule { { 0, 3, 6, 9, 12, 15, 18, 21 }, {}, 2 };
+    if (model == "ICON-EU")
+        return RunSchedule { { 0, 6, 12, 18 }, { 3, 9, 15, 21 }, 4 };
+    return RunSchedule { { 0, 6, 12, 18 }, {}, 4 };
+}
+
+int IconProvider::lastForecastHour (const QString& model,
+                                    const QDateTime& run) const
+{
+    const int hour = run.time ().hour ();
+    if (model == "ICON-D2")
+        return 48;
+    if (model == "ICON-EU")
+        return hour % 6 == 0 ? 120 : 51;
+    return hour % 12 == 0 ? 180 : 120;
 }
 
 //---------------------------------------------------------------------------
-// Pick the newest run that should already be published. ICON is UTC; an
-// explicit cycle from the dialog is honoured only if it is old enough to
-// exist, otherwise the equivalent run from the previous day is used.
-//---------------------------------------------------------------------------
-QDateTime IconProvider::resolveRun (const QString& requested,
-                                    const QString& model)
+static QString filesOfModel (const QString& modelDir)
 {
-    const QDateTime now = QDateTime::currentDateTimeUtc ();
-    const QDateTime cutoff = now.addSecs (-3600 * modelLagHours (model));
-    const QList<int> cycles = modelCycles (model);
+    return "https://opendata.dwd.de/weather/nwp/v1/m/" + modelDir + "/p/";
+}
 
-    int want = -1;
-    if (requested != "last" && requested != "" && requested != "0") {
-        bool ok = false;
-        const int v = requested.toInt (&ok);
-        if (ok)
-            want = v;
-    }
+static QString stepOfRun (const QDateTime& run, int hour)
+{
+    return "/r/" + run.toString ("yyyy-MM-dd'T'HH:mm").replace (":", "%3A")
+            + QString ("/s/PT%1H00M.grib2").arg (hour, 3, 10, QChar ('0'));
+}
 
-    // Walk backwards a few days. For "last" this returns the most recent run;
-    // for an explicit cycle it returns the most recent day on which that run
-    // is already available.
-    for (int back = 0; back < 3; back++) {
-        const QDate day = cutoff.date ().addDays (-back);
-        for (int k = cycles.size () - 1; k >= 0; k--) {
-            const int h = cycles.at (k);
-            if (want >= 0 && h != want)
-                continue;
-            const QDateTime run (day, QTime (h, 0), QTimeZone::utc ());
-            if (run <= cutoff)
-                return run;
-        }
-    }
-
-    // Fallback: oldest cycle of the cutoff day.
-    const QDateTime fallback (cutoff.date (), QTime (cycles.first (), 0),
-                              QTimeZone::utc ());
-    return fallback;
+QString IconProvider::fileOfRun (const QString& model, const QDateTime& run,
+                                 int hour) const
+{
+    return filesOfModel (modelDir (model)) + "T_2M" + stepOfRun (run, hour);
 }
 
 //---------------------------------------------------------------------------
@@ -235,11 +203,10 @@ QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams&
 }
 
 //---------------------------------------------------------------------------
-QList<int> IconProvider::forecastHours (const GribRequestParams& p)
+QList<int> IconProvider::forecastHours (const GribRequestParams& p) const
 {
-    int maxHour = p.days * 24;
-    if (p.model == "ICON-EU")
-        maxHour = qMin (maxHour, 120);
+    const int maxHour = qMin (p.days * 24,
+                    lastForecastHour (p.model, run (p.model, p.cycle)));
     const int step = (p.interval > 0) ? p.interval : 3;
     const int lastHourly = (p.model == "ICON-D2") ? maxHour : 78;
 
@@ -313,59 +280,32 @@ bool IconProvider::estimateSize (const GribRequestParams& p,
 QStringList IconProvider::buildUrls (const GribRequestParams& p) const
 {
     QStringList urls;
-    if (! supportsModel (p.model))
+    if (! models ().contains (p.model))
         return urls;
 
     const QList<ParamSpec> params = paramsFor (p);
     if (params.isEmpty ())
         return urls;
 
-    const QDateTime runDt = resolveRun (p.cycle, p.model);
-    const QString run = runDt.toString ("yyyy-MM-dd'T'HH:mm")
-                            .replace (":", "%3A");
-    const QString base = "https://opendata.dwd.de/weather/nwp/v1/m/"
-                         + modelDir (p.model) + "/p/";
+    const QDateTime runTime = run (p.model, p.cycle);
+    const QString base = filesOfModel (modelDir (p.model));
 
     // The coordinate fields describe the native grid for every step, so one
     // pair at PT000 is enough and is prepended for the reader.
-    urls << base + "CLAT/r/" + run + "/s/PT000H00M.grib2";
-    urls << base + "CLON/r/" + run + "/s/PT000H00M.grib2";
+    urls << base + "CLAT" + stepOfRun (runTime, 0);
+    urls << base + "CLON" + stepOfRun (runTime, 0);
 
     for (int h : forecastHours (p)) {
-        const QString stamp = QString ("PT%1H%2M")
-                                  .arg (h, 3, 10, QChar ('0'))
-                                  .arg (0, 2, 10, QChar ('0'));
         for (int k = 0; k < params.size (); k++) {
             const ParamSpec& s = params.at (k);
             if (! existsAt (p.model, s.name, h))
                 continue;
-            QString u = base + s.name + "/";
+            QString u = base + s.name;
             if (s.levelPa > 0)
-                u += QString ("lvt1/100/lv1/%1/").arg (s.levelPa);
-            u += "r/" + run + "/s/" + stamp + ".grib2";
-            urls << u;
+                u += QString ("/lvt1/100/lv1/%1").arg (s.levelPa);
+            urls << u + stepOfRun (runTime, h);
         }
     }
 
     return urls;
-}
-
-//---------------------------------------------------------------------------
-QString IconProvider::suggestedFileName (const GribRequestParams& p) const
-{
-    const QString stamp = QDateTime::currentDateTimeUtc ().toString ("yyyyMMdd_hh");
-    QString tag = p.model;
-    if (p.waveModel != "None" && p.waveModel != "")
-        tag += "_" + p.waveModel;
-    tag.replace (" ", "_");
-    return QString ("%1_%2_%3d.grb").arg (tag).arg (stamp).arg (p.days);
-}
-
-//---------------------------------------------------------------------------
-QString IconProvider::waveModelFor (const GribRequestParams& p) const
-{
-    if (p.waveModel != "None" && p.waveModel != ""
-        && NoaaNomadsProvider::supportedWaveModels ().contains (p.waveModel))
-        return p.waveModel;
-    return QString ();
 }

@@ -22,7 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "GribProvider.h"
 
 //---------------------------------------------------------------------------
-// Fetches GFS/NAM and WW3/GWAM directly from the NOAA NOMADS GRIB filter,
+// Fetches GFS and WW3 directly from the NOAA NOMADS GRIB filter,
 // which crops by bounding box, parameter and level on the server side. This
 // is the upstream service that makes the old OpenGribs broker unnecessary:
 // a small spatial window costs a few tens of kilobytes instead of the
@@ -41,32 +41,21 @@ class NoaaNomadsProvider : public GribProvider
         NoaaNomadsProvider ();
 
         QString name () const override;
+        QStringList models () const override;
+        RunSchedule runSchedule (const QString& model) const override;
+        int lastForecastHour (const QString& model,
+                              const QDateTime& run) const override;
+        QString fileOfRun (const QString& model, const QDateTime& run,
+                           int hour) const override;
         QStringList buildUrls (const GribRequestParams& p) const override;
-        QString suggestedFileName (const GribRequestParams& p) const override;
-        QString waveModelFor (const GribRequestParams& p) const override;
-
-        // Models this provider can serve.
-        static QStringList supportedModels ();
-        static QStringList supportedWaveModels ();
-        static bool supports (const QString& model, const QString& waveModel);
-
-        // Cycle currently advertised as available. Cached per day so a long
-        // horizon does not re-probe for every step.
-        static QString resolveCycle (const QString& requested);
 
     private:
         static QString buildStepUrl (const GribRequestParams& p,
-                                     const QString& cycle,
-                                     const QString& stamp,   // YYYYMMDD
-                                     int step);
+                                     const QDateTime& run, int step);
         static QString buildWaveStepUrl (const GribRequestParams& p,
-                                         const QString& cycle,
-                                         const QString& stamp,
-                                         const QString& waveModel,
-                                         int step);
+                                         const QDateTime& run, int step);
         static QStringList atmVarsAndLevels (const GribRequestParams& p);
-        static QStringList waveVarsAndLevels (const GribRequestParams& p,
-                                              const QString& waveModel);
+        static QStringList waveVarsAndLevels (const GribRequestParams& p);
 };
 
 #endif

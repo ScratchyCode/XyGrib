@@ -693,6 +693,12 @@ void Grib2Record::readAltitude (gribfield *gfld)
         levelType = LV_TYPE_NOT_DEFINED;  // Highest tropospheric freezing level
     else if (surfaceType1==192)
         levelType = LV_PRIVATE;           //icon ml_cape for instance
+    else if (surfaceType1==241 && discipline==10 && surfaceValue1==1) {
+        // The first swell of WW3, the largest one ("1 in sequence"): it is the
+        // only one shown.
+        levelType = LV_GND_SURF;
+        levelValue = 0;
+    }
     else if (surfaceType1==17 && idCenter==98)
         // ECMWF open-data muCAPE carries surface type 17, which the older
         // tables leave undefined; XyGrib displays CAPE at the surface
@@ -747,6 +753,10 @@ int Grib2Record::analyseProductType ()
                 return GRB_WAV_MAX_PER; //Period of Maximum Individual Wave Height
             if (paramnumber==24)
                 return GRB_WAV_MAX_HT; //Maximum Individual Wave Height
+            if (paramnumber==35)
+                return GRB_WAV_WND_PER; //peak period, the one of EWAM and CWAM
+            if (paramnumber==36)
+                return GRB_WAV_SWL_PER;
         } else if (paramcat==1){
             if (paramnumber==0)
                 return GRB_CUR_DIR;

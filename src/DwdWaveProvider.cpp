@@ -23,11 +23,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimeZone>
 
 //---------------------------------------------------------------------------
-// DWD's wave models are published twice daily (00/12Z) and are complete
-// roughly four hours after the nominal run time, mirroring the ICON
-// atmosphere lag. Steps beyond a run's published range are not capped
-// here: they simply return 404 and FileLoaderGRIB skips them.
-//---------------------------------------------------------------------------
 DwdWaveProvider::DwdWaveProvider ()
 {
 }
@@ -39,15 +34,24 @@ QString DwdWaveProvider::name () const
 }
 
 //---------------------------------------------------------------------------
-QStringList DwdWaveProvider::supportedWaveModels ()
+QStringList DwdWaveProvider::models () const
 {
     return QStringList () << "EWAM" << "CWAM";
 }
 
 //---------------------------------------------------------------------------
-bool DwdWaveProvider::supportsWaveModel (const QString& waveModel)
+// DWD's wave models run twice a day (00/12Z); EWAM is complete 3 h 50 min
+// after that, CWAM 4 h 10 min.
+//---------------------------------------------------------------------------
+RunSchedule DwdWaveProvider::runSchedule (const QString& /*model*/) const
 {
-    return supportedWaveModels ().contains (waveModel);
+    return RunSchedule { { 0, 12 }, {}, 5 };
+}
+
+int DwdWaveProvider::lastForecastHour (const QString& /*model*/,
+                                       const QDateTime& /*run*/) const
+{
+    return 78;
 }
 
 //---------------------------------------------------------------------------
@@ -57,53 +61,20 @@ QString DwdWaveProvider::modelDir (const QString& waveModel)
 }
 
 //---------------------------------------------------------------------------
-int DwdWaveProvider::modelLagHours ()
+QString DwdWaveProvider::fileUrl (const QString& waveModel, const QDateTime& run,
+                                  const QString& param, int hour)
 {
-    return 4;
+    const QString dir = modelDir (waveModel);
+    return "https://opendata.dwd.de/weather/maritime/wave_models/"
+            + dir + "/grib/" + run.toString ("HH") + "/" + param.toLower () + "/"
+            + dir.toUpper () + "_" + param + "_" + run.toString ("yyyyMMddHH")
+            + QString ("_%1.grib2.bz2").arg (hour, 3, 10, QChar ('0'));
 }
 
-//---------------------------------------------------------------------------
-QList<int> DwdWaveProvider::modelCycles ()
+QString DwdWaveProvider::fileOfRun (const QString& model, const QDateTime& run,
+                                    int hour) const
 {
-    return QList<int> () << 0 << 12;
-}
-
-//---------------------------------------------------------------------------
-// Pick the newest run that should already be published, walking back a few
-// days. An explicit cycle from the dialog is honoured only if it is old
-// enough to exist, otherwise the equivalent run from the previous day is
-// used. Same idiom as IconProvider::resolveRun.
-//---------------------------------------------------------------------------
-QDateTime DwdWaveProvider::resolveRun (const QString& requested)
-{
-    const QDateTime now = QDateTime::currentDateTimeUtc ();
-    const QDateTime cutoff = now.addSecs (-3600 * modelLagHours ());
-    const QList<int> cycles = modelCycles ();
-
-    int want = -1;
-    if (requested != "last" && requested != "" && requested != "0") {
-        bool ok = false;
-        const int v = requested.toInt (&ok);
-        if (ok)
-            want = v;
-    }
-
-    for (int back = 0; back < 3; back++) {
-        const QDate day = cutoff.date ().addDays (-back);
-        for (int k = cycles.size () - 1; k >= 0; k--) {
-            const int h = cycles.at (k);
-            if (want >= 0 && h != want)
-                continue;
-            const QDateTime run (day, QTime (h, 0), QTimeZone::utc ());
-            if (run <= cutoff)
-                return run;
-        }
-    }
-
-    // Fallback: oldest cycle of the cutoff day.
-    const QDateTime fallback (cutoff.date (), QTime (cycles.first (), 0),
-                              QTimeZone::utc ());
-    return fallback;
+    return fileUrl (model, run, "SWH", hour);
 }
 
 //---------------------------------------------------------------------------
@@ -139,61 +110,68 @@ QStringList DwdWaveProvider::waveParamsFor (const GribRequestParams& p)
 }
 
 //---------------------------------------------------------------------------
+QList<int> DwdWaveProvider::forecastHours (const GribRequestParams& p) const
+{
+    const int maxHour = qMin (p.days * 24, lastForecastHour (p.waveModel,
+                                            run (p.waveModel, p.cycle)));
+    const int step = (p.interval > 0) ? p.interval : 1;
+    QList<int> hours;
+    for (int h = 0; h <= maxHour; h += step)
+        hours << h;
+    return hours;
+}
+
+//---------------------------------------------------------------------------
+// Measured on the files of a run of December 2026: heights, directions and
+// periods do not compress in the same way.
+//---------------------------------------------------------------------------
+bool DwdWaveProvider::estimateSize (const GribRequestParams& p,
+                                    GribSizeEstimate& size) const
+{
+    const bool ewam = (p.waveModel == "EWAM");
+    const RegularGrid grid = ewam
+                ? RegularGrid { -10.5, 30, 0.1, 0.05, 526, 721 }
+                : RegularGrid { 6.1667, 53.2292, 1/72.0, 1/120.0, 630, 387 };
+    const double inArea = double (grid.pointsIn (p.area ())) / grid.points ();
+    const qint64 nbSteps = forecastHours (p).size ();
+    size = GribSizeEstimate ();
+    for (const QString& param : waveParamsFor (p)) {
+        qint64 compressed = ewam ? 113000 : 78000;              // heights
+        qint64 plain = ewam ? 221000 : 170000;
+        if (param.startsWith ("M")) {
+            compressed = ewam ? 217000 : 178000;
+            plain = ewam ? 324000 : 270000;
+        }
+        else if (param.startsWith ("PP")) {
+            compressed = ewam ? 37000 : 24000;
+            plain = ewam ? 246000 : 200000;
+        }
+        else if (param == "TM10") {
+            compressed = ewam ? 145000 : 86000;
+            plain = ewam ? 238000 : 186000;
+        }
+        size.download      += nbSteps * compressed;
+        size.file          += nbSteps * plain;
+        size.memory        += nbSteps * grid.points () * qint64 (sizeof (float));
+        size.croppedFile   += qint64 (nbSteps * plain * inArea);
+        size.croppedMemory += qint64 (nbSteps * grid.points ()
+                                        * inArea * sizeof (float));
+    }
+    return true;
+}
+
+//---------------------------------------------------------------------------
 QStringList DwdWaveProvider::buildUrls (const GribRequestParams& p) const
 {
     QStringList urls;
-    if (! supportsWaveModel (p.waveModel))
+    if (! models ().contains (p.waveModel))
         return urls;
 
+    const QDateTime runTime = run (p.waveModel, p.cycle);
     const QStringList params = waveParamsFor (p);
-    if (params.isEmpty ())
-        return urls;
-
-    const QDateTime runDt = resolveRun (p.cycle);
-    const QString runStamp = runDt.toString ("yyyyMMddHH");
-    const QString runHour = runDt.toString ("HH");
-    const QString dir = modelDir (p.waveModel);
-    const QString model = dir.toUpper ();
-    const QString base = "https://opendata.dwd.de/weather/maritime/wave_models/"
-                         + dir + "/grib/" + runHour + "/";
-
-    // Honor the requested horizon exactly; EWAM/CWAM publish hourly to +78 h
-    // and CWAM/EWAM steps beyond that return 404 and are skipped.
-    const int maxHour = p.days * 24;
-    int step = (p.interval > 0) ? p.interval : 1;
-    if (step <= 0)
-        step = 1;
-
-    for (int h = 0; h <= maxHour; h += step) {
-        const QString stepTag = QString ("%1").arg (h, 3, 10, QChar ('0'));
-        for (int k = 0; k < params.size (); k++) {
-            const QString& param = params.at (k);
-            const QString paramDir = param.toLower ();
-            urls << base + paramDir + "/"
-                    + model + "_" + param + "_" + runStamp + "_" + stepTag
-                    + ".grib2.bz2";
-        }
-    }
+    for (int h : forecastHours (p))
+        for (const QString& param : params)
+            urls << fileUrl (p.waveModel, runTime, param, h);
 
     return urls;
-}
-
-//---------------------------------------------------------------------------
-QString DwdWaveProvider::suggestedFileName (const GribRequestParams& p) const
-{
-    const QDateTime runDt = resolveRun (p.cycle);
-    const QString stamp = runDt.toString ("yyyyMMdd_hh");
-    return QString ("%1_%2_%3d.grb")
-            .arg (p.waveModel)
-            .arg (stamp)
-            .arg (p.days);
-}
-
-//---------------------------------------------------------------------------
-QString DwdWaveProvider::waveModelFor (const GribRequestParams& p) const
-{
-    if (p.waveModel != "None" && p.waveModel != ""
-        && supportsWaveModel (p.waveModel))
-        return p.waveModel;
-    return QString ();
 }

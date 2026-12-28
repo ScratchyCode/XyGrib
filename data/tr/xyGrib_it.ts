@@ -981,10 +981,6 @@ I file vengono installati in
         <translation>Vento (10 m)</translation>
     </message>
     <message>
-        <source>Size: ≃ </source>
-        <translation>Dimensione: ≃ </translation>
-    </message>
-    <message>
         <source>Mean sea level pressure</source>
         <translation>Pressione al livello del mare</translation>
     </message>
@@ -1077,10 +1073,6 @@ I file vengono installati in
         <translation>File %1 di %2      Scaricati: %3 kB a %4 %5</translation>
     </message>
     <message>
-        <source>Note: DWD throttles ICON downloads to about 320 kbit/s after a while, and serves ICON as whole-grid files (no server-side cropping), so downloads always fetch the full grid for the selected parameters - many parameters or long horizons simply take longer. The box under the area makes a second file with the area only, once the download is over.</source>
-        <translation>Nota: dopo un po&apos; il DWD limita i download di ICON a circa 320 kbit/s e fornisce i file con l&apos;intera griglia (senza ritaglio dal server), quindi viene sempre scaricata tutta la griglia dei parametri scelti: molti parametri o scadenze lunghe richiedono solo più tempo. La casella sotto l&apos;area crea, a download finito, un secondo file con la sola area.</translation>
-    </message>
-    <message>
         <source>3 hr</source>
         <translation>03 UTC</translation>
     </message>
@@ -1095,18 +1087,6 @@ I file vengono installati in
     <message>
         <source>21 hr</source>
         <translation>21 UTC</translation>
-    </message>
-    <message>
-        <source> - NOTE: %1 cannot crop the area; the whole model domain will be downloaded.</source>
-        <translation> - NOTA: %1 non può ritagliare l&apos;area; verrà scaricato tutto il dominio del modello.</translation>
-    </message>
-    <message>
-        <source> - NOTE: wave model %1 cannot crop the area; the whole domain will be downloaded.</source>
-        <translation> - NOTA: il modello delle onde %1 non può ritagliare l&apos;area; verrà scaricato tutto il dominio.</translation>
-    </message>
-    <message>
-        <source> - NOTE: No sfc. or alt. parameters are selected!</source>
-        <translation> - NOTA: nessun parametro al suolo o in quota selezionato!</translation>
     </message>
     <message>
         <source>API keys...</source>
@@ -1177,14 +1157,6 @@ I file vengono installati in
         <translation>Vapore acqueo (colonna)</translation>
     </message>
     <message>
-        <source>Note: ItaliaMeteo publishes one file of about 85 MB, with the whole area and every hour to +72 h, for each parameter and level; an altitude level takes five of them. They are downloaded whole, then only the days and the interval selected here are kept.</source>
-        <translation>Nota: ItaliaMeteo pubblica un file di circa 85 MB, con tutta l&apos;area e ogni ora fino a +72 h, per ogni parametro e livello; un livello in quota ne richiede cinque. I file vengono scaricati interi, poi si conservano solo i giorni e l&apos;intervallo scelti qui.</translation>
-    </message>
-    <message>
-        <source> (saved file: ≃ %1)</source>
-        <translation> (file salvato: ≃ %1)</translation>
-    </message>
-    <message>
         <source>After the download, crop to this area in a new file</source>
         <translation>Dopo il download, ritaglia su quest&apos;area in un nuovo file</translation>
     </message>
@@ -1223,28 +1195,92 @@ Il file intero viene conservato; quello nuovo contiene solo l&apos;area selezion
         <translation>I dati non sono leggibili: il file non può essere ritagliato.</translation>
     </message>
     <message>
-        <source> (cropped file: ≃ %1)</source>
-        <translation> (file ritagliato: ≃ %1)</translation>
-    </message>
-    <message>
-        <source> - NOTE: the whole model domain will be downloaded and saved, then the selected area in a second file, which will be opened.</source>
-        <translation> - NOTA: verrà scaricato e salvato tutto il dominio del modello, poi l&apos;area selezionata in un secondo file, che verrà aperto.</translation>
-    </message>
-    <message>
-        <source> - NOTE: too much for the memory of this computer in full detail (%1 once open), the grid will be coarser. Select fewer data or days, or a longer interval.</source>
-        <translation> - NOTA: troppi dati per la memoria di questo computer con il massimo dettaglio (%1 una volta aperti), la griglia sarà meno fitta. Scegliere meno dati o meno giorni, o un intervallo più lungo.</translation>
-    </message>
-    <message>
-        <source> - NOTE: %1 of memory needed once open, a lot for this computer. Select fewer data or days, or a longer interval.</source>
-        <translation> - NOTA: servono %1 di memoria una volta aperto il file, molta per questo computer. Scegliere meno dati o meno giorni, o un intervallo più lungo.</translation>
-    </message>
-    <message>
         <source>Published by ICON-EU and ICON-2I, not all of them by both models.</source>
         <translation>Pubblicati da ICON-EU e ICON-2I, non tutti da entrambi i modelli.</translation>
     </message>
     <message>
         <source>More Data</source>
         <translation>Altri dati</translation>
+    </message>
+    <message>
+        <source>forecast to +%1 h</source>
+        <translation>previsione fino a +%1 h</translation>
+    </message>
+    <message>
+        <source>%1 (complete since %2)</source>
+        <translation>%1 (completa da %2)</translation>
+    </message>
+    <message>
+        <source>%1 (expected, checked at the start)</source>
+        <translation>%1 (prevista, si controlla all&apos;inizio)</translation>
+    </message>
+    <message>
+        <source>%1 ends at +%2 h.</source>
+        <translation>%1 finisce a +%2 h.</translation>
+    </message>
+    <message>
+        <source>This run of %1 ends at +%2 h, those of %3 UTC at +%4 h.</source>
+        <translation>Questa corsa di %1 finisce a +%2 h, quelle delle %3 UTC a +%4 h.</translation>
+    </message>
+    <message>
+        <source>Choose a model.</source>
+        <translation>Scegli un modello.</translation>
+    </message>
+    <message>
+        <source>Run:</source>
+        <translation>Corsa:</translation>
+    </message>
+    <message>
+        <source>≃ %1 to download</source>
+        <translation>≃ %1 da scaricare</translation>
+    </message>
+    <message>
+        <source>≃ %1 saved</source>
+        <translation>≃ %1 salvati</translation>
+    </message>
+    <message>
+        <source>≃ %1 for the area alone</source>
+        <translation>≃ %1 per la sola area</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Dimensione:</translation>
+    </message>
+    <message>
+        <source>Too much for the memory of this computer in full detail (%1 once open): the grid will be coarser.</source>
+        <translation>Troppo per la memoria di questo computer con tutto il dettaglio (%1 una volta aperto): la griglia sarà più rada.</translation>
+    </message>
+    <message>
+        <source>%1 of memory needed once open, a lot for this computer: select fewer data or days.</source>
+        <translation>Una volta aperto servono %1 di memoria, molti per questo computer: scegli meno dati o meno giorni.</translation>
+    </message>
+    <message>
+        <source>Select at least one of the data above.</source>
+        <translation>Scegli almeno uno dei dati qui sopra.</translation>
+    </message>
+    <message>
+        <source>The whole domain is saved, then the area goes in a second file, the one opened.</source>
+        <translation>Si salva tutto il dominio, poi l&apos;area va in un secondo file, che viene aperto.</translation>
+    </message>
+    <message>
+        <source>%1: the server gives the whole domain. The box under the area makes a second file with the area only.</source>
+        <translation>%1: il server dà tutto il dominio. La casella sotto l&apos;area crea un secondo file con la sola area.</translation>
+    </message>
+    <message>
+        <source>DWD slows the long downloads of ICON down, to about 320 kbit/s.</source>
+        <translation>DWD rallenta gli scaricamenti lunghi di ICON, fino a circa 320 kbit/s.</translation>
+    </message>
+    <message>
+        <source>ItaliaMeteo has a file of about 85 MB for each of the data, five for a level: only the days and the interval selected are kept.</source>
+        <translation>ItaliaMeteo ha un file da circa 85 MB per ogni dato, cinque per una quota: si tengono solo i giorni e l&apos;intervallo scelti.</translation>
+    </message>
+    <message>
+        <source>Availability</source>
+        <translation>Disponibilità</translation>
+    </message>
+    <message>
+        <source>Which runs of each model can be downloaded now, and when the next ones arrive</source>
+        <translation>Quali corse di ogni modello si possono scaricare adesso, e quando arrivano le prossime</translation>
     </message>
 </context>
 <context>
@@ -1810,18 +1846,6 @@ Riprovare o interrompere il download?</translation>
         <translation>%1 non ha fornito file per il modello %2 con i parametri scelti.%3</translation>
     </message>
     <message>
-        <source>No download source is available for wave model %1.</source>
-        <translation>Nessuna fonte disponibile per il modello delle onde %1.</translation>
-    </message>
-    <message>
-        <source>%1 returned no files for wave model %2 with the selected parameters.</source>
-        <translation>%1 non ha fornito file per il modello delle onde %2 con i parametri scelti.</translation>
-    </message>
-    <message>
-        <source>No direct download source is available for model %1 with waves %2. The old broker backend has been removed; this combination is not served by any provider yet.</source>
-        <translation>Nessuna fonte diretta per il modello %1 con le onde %2. Il vecchio server intermedio è stato rimosso e nessun fornitore offre ancora questa combinazione.</translation>
-    </message>
-    <message>
         <source>Resolving field offsets from %1...</source>
         <translation>Ricerca dei campi da %1...</translation>
     </message>
@@ -1872,6 +1896,10 @@ Riprovare o interrompere il download?</translation>
     <message>
         <source>Upstream returned no GRIB data for step %1 (HTTP %2). The forecast cycle may not be published yet.</source>
         <translation>Il fornitore non ha restituito dati GRIB per la scadenza %1 (HTTP %2). La corsa del modello potrebbe non essere ancora pubblicata.</translation>
+    </message>
+    <message>
+        <source>Looking for the last run available...</source>
+        <translation>Cerco l&apos;ultima corsa disponibile...</translation>
     </message>
 </context>
 <context>
@@ -4157,6 +4185,115 @@ Procedere ?</translation>
     <message>
         <source>m/min</source>
         <translation>m/min</translation>
+    </message>
+</context>
+<context>
+    <name>DialogAvailability</name>
+    <message>
+        <source>Availability of the models</source>
+        <translation>Disponibilità dei modelli</translation>
+    </message>
+    <message>
+        <source>The last complete run of each model, as its server has it now. Open a model to see its other runs.</source>
+        <translation>L&apos;ultima corsa completa di ogni modello che si può scaricare adesso dal suo server. Aprendo un modello si vedono le altre corse.</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Modello</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Corsa</translation>
+    </message>
+    <message>
+        <source>Forecast</source>
+        <translation>Previsione</translation>
+    </message>
+    <message>
+        <source>Complete since</source>
+        <translation>Completa da</translation>
+    </message>
+    <message>
+        <source>Next run</source>
+        <translation>Prossima corsa</translation>
+    </message>
+    <message>
+        <source>Use this run</source>
+        <translation>Usa questa corsa</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>to +%1 h (%2 days)</source>
+        <translation>fino a +%1 h (%2 giorni)</translation>
+    </message>
+    <message>
+        <source>to +%1 h</source>
+        <translation>fino a +%1 h</translation>
+    </message>
+    <message>
+        <source>%1, arriving: almost complete</source>
+        <translation>%1, in arrivo: quasi completa</translation>
+    </message>
+    <message>
+        <source>%1, expected at any moment</source>
+        <translation>%1, attesa a momenti</translation>
+    </message>
+    <message>
+        <source>%1, arriving: complete at about %2</source>
+        <translation>%1, in arrivo: completa verso le %2</translation>
+    </message>
+    <message>
+        <source>%1, at about %2</source>
+        <translation>%1, verso le %2</translation>
+    </message>
+    <message>
+        <source>needs an API key</source>
+        <translation>serve la chiave API</translation>
+    </message>
+    <message>
+        <source>no complete run</source>
+        <translation>nessuna corsa completa</translation>
+    </message>
+    <message>
+        <source>arriving</source>
+        <translation>in arrivo</translation>
+    </message>
+    <message>
+        <source>Asking the servers: %1 of %2...</source>
+        <translation>Chiedo ai server: %1 di %2...</translation>
+    </message>
+    <message>
+        <source>Checked at %1.</source>
+        <translation>Controllato alle %1.</translation>
+    </message>
+</context>
+<context>
+    <name>MeteoFranceProvider</name>
+    <message>
+        <source>Météo-France models need a free API key: register on portail-api.meteofrance.fr, subscribe to the model APIs and paste the key in the window of the button &quot;API keys...&quot;.</source>
+        <translation>Per i modelli di Météo-France serve una chiave API gratuita: registrati su portail-api.meteofrance.fr, abbonati alle API dei modelli e incolla la chiave nella finestra del pulsante &quot;Chiavi API...&quot;.</translation>
+    </message>
+</context>
+<context>
+    <name>RunChecker</name>
+    <message>
+        <source>access refused by the server (HTTP %1)</source>
+        <translation>accesso rifiutato dal server (HTTP %1)</translation>
+    </message>
+    <message>
+        <source>the server answers with an error (HTTP %1)</source>
+        <translation>il server risponde con un errore (HTTP %1)</translation>
+    </message>
+    <message>
+        <source>the server does not answer</source>
+        <translation>il server non risponde</translation>
     </message>
 </context>
 </TS>

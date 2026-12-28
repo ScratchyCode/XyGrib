@@ -84,6 +84,13 @@ double Therm::specHumidFromRelative (double tempK, double hr)
     return 0.622*psat*hr/(101325-psat*hr);
 }
 //------------------------------------------------------
+double Therm::relHumidFromDewpoint (double tempK, double dewpointK)
+{
+    const double hr = 100.0 * vaporPressure (dewpointK - 273.15)
+                            / vaporPressure (tempK - 273.15);
+    return std::min (hr, 100.0);
+}
+//------------------------------------------------------
 double Therm::relHumidFromSpecific (double tempK, double hs)
 {
     double ps = exp (23.3265 - 3802.7/tempK - (472.68*472.68)/(tempK*tempK));

@@ -17,6 +17,10 @@ class TestDownloadDialog : public QObject
         void cropsAfterTheDownload ();
         void boxIsForServersThatCantCrop_data ();
         void boxIsForServersThatCantCrop ();
+        void windowKeepsItsSize ();
+        void choicesAreKeptForTheModelsThatHaveThem ();
+        void takesTheRunChosen ();
+        void startsWithTheChoicesOfTheLastTime ();
 
     private:
         QStringList messages;       // shown to the user

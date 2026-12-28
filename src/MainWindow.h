@@ -226,15 +226,16 @@ public slots:
         void autoClose ();
         int versionCompare(QString v1, QString v2);
         QString findMaintenanceTool();
+        // In the order of MenuBar::cbModelRect
         const double modelRectangles[7][4] = {{-8, 38, 12, 53 },                // Arome 0.025
-                                        {-23.5, 29.5, 45.0, 70.5 },             // ICON-EU Nest
+                                        {-25.5, 24.8, 64.0, 71.7 },             // ICON-EU Nest
                                         {-32.0, 20.0, 42.0, 72.0},              // Arpege 0.1 deg
-                                        {-152.879, 12.220, -49.416, 61.310},    // NAM CONUS
-                                        {-100.0, 0.138, -60.148, 30.054},       // NAM CACBN
-                                        {-170.0, 8.133, -140.084, 32.973},      // NAM PACIFIC
-                                        {-10.5, 30.0, 42.0, 66.0}               // EWAM
+                                        {-4.2, 43.0, 20.6, 58.2},               // ICON-D2
+                                        {3.0, 33.7, 22.0, 48.9},                // ICON-2I
+                                        {-10.5, 30.0, 42.0, 66.0},              // EWAM
+                                        {6.2, 53.2, 14.9, 56.4}                 // CWAM
                                        };
-;
+
 };
 
 #endif
