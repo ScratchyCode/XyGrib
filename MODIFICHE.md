@@ -1,5 +1,16 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.4.1
+- **Windows**: icone nitide e pulsanti standard ("Annulla", "Salva") in italiano. Nella
+  1.4.0 c'erano le vecchie icone e i pulsanti in inglese.
+- **Primo avvio**: è già proposta la lingua del computer, e la finestra è abbastanza
+  grande da mostrare tutta la barra, compreso il pulsante per scaricare.
+- Se la finestra era su uno schermo che non c'è più, si riapre al centro.
+- "Aiuto" apre la guida in italiano, nuova: `docs/guida.html`.
+- README in italiano; la storia delle versioni è in `CHANGELOG.md`.
+- Su GitHub, moduli pronti per raccontare una navigazione o segnalare un problema.
+- Tolti i file di installazione delle versioni con Qt 5, che non funzionavano più.
+
 ## Installazione, versione 1.4.0
 - **Windows**: `XyGrib-Windows.exe`, un solo file che si apre con un doppio clic. Non si
   installa e non chiede permessi di amministratore. La prima volta si prepara in

@@ -1,0 +1,38 @@
+name: Com'è andata in mare
+description: La velocità stimata dal programma confrontata con quella vera.
+title: "In mare: "
+body:
+  - type: input
+    id: barca
+    attributes:
+      label: Barca
+      description: Modello o tipo, lunghezza, carena scelta nel programma.
+      placeholder: Sloop da crociera di 11 m, carena "Crociera"
+    validations:
+      required: true
+  - type: input
+    id: vento
+    attributes:
+      label: Vento e mare
+      placeholder: 15 nodi al traverso, onda di 1 m
+    validations:
+      required: true
+  - type: input
+    id: stimata
+    attributes:
+      label: Velocità stimata dal programma e resa impostata
+      placeholder: 6,8 nodi con la resa al 90 %
+    validations:
+      required: true
+  - type: input
+    id: vera
+    attributes:
+      label: Velocità vera
+      placeholder: 6,1 nodi al log
+    validations:
+      required: true
+  - type: textarea
+    id: altro
+    attributes:
+      label: Altro
+      description: Modello meteo usato, vele a riva, corrente, carico, impressioni.

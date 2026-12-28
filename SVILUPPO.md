@@ -29,7 +29,7 @@ sudo apt-get install -y cmake g++ qt6-base-dev qt6-tools-dev qt6-tools-dev-tools
 
 Arch: `base-devel cmake qt6-base qt6-tools libaec proj libnova openjpeg2 bzip2 zlib libpng`.
 
-Windows (MSYS2, UCRT64 flavor): `mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,winpthreads,qt6-base,qt6-tools,libnova,proj,openjpeg2,libpng,zlib,bzip2,libaec}`,
+Windows (MSYS2, UCRT64 flavor): `mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,winpthreads,qt6-base,qt6-tools,qt6-svg,qt6-translations,libnova,proj,openjpeg2,libpng,zlib,bzip2,libaec}`,
 then `cmake -G Ninja -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX"` from an MSYS2 shell.
 
 Configure and build:
@@ -456,13 +456,16 @@ no message is shown.
   - `packaging/windows/portatile.nsi` (NSIS) makes one .exe of all that. It unpacks itself
     in `%LOCALAPPDATA%\XyGrib-portatile` the first time and when the build is another one;
     that directory is deleted by every update, so nothing of the user may go there.
+  - The smoke test starts the .exe with the main window and leaves a picture of the screen
+    among the artifacts of the run (`schermata-windows`).
+- `docs/` is the web site (GitHub Pages, branch `master`): `index.html`, and `guida.html`,
+  which "Help" opens when the program is in Italian. Its words in quotes are those of
+  `data/tr/xyGrib_it.ts`: change them together.
 - `installa.sh` — the one-line install for Ubuntu: downloads `master` and runs
   `installa-ubuntu.sh`. What is pushed to `master` is what people install.
 - `packaging/appimage` and `packaging/arch` still work, but nothing runs them by itself.
-- The old Qt5-era installer machinery (`linux-create-installer.sh`,
-  `*-deploy-and-installer.sh`, `mac-*`, `appveyor.yml`, `.travis.yml`,
-  `linux_build_appimage.sh`) is stale relic; `debian/` is kept for
-  reference but CI builds the deb with CPack, not dpkg-buildpackage.
+  `packaging/linux` has the desktop file and the icon that the .deb installs (CPack).
+- The Qt5-era installers and `debian/` were removed in 1.4.1; they are in the git history.
 - Nothing is code-signed yet (RC): no Authenticode cert, no GPG key.
 - System/AppImage layout relies on `Settings::findAppDataDir()` finding
   `data/` next to the executable (`<exedir>/../share/openGribs/XyGrib`,
@@ -485,7 +488,5 @@ no message is shown.
   users' settings INI path. Leave it alone unless intentional.
 - The update check now hits `api.github.com/repos/ScratchyCode/XyGrib/releases/latest`
   (pre-release suffixes stripped). It runs at startup; failures are swallowed.
-- `data/img/Thumbs.db` and `src/GUI/GribLoadDialog.ui` (unreferenced) are checked in but
-  dead.
 - The in-repo `build/` dir is gitignored (`build*`) and may be stale; use a `/tmp` build
   dir for clean verification.

@@ -3,7 +3,6 @@ AngleConverterWidget.ui
 ColorEditorWidget.ui
 FindCityDialog.ui
 GraphicsParamsDialog.ui
-GribLoadDialog.ui
 LineEditorWidget.ui
 MeteotableOptionsDialog.ui
 PoiEditorDialog.ui

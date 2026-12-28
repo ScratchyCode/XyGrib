@@ -35,12 +35,14 @@ enqueue() {
     fi
 }
 
-# Seed with the executable and every DLL already in staging (windeployqt's
-# output), then walk the import tables breadth-first.
-for f in "$STAGING"/*.exe "$STAGING"/*.dll; do
-    [ -e "$f" ] || continue
-    enqueue "$(basename "$f")"
-done
+# Seed with everything already in staging (the executable, and windeployqt's
+# output with the plugins in their directories), then walk the import tables
+# breadth-first.
+while IFS= read -r f; do
+    f=${f#"$STAGING"/}
+    queue+=("$f")
+    [[ "$f" == */* ]] || seen[${f,,}]=1
+done < <(find "$STAGING" -type f \( -iname '*.exe' -o -iname '*.dll' \))
 
 while [ ${#queue[@]} -gt 0 ]; do
     cur=${queue[0]}

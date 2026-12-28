@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Guida per chi va a vela
+    url: https://scratchycode.github.io/XyGrib/guida.html
+    about: Primo avvio, scelta del modello, lettura della rotta, problemi comuni.

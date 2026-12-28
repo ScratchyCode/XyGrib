@@ -39,6 +39,8 @@ jobs:
             mingw-w64-ucrt-x86_64-winpthreads
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-translations
             mingw-w64-ucrt-x86_64-libnova
             mingw-w64-ucrt-x86_64-proj
             mingw-w64-ucrt-x86_64-openjpeg2
@@ -58,7 +60,16 @@ jobs:
         run: cmake --install build --prefix staging
 
       - name: Deploy Qt libraries
-        run: windeployqt --release --no-translations staging/XyGrib.exe
+        run: |
+          windeployqt --release --no-translations staging/XyGrib.exe
+          # Without these two the program works, but with the old bitmap icons
+          # and with the standard buttons in English.
+          mkdir -p staging/imageformats staging/translations
+          [ -f staging/imageformats/qsvg.dll ] \
+            || cp "$MSYSTEM_PREFIX/share/qt6/plugins/imageformats/qsvg.dll" staging/imageformats/ \
+            || echo "::warning::qsvg.dll not found"
+          cp "$MSYSTEM_PREFIX"/share/qt6/translations/qtbase_*.qm staging/translations/ \
+            || echo "::warning::translations of Qt not found"
 
       - name: Collect non-Qt runtime DLLs
         run: bash packaging/windows/collect_dlls.sh staging
@@ -76,7 +87,8 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          Start-Process -FilePath .\XyGrib-Windows.exe
+          # With a language already chosen the main window opens, and not the question.
+          Start-Process -FilePath .\XyGrib-Windows.exe -ArgumentList "-Ini:appLanguage=it"
           foreach ($i in 1..60) {
             Start-Sleep 2
             $p = Get-Process XyGrib -ErrorAction SilentlyContinue
@@ -87,6 +99,14 @@ jobs:
           if (-not $p) { throw "XyGrib does not start" }
           "Window: '$($p.MainWindowTitle)', path: $($p.Path)"
           if ($p.MainWindowTitle -match "(?i)error") { throw "XyGrib does not start" }
+          # A picture of the screen, for who has no Windows at hand.
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
+            $b.Save("$PWD\schermata-windows.png")
+          } catch { "::warning::no picture of the screen: $_" }
           $p | Stop-Process
 
       - name: Upload artifact
@@ -94,6 +114,13 @@ jobs:
         with:
           name: windows
           path: XyGrib-Windows.exe
+
+      - name: Upload the picture
+        uses: actions/upload-artifact@v6
+        with:
+          name: schermata-windows
+          path: schermata-windows.png
+          if-no-files-found: warn
 
   # ------------------------------------------------------------------
   # Draft release (tags only): only the owner of the repository sees it,

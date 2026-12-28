@@ -78,7 +78,7 @@ done
 cd "$OUT"
 linuxdeploy --appdir "$APPDIR" \
             --desktop-file "$DESKTOP" \
-            --icon-file "$REPO/debian/xygrib.png" \
+            --icon-file "$REPO/packaging/linux/xygrib.png" \
             --plugin qt \
             --output appimage
 

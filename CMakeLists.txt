@@ -2,7 +2,7 @@ cmake_minimum_required (VERSION 3.5)
 project (XyGrib)
 set(VERSION_MAJOR 1)
 set(VERSION_MINOR 4)
-set(VERSION_PATCH 0)
+set(VERSION_PATCH 1)
 
 set(XYGRIB_VERSION "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
 set(XYGRIB_VERSION_DATE "2026-12-28")
@@ -251,20 +251,20 @@ install(DIRECTORY data DESTINATION ${PREFIX_PKGDATA}
         PATTERN "Makefile" EXCLUDE
         PATTERN "cmake_install.cmake" EXCLUDE)
 if(GNU_PACKAGE)
-    install(FILES debian/xygrib.desktop
+    install(FILES packaging/linux/xygrib.desktop
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/applications)
-    install(FILES debian/copyright
+    install(FILES packaging/linux/copyright
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/doc/xygrib)
-    install(FILES debian/xygrib.png
+    install(FILES packaging/linux/xygrib.png
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/pixmaps)
     install(FILES data/img/xyGrib.svg RENAME xygrib.svg
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/icons/hicolor/scalable/apps)
 endif()
 
 #-----------------------------------------------------------------------------
-# CPack - used by the release workflow to build the .deb from the
-# GNU_PACKAGE=ON install layout (`cpack -G DEB`). The Windows MSI is built
-# with WiX directly and the Arch package with makepkg; see
+# CPack - used by installa-ubuntu.sh to build the .deb from the
+# GNU_PACKAGE=ON install layout (`cpack -G DEB`). The Windows program is
+# made with NSIS and the Arch package with makepkg; see
 # packaging/windows and packaging/arch.
 #-----------------------------------------------------------------------------
 set(CPACK_PACKAGE_NAME "xygrib")

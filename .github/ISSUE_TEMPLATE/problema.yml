@@ -1,0 +1,27 @@
+name: Qualcosa non funziona
+description: Un errore, una cosa poco chiara, un'idea.
+body:
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Cosa è successo
+      description: Cosa stavi facendo e cosa ti aspettavi. Puoi trascinare qui una foto dello schermo.
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options:
+        - Windows 11
+        - Windows 10
+        - Ubuntu
+        - Altro
+    validations:
+      required: true
+  - type: input
+    id: versione
+    attributes:
+      label: Versione
+      description: Si legge in "Aiuto", "Informazioni su XyGrib".
+      placeholder: 1.4.1

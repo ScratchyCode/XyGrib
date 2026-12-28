@@ -1,154 +1,73 @@
 # XyGrib
 
 **Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
-preparare la navigazione a vela con un approccio "venimo facenno". Presentazione con immagini:
-**https://scratchycode.github.io/XyGrib/**
+preparare la navigazione a vela con un approccio "venimo facenno".
+
+**[Presentazione](https://scratchycode.github.io/XyGrib/)** ·
+**[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
+**[Segnala un problema](https://github.com/ScratchyCode/XyGrib/issues/new/choose)**
 
 ![Rotta da Genova a Palma sul vento previsto](docs/immagini/rotta-mediterraneo.jpg)
 
-- **Windows 10 e 11**: scarica
-  [XyGrib-Windows.exe](https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Windows.exe)
-  e aprilo con un doppio clic. Non si installa nulla.
-- **Ubuntu 24.04 o più recente**: un solo comando nel terminale, che scarica, compila e installa.
+## Scaricarlo
 
-  ```
-  curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
-  ```
-- Altri sistemi: [INSTALL.md](INSTALL.md). Novità: [MODIFICHE.md](MODIFICHE.md).
+**Windows 10 e 11:** scarica
+[XyGrib-Windows.exe](https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Windows.exe)
+e aprilo con un doppio clic. Non si installa nulla. Il file non ha una firma digitale: se compare
+"PC protetto da Windows", premi "Ulteriori informazioni" e poi "Esegui comunque".
 
-Non sostituisce le carte nautiche ufficiali, i bollettini e gli strumenti di bordo. I
-fondali e le velocità stimate sono indicativi.
+**Ubuntu 24.04 o più recente:** apri il terminale e incolla questo comando, che scarica, compila e
+installa. Lo stesso comando serve per aggiornare.
 
-*In English: a free weather GRIB viewer for sailors, with direct downloads from the weather
-services, sea currents, depths and a route projection over the forecast wind.*
+```
+curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
+```
 
-Derived from [tizbac/XyGrib](https://github.com/tizbac/XyGrib),
-[opengribs/XyGrib](https://github.com/opengribs/XyGrib) and zyGrib 8.0.1. GNU GPL v3.
+**Altri sistemi:** si compila seguendo [INSTALL.md](INSTALL.md).
 
-## Changes
+## I primi cinque minuti
 
-Changes in version 1.4.0
-- Migrated to Qt 6 and C++17; Qt 5 is no longer supported.
-- The OpenGribs broker (grbsrv.opengribs.org) is dead and has been removed
-  entirely. All GRIB downloads now go directly to upstream providers:
-  - GFS, WW3: NOAA NOMADS (NOAA retired the NAM models on 3 November 2026)
-  - ICON, ICON-EU, ICON-D2: DWD open data (native icosahedral grids are
-    resampled client-side onto regular lat/lon). Note: DWD throttles
-    long-running ICON downloads to around 320 kbit/s after a while — that
-    is server-side, so large areas or long horizons simply take longer.
-    DWD also serves ICON as whole-grid files (no server-side cropping),
-    so a download always fetches the full grid for the selected
-    parameters.
-  - ICON-2I: ItaliaMeteo/ARPAE open data over Italy and the central
-    Mediterranean (regular 0.025 x 0.02 deg grid, runs 00/12 UTC, hourly
-    to +72 h). Upstream serves one whole-domain file per parameter and
-    level containing every forecast step (~85 MB per file), so downloads
-    are not cropped and large selections can be hundreds of megabytes.
-  - For the models served as whole-domain files (ICON, ICON-EU, ICON-D2,
-    ICON-2I, ECMWF, EWAM, CWAM) the download dialog can crop the file to the
-    selected area afterwards. The cropped data go in a second file.
-  - The button "Availability" of the download dialog shows which runs of each
-    model are complete on the servers, and when the next ones arrive.
-  - Sea currents (ECMWF open data, 0.25 deg) can be added to any model.
-  - ICON-EU and ICON-2I also have a "More data" tab: weather type, cloud
-    layers, snow limit, lightning, supercells, radiation and others.
-  - EWAM, CWAM: DWD open-data wave models (bzip2-compressed, unpacked on
-    the fly)
-  - ECMWF: the ECMWF open-data archive; only the requested fields are
-    fetched, via byte-range requests against per-step index files
-  - Arpege, Arpege-EU, Arome 0.025: Météo-France "API Ciblée" WCS services,
-    which need a free API key entered via the download dialog's
-    "API keys..." button
-- Route projection (menu Sea): rhumb line or great circle projected in time over
-  the forecast wind of any file, with waypoints, wind angles, rough speed and
-  VMG for four kinds of hull, under sail, with the engine or at a constant
-  speed, and the drift of the sea currents.
-- Seabed (menu Sea): depths and isobaths of EMODnet Bathymetry and GEBCO,
-  seamarks of OpenSeaMap. For guidance only, not for navigation.
-- Download progress is now two bars: overall (file count, never jumps
-  backwards) and the current file (bytes). The old single bar oscillated.
-- Transient download failures (connection closed, timeout, DNS blip) are
-  retried up to 10 times with exponential backoff; if a request still fails,
-  a dialog offers to retry it manually or abort.
-- The update check queries GitHub releases instead of the dead server.
-- Data files are located relative to the executable, so system packages,
-  AppImages and portable installs all find them.
-- Windows: one .exe that needs no installation, built by GitHub Actions. Ubuntu:
-  one command. Nothing is signed yet.
+1. Apri "Mare", "Proiezione rotta", scegli "Da A a B" e indica partenza e destinazione con un clic
+   sulla mappa.
+2. Premi "Scarica il vento per questa rotta...": area, modello e giorni sono già scelti.
+3. Inserisci lunghezza e carena, poi scegli "Solo vela" oppure "Vela e motore".
+4. Passa il mouse sulla rotta per leggere vento e andatura ora per ora.
 
-Changes in version 1.2.8
-- Chinese translation added. Thanks to 张 树奎
+La [guida](https://scratchycode.github.io/XyGrib/guida.html) spiega quale modello scegliere, come
+leggere i colori della rotta e come tarare la stima sulla propria barca.
 
-Changes in version 1.2.6
-- Macbook touchpad zooming of map issue fixed
-- Belgium NMC opendata gribs can now be read by XyGrib
-- GFS reflectivity added
-- ECMWF ERA5 reanalysis data can now be read
-- NOADD GFS Ensemble model can now be read
-- Improvements in wave display
-- utf-8 characters in file paths should be readable
-- Many behind the scenes improvements and bug fixes
+## Cosa fa
 
-Changes in version 1.2.4
-- New feature - Arome 0.025 deg regional model has been added covering all of France and neigbouring areas
-- Grib grid only shown if there is weather display selected and if zoom factor allows it (no more black out)
-- Many code improvements thanks to Didier
-- Bug fixes including crashes on closing POI Editor or opening MeteoTable
+- Scarica le previsioni direttamente dai servizi meteo: ICON-EU, ICON-2I per l'Italia, ECMWF, GFS e
+  i modelli delle onde. Arome e Arpege con una chiave gratuita di Météo-France.
+- Proietta la rotta sul vento previsto: orari, andature, velocità stimata, ore di motore o di bonaccia.
+- Tiene conto delle correnti marine e mostra fondali, isobate e segnalamenti.
+- Funziona senza rete con quello che hai già scaricato.
 
+## Cosa non fa
 
-Changes in version 1.2.2 :
-- New feature - Gust color map that can show absolute gust velocity values or relative (delta) values above the wind speed. Absolute gust velocity is the default. This can be changed in the weather options sub-menu.
-- Transparency added to lowest color values for Precipitation, CAPE, Reflectivity, Gust (delta) and Snow. This improves the color overlay displays.
-- Functionality for viewing non-global model coverage is improved and now zooms on the shaded area.
-- Cloud display problems with ICON gribs is fixed.
-- Enforcement of minimum area for grib requests is fixed. "Bad Request" errors are no longer returned on very small area requests.
-- Several other bugs were fixed and several code stability improvements were included.
+- Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti
+  di bordo.
+- I fondali sono indicativi, e la rotta non evita terra, scogli o pericoli.
+- La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca.
 
+## Raccontaci com'è andata
 
-Changes in version 1.2.0 :
-- Major enhancement to Grib Server and to XyGrib with the addition of large area regional models. These include NAM (CONUS, Central America & Carribean, Pacific & Hawai), ICON-EU and Arpege-EU.
-- ECMWF added to global models albeit a limited free public release of the model including some surface and altitude data at 0.5 deg resolution and 24hr temporal resolution.
-- Bug fixes
-- Many maintenance improvements on stability and speed (Thanks to Didier)
+Il confronto più utile è con una navigazione vera: che velocità stimava il programma e che velocità
+hai fatto, con quale vento e quale barca. C'è un
+[modulo già pronto](https://github.com/ScratchyCode/XyGrib/issues/new/choose), anche per i problemi.
 
+## Per chi vuole metterci le mani
 
-Changes in version 1.1.2 :
-- Mainly bug fixes regarding the saving of settings and a few others
-- New installer system applied now to Mac OS
-- Native menu system now used on Mac OS (Thanks to Theeko)
+- [INSTALL.md](INSTALL.md) e [COMPILA-UBUNTU.md](COMPILA-UBUNTU.md): compilare il programma.
+- [SVILUPPO.md](SVILUPPO.md): com'è fatto il codice (in inglese).
+- [DIRECT_DOWNLOAD.md](DIRECT_DOWNLOAD.md): modelli, server e scaricamento (in inglese).
+- [MODIFICHE.md](MODIFICHE.md): le novità di questa versione. [CHANGELOG.md](CHANGELOG.md): la storia.
 
+## Origine e licenza
 
-Changes in version 1.1.1 :
-- Build system changed from qmake to cmake (Thanks to Pavel Kalian)
-- Major clean up and improvements to code and stability (Thanks to Didier)
-- Jpeg2000 compression in Grib files is now working properly. Wave data on the grib server will included this compression soon. (Thanks to Didier)
-- Application and data have been separated. The app goes to where application should be installed and static data goes to where applicaiton data needs should be located.
-- New installer system for binaries. The installer downloads app and static data from an online repository. Installation includes optional install of high resolution maps. It also installs a maintenance tool that can be used to install updates, add/remove components or uninstall all.
+Licenza GNU GPL v3, senza alcuna garanzia. Deriva da [XyGrib di tizbac](https://github.com/tizbac/XyGrib),
+da [XyGrib di OpenGribs](https://github.com/opengribs/XyGrib) e da zyGrib 8.0.1 di Jacques Zaninetti.
 
-
-Changes in version 1.1.0 :
-- Interactive GRIB downloads is now from the OpenGribs' on-the-fly grib server with
-  multiple models to choose from. These include: GFS, ICON and Arpege Global model
-  and WW3, GWAM and EWAM wave models.
-- Opened the filter logic of accepting only gribs from recognized sources. 
-  Now any valid grib file can be read.
-- Improvements in the use of alternate parameters for the same result such as
-  Total Precipitation and Precipitation Rate.
-- A startup check for new versions is now build-in. This can also be performed
-  from the help menu group.
-- Significant cleaning up of the code
-- Hebrew language was added
-- Select/Pan toggle (Thanks to Andrew Tseng)
-
-
-Changes in version 1.0.1 :
-- Addition of new meteorological parameter 'Composite Simulated Reflectivity'. This supports visualisation of severe convection
-- Inclusion of DWD ICON gribs
-- Addition of Grib2 handling for wave data
-- Enabling of Gusts at both surface or 10 meters
-- Name change of the application to XyGrib
-- Inclusion of Norwegian Meteorological Institute and NRK Gribs
-- Inclusion of German Hydrographic Office current gribs
-- Switchable dark/light skin (in Options menu)
-- Help points to Wiki (WIP)
-
+*In English: a free weather GRIB viewer for sailors, with direct downloads from the weather services,
+sea currents, depths and a route projection over the forecast wind. Available in 14 languages.*

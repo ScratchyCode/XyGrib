@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guida a XyGrib per chi va a vela</title>
+<meta name="description" content="Scaricare le previsioni, scegliere il modello, proiettare la rotta e tarare la stima sulla propria barca.">
+<meta property="og:title" content="Guida a XyGrib per chi va a vela">
+<meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-mediterraneo.jpg">
+<link rel="icon" href="immagini/icona.png">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<main>
+
+<section class="inizio">
+  <p class="nome"><a href="./">XyGrib</a></p>
+  <h1>Guida per chi va a vela</h1>
+  <p>Dal primo avvio alla rotta proiettata sul vento previsto. Le parole tra virgolette sono quelle
+  che leggi nel programma.</p>
+  <ul class="indice">
+    <li><a href="#avvio">Il primo avvio</a></li>
+    <li><a href="#previsioni">Scaricare le previsioni</a></li>
+    <li><a href="#modello">Quale modello scegliere</a></li>
+    <li><a href="#rotta">Proiettare la rotta</a></li>
+    <li><a href="#risultato">Leggere il risultato</a></li>
+    <li><a href="#resa">Tarare la resa sulla tua barca</a></li>
+    <li><a href="#lunga">Le traversate lunghe</a></li>
+    <li><a href="#largo">Prima di perdere la rete</a></li>
+    <li><a href="#problemi">Se qualcosa non va</a></li>
+  </ul>
+</section>
+
+<section id="avvio">
+  <h2>Il primo avvio</h2>
+  <ol>
+    <li>Scegli la lingua e premi «Ok».</li>
+    <li>Il programma propone le mappe ad alta risoluzione. «Scarica dettaglio alto» (23 MB) va bene per la
+    maggior parte dei computer. Le ritrovi in «Opzioni», «Mappe ad alta risoluzione».</li>
+    <li>Porta il mouse sulla tua zona e ingrandisci con la rotella. Nella barra in alto la manina serve a
+    spostare la mappa, il mirino accanto a selezionare un'area.</li>
+  </ol>
+</section>
+
+<section id="previsioni">
+  <h2>Scaricare le previsioni</h2>
+  <p>La strada più corta parte dalla rotta: disegnala e premi «Scarica il vento per questa rotta...».
+  Area, modello e giorni sono già scelti.</p>
+  <p>Per farlo a mano:</p>
+  <ol>
+    <li>Con il mirino trascina un rettangolo sull'area che ti serve, poi premi il pulsante con la nuvola e la
+    freccia.</li>
+    <li>Scegli il modello, i giorni e i dati. Per navigare servono almeno vento, raffiche e pressione.</li>
+    <li>Nella scheda «Onde e correnti» scegli il modello delle onde e, se vuoi, le «Correnti marine».</li>
+    <li>Guarda la dimensione in fondo alla finestra, poi premi «Scarica».</li>
+  </ol>
+  <p>«Disponibilità» mostra quali corse sono complete adesso e quando arriva la prossima. Con la corsa
+  «Ultima» il programma prende da solo la più recente già completa.</p>
+</section>
+
+<section id="modello">
+  <h2>Quale modello scegliere</h2>
+  <div class="tabella"><table>
+    <tr><th>Dove e quando</th><th>Modello</th><th>Fin dove arriva</th></tr>
+    <tr><td>Mari italiani, uscite brevi</td><td>ICON-2I</td><td>3 giorni, molto dettagliato</td></tr>
+    <tr><td>Mediterraneo ed Europa</td><td>ICON-EU</td><td>5 giorni</td></tr>
+    <tr><td>Atlantico e traversate lunghe</td><td>ECMWF</td><td>10 giorni con le corse delle 00 e 12 UTC, 6 con le altre</td></tr>
+    <tr><td>Un secondo parere, ovunque</td><td>GFS</td><td>10 giorni</td></tr>
+    <tr><td>Onde nei mari europei</td><td>EWAM</td><td>3 giorni</td></tr>
+    <tr><td>Onde in oceano</td><td>WW3</td><td>8 giorni</td></tr>
+  </table></div>
+  <p>Confronta sempre almeno due modelli. Se dicono cose diverse, la previsione è incerta: preparati al
+  più severo dei due.</p>
+</section>
+
+<section id="rotta">
+  <h2>Proiettare la rotta</h2>
+  <ol>
+    <li>Apri «Mare», «Proiezione rotta». A destra compare il pannello.</li>
+    <li>In «Dati barca» scrivi la lunghezza e scegli la carena. Per una barca da crociera carica, «Crociera».</li>
+    <li>Scegli «Da A a B» e indica partenza e destinazione con «Scegli su mappa». «Prua e durata» serve invece
+    per la navigazione stimata: dove sarai dopo tante ore con quella prua.</li>
+    <li>Controlla l'ora di partenza, che è in UTC. «Ora della mappa» prende quella che stai guardando.</li>
+    <li>Scegli la propulsione:
+      <ul>
+        <li>«Solo vela»: decide il vento. In bonaccia la barca aspetta.</li>
+        <li>«Vela e motore»: il motore parte quando a vela faresti meno di «Motore sotto».</li>
+        <li>«Velocità costante»: sempre quella scritta, qualunque sia il vento.</li>
+      </ul></li>
+  </ol>
+  <p>Cambia ora di partenza o propulsione e la rotta si ricalcola subito: è il modo più rapido per capire
+  se conviene partire la sera o la mattina dopo.</p>
+</section>
+
+<section id="risultato">
+  <h2>Leggere il risultato</h2>
+  <dl>
+    <dt>Tratti blu</dt><dd>Si va a motore.</dd>
+    <dt>Tratti arancioni</dt><dd>Vento in prua o in poppa piena: dovrai bordeggiare o strambare, e la linea vera
+    non sarà quella disegnata.</dd>
+    <dt>Tratti grigi tratteggiati</dt><dd>Il file non ha più previsione. Lì vale la velocità scritta in «Senza
+    previsione» (o in «A motore»), quindi l'orario di arrivo è solo un'ipotesi.</dd>
+    <dt>Barca gialla</dt><dd>Dove saresti all'ora mostrata. Sposta il cursore del tempo e la vedi andare incontro
+    al meteo.</dd>
+  </dl>
+  <p>Passa il mouse sulla rotta per leggere, punto per punto, ora, vento, andatura, velocità e corrente.</p>
+  <figure>
+    <img loading="lazy" src="immagini/rotta-mediterraneo.jpg" width="1004" height="916" alt="Rotta da Genova a Palma con tratti blu, arancioni e grigi, e il pannello con il risultato">
+    <figcaption>Da Genova a Palma: i tre colori nella stessa rotta.</figcaption>
+  </figure>
+</section>
+
+<section id="resa">
+  <h2>Tarare la resa sulla tua barca</h2>
+  <p>100 % è un equipaggio da regata, con mare piatto e carena pulita. Il programma parte da 90 %, ma il
+  numero giusto lo dà la tua barca:</p>
+  <ol>
+    <li>Durante una navigazione a vela segna ora, vento vero e velocità.</li>
+    <li>Confrontala con la velocità che il programma stimava con quel vento.</li>
+    <li>Correggi in proporzione. Con la resa al 90 % stimava 6 nodi e ne hai fatti 5,4: metti 81&nbsp;%.</li>
+  </ol>
+  <p>Con onda formata, carena sporca o barca carica la resa scende: meglio tenerla bassa e arrivare prima
+  del previsto.</p>
+</section>
+
+<section id="lunga">
+  <h2>Le traversate lunghe</h2>
+  <p>Una previsione non copre una traversata atlantica. Oltre la sua fine il programma non inventa il vento,
+  e la parte grigia serve solo a dare un ordine di grandezza.</p>
+  <ul>
+    <li>Prima di partire guarda i primi giorni: è lì che scegli la finestra.</li>
+    <li>In «Senza previsione» metti la media che la tua barca tiene di solito in quella stagione.</li>
+    <li>Ogni volta che hai rete scarica una corsa nuova e rifai la rotta partendo da dove sei.</li>
+    <li>Per il periodo scoperto usa le statistiche del mese, come le pilot chart.</li>
+  </ul>
+</section>
+
+<section id="largo">
+  <h2>Prima di perdere la rete</h2>
+  <ul>
+    <li>Scarica le previsioni: il file resta sul computer e si riapre da solo all'avvio.</li>
+    <li>Scarica le mappe ad alta risoluzione.</li>
+    <li>Se usi i fondali, scorri la rotta con la mappa ingrandita: resta visibile senza rete solo ciò che hai già
+    guardato.</li>
+    <li>Tieni a bordo carte e portolani: XyGrib non li sostituisce.</li>
+  </ul>
+</section>
+
+<section id="problemi">
+  <h2>Se qualcosa non va</h2>
+  <dl>
+    <dt>Windows dice «PC protetto da Windows»</dt><dd>Il file non ha una firma digitale. Se lo hai scaricato da
+    questa pagina, premi «Ulteriori informazioni» e poi «Esegui comunque».</dd>
+    <dt>Il download è lento</dt><dd>Alcuni server rallentano gli scaricamenti lunghi. Scegli meno dati o meno giorni.</dd>
+    <dt>Un modello chiede una chiave</dt><dd>Arome e Arpege sono di Météo-France, che dà una chiave gratuita a chi si
+    registra. Si scrive in «Chiavi API...» nella finestra di download.</dd>
+    <dt>Il computer rallenta</dt><dd>I file grandi occupano memoria. Attiva «Dopo il download, ritaglia su
+    quest'area in un nuovo file», oppure scarica meno giorni.</dd>
+    <dt>La mappa ha coste approssimative</dt><dd>Mancano le mappe ad alta risoluzione: «Opzioni», «Mappe ad alta
+    risoluzione».</dd>
+  </dl>
+  <p>Per tutto il resto scrivi una <a href="https://github.com/ScratchyCode/XyGrib/issues/new/choose">segnalazione
+  su GitHub</a>, meglio se con una foto dello schermo.</p>
+</section>
+
+<section>
+  <div class="limiti">
+    <h2>Prima di fidarti</h2>
+    <p>XyGrib aiuta a preparare la navigazione. Non sostituisce le carte nautiche ufficiali, i bollettini, gli
+    avvisi ai naviganti e gli strumenti di bordo. I fondali sono indicativi e la rotta non evita terra, scogli
+    o pericoli.</p>
+  </div>
+</section>
+
+</main>
+<footer>
+  <p>XyGrib è software libero con <a href="https://github.com/ScratchyCode/XyGrib/blob/master/LICENSE">licenza GNU GPL v3</a>,
+  senza alcuna garanzia. Questa versione è curata da ScratchyCode e deriva da
+  <a href="https://github.com/tizbac/XyGrib">XyGrib di tizbac</a>, da
+  <a href="https://github.com/opengribs/XyGrib">XyGrib di OpenGribs</a> e da zyGrib di Jacques Zaninetti.</p>
+  <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO, OpenSeaMap.
+  Questi enti non hanno partecipato al programma e non ne rispondono.</p>
+</footer>
+</body>
+</html>

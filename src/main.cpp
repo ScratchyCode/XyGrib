@@ -17,6 +17,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
+#include <QHash>
+#include <QLibraryInfo>
+#include <QLocale>
 #include <QScreen>
 #include <QSurfaceFormat>
 #include <QTranslator>
@@ -34,6 +37,49 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "ColorScale.h"
 
 #include "Stylesheet.h"
+
+//-----------------------------------------------------------
+// The languages of XyGrib have codes of their own (cz, gr, cn).
+//-----------------------------------------------------------
+static QString localeOfLanguage (const QString &lang)
+{
+    static const QHash<QString, QString> locales {
+        {"ar", "ar"},    {"cn", "zh_CN"}, {"cz", "cs_CZ"}, {"de", "de_DE"},
+        {"es", "es_ES"}, {"fi", "fi_FI"}, {"fr", "fr_FR"}, {"gr", "el_GR"},
+        {"he", "he_IL"}, {"it", "it_IT"}, {"nl", "nl_NL"}, {"pl", "pl_PL"},
+        {"pt", "pt_BR"}, {"ru", "ru_RU"}
+    };
+    return locales.value (lang, "en_US");
+}
+//-----------------------------------------------------------
+// Proposed at the first start.
+//-----------------------------------------------------------
+static QString languageOfTheSystem ()
+{
+    const QString name = QLocale (QLocale::system ().uiLanguages ().value (0))
+                            .name ().section ('_', 0, 0);
+    static const QHash<QString, QString> own {{"cs", "cz"}, {"el", "gr"}, {"zh", "cn"}};
+    return own.value (name, name);
+}
+//-----------------------------------------------------------
+static void installLanguage (const QString &lang, QTranslator &xygrib, QTranslator &system)
+{
+    const QLocale locale (localeOfLanguage (lang));
+    QLocale::setDefault (locale);
+    if (locale.language () == QLocale::English)
+        return;
+    if (xygrib.load (Util::pathTr (lang)))
+        QApplication::installTranslator (&xygrib);
+    // The standard buttons of Qt. The program for Windows has them next to it.
+    const QStringList dirs {QLibraryInfo::path (QLibraryInfo::TranslationsPath),
+                            QCoreApplication::applicationDirPath () + "/translations"};
+    for (const QString &dir : dirs) {
+        if (system.load (locale, "qtbase", "_", dir) || system.load (locale, "qt", "_", dir)) {
+            QApplication::installTranslator (&system);
+            return;
+        }
+    }
+}
 
 //===========================================================
 int main (int argc, char *argv[])
@@ -128,7 +174,7 @@ int main (int argc, char *argv[])
         //----------------------------------------------------------
         // first call of XyGrib : choice language
         //----------------------------------------------------------
-        DialogChooseLang langChooser (nullptr, "");
+        DialogChooseLang langChooser (nullptr, languageOfTheSystem ());
         langChooser.exec ();
         lang = langChooser.getLanguage();
         Util::setSetting("appLanguage", lang);
@@ -137,108 +183,7 @@ int main (int argc, char *argv[])
     //-----------------------------------------------
     // Set language
     //-----------------------------------------------
-    if (lang == "fr") {
-        QLocale::setDefault(QLocale("fr_FR"));
-        trSystem.load( QString("qt_fr"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "fi") {
-        QLocale::setDefault(QLocale("fi_FI"));
-        trSystem.load( QString("qt_fi"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "de") {
-        QLocale::setDefault(QLocale("de_DE"));
-        trSystem.load( QString("qt_de"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "ru") {
-        QLocale::setDefault(QLocale("ru_RU"));
-        trSystem.load( QString("qt_ru"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "pl") {
-        QLocale::setDefault(QLocale("pl_PL"));
-        trSystem.load( QString("qt_pl"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "pt") {
-        QLocale::setDefault(QLocale("pt_PT"));
-        trSystem.load( QString("qt_pt"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "es") {
-        QLocale::setDefault(QLocale("es_ES"));
-        trSystem.load( QString("qt_es"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "it") {
-        QLocale::setDefault(QLocale("it_IT"));
-        trSystem.load( QString("qt_it"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "nl") {
-        QLocale::setDefault(QLocale("nl_NL"));
-        trSystem.load( QString("qt_nl"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "cz") {
-        QLocale::setDefault(QLocale("cz_CZ"));
-        trSystem.load( QString("qt_cz"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    // A. Degwerth [Cassidian] added Arabic language support
-    else if (lang == "ar") {
-        QLocale::setDefault(QLocale("ar_AR"));
-        trSystem.load( QString("qt_ar"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "gr") {
-        QLocale::setDefault(QLocale("gr_GR"));
-        trSystem.load( QString("qt_gr"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "he") {
-        QLocale::setDefault(QLocale("he_IL"));
-        trSystem.load( QString("qt_he"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "cn") {
-        QLocale::setDefault(QLocale("zh_CN"));
-        trSystem.load( QString("qt_cn"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else { 	// e=English = default
-        QLocale::setDefault(QLocale("en_US"));
-    }
+    installLanguage (lang, trXygrib, trSystem);
     //-----------------------------------------------
     // Set layout orientation
     //-----------------------------------------------
@@ -271,7 +216,9 @@ int main (int argc, char *argv[])
         QSurfaceFormat::setDefaultFormat (mapGLCanvasFormat ());
     }
 
-    MainWindow *win = new MainWindow (800, 600);
+    // The size of the first start: enough for the whole tool bar.
+    const QSize room = QGuiApplication::primaryScreen ()->availableSize () * 0.85;
+    MainWindow *win = new MainWindow (qMax (800, room.width ()), qMax (600, room.height ()));
     assert (win);
     //-----------------------------------------------------
     if (shiftsWindow) {

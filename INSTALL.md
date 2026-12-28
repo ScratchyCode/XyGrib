@@ -7,12 +7,12 @@ This includes instructions to download sources and build XyGrib yourself.
 - Ubuntu 24.04 or later, one command that downloads, builds and installs it:
   `curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash`
 
-## Prerequisities
+## Prerequisites
 
 ### macOS
 
 - Install [Homebrew](https://brew.sh)
-- Install the requred packages: `brew tap indilib/indi; brew install git cmake libnova openjpeg libpng qt proj`
+- Install the required packages: `brew tap indilib/indi; brew install git cmake libnova openjpeg libpng qt proj`
 
 ### Linux
 
@@ -27,7 +27,7 @@ XyGrib requires Qt 6.2 or newer (Qt 6.5+ recommended) and a C++17 compiler.
     - Run: `libnova openjpeg2 qt6-qtbase proj libaec`
   - openSUSE Tumbleweed: `sudo zypper install gcc-c++ git cmake qt6-base-devel qt6-tools-devel libpng-devel openjpeg2-devel libnova-devel libproj-devel zlib-devel libbz2-devel libaec-devel`
   - NIXOS: [`nixpkgs` contains a package for XyGrib](https://github.com/NixOS/nixpkgs/tree/master/pkgs/applications/misc/xygrib)
-    - To get a a build environment containing all prerequisities run `nix-shell -p xygrib`
+    - To get a a build environment containing all prerequisites run `nix-shell -p xygrib`
     - If you simply want to install it, use `nix-env -i xygrib`
 
 ## Build and package
@@ -39,7 +39,7 @@ XyGrib has three CMake options
 Files will be installed in GNU standard installation directories such as prefix/bin and prefix/share.
 Packagers are recommended to test this option.
 ```
-- GEN_TRANSLATION (DEFAULT: ON)
+- GEN_TRANSLATIONS (DEFAULT: ON)
 ```
 Create targets to generate translation files.
 Turning this off removes the need for qt6-linguist tools (lupdate/lrelease) during build.
@@ -49,6 +49,7 @@ Turning this off removes the need for qt6-linguist tools (lupdate/lrelease) duri
 Build the automated tests. Run them from the build directory with
 xvfb-run -s "-screen 0 1600x1000x24" ctest --output-on-failure
 ```
+
 ### macOS
 
 - Get the source
@@ -59,17 +60,12 @@ git clone https://github.com/ScratchyCode/XyGrib.git
 
 To build, you'll need to tell CMake where Qt is located. This will be something like ```/usr/local/Cellar/qt/6.8.0``` The exact version number may differ, check the version you have installed.
 ```
+cd XyGrib
 mkdir build
 cd build
 QT6_DIR="/usr/local/Cellar/qt/6.8.0"
 cmake .. -DCMAKE_PREFIX_PATH=$QT6_DIR/
 make
-```
-- Package (To be integrated to the cmake build process)
-```
-cd ..
-mv build/src/XyGrib.app .
-./mac-package.sh
 ```
 
 ### Linux
@@ -80,7 +76,7 @@ git clone https://github.com/ScratchyCode/XyGrib.git
 ```
 - Build
 ```
-git clone https://github.com/ScratchyCode/XyGrib.git
+cd XyGrib
 mkdir build
 cd build
 cmake ..
@@ -91,25 +87,16 @@ make
 cmake -DCMAKE_INSTALL_PREFIX=/wherever ..
 sudo make install
 ```
-- Package
- - Debian / Ubuntu (This create 1 deb for the app and 1 deb for the supplementary maps)
-```
-dpkg-buildpackage -b
-```
+- Package for Ubuntu (a .deb): `./installa-ubuntu.sh --solo-deb`
 
 ### Windows
 
-- Get the source
+With [MSYS2](https://www.msys2.org), in its UCRT64 terminal:
 ```
+pacman -S --needed git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-tools,qt6-svg,qt6-translations,libnova,proj,openjpeg2,libpng,zlib,bzip2,libaec}
 git clone https://github.com/ScratchyCode/XyGrib.git
+cd XyGrib
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX"
+cmake --build build
 ```
-- Build
-```
-git clone https://github.com/ScratchyCode/XyGrib.git
-mkdir build
-cd build
-cmake ..
-cmake --build .
-```
-- Package
- - TBD
+The single .exe is made by `.github/workflows/release.yml`.

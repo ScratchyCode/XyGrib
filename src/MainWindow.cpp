@@ -32,6 +32,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProcess>
 #include <QStandardPaths>
 #include <QToolTip>
+#include <QScreen>
 
 #include "MainWindow.h"
 #include "ForecastFields.h"
@@ -599,7 +600,13 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 
     //--------------------------------------------------
     resize (Util::getSetting("mainWindowSize", QSize(w,h)).toSize());
-    move   (Util::getSetting("mainWindowPos", QPoint()).toPoint());
+    // In the middle at the first start, and when the screen where it was is not
+    // there any more.
+    const QVariant place = Util::getSetting ("mainWindowPos", QVariant ());
+    if (place.isValid () && QGuiApplication::screenAt (place.toPoint () + QPoint (60, 20)))
+        move (place.toPoint ());
+    else
+        move (QGuiApplication::primaryScreen ()->availableGeometry ().center () - rect ().center ());
     const QByteArray state = Util::getSetting("mainWindowState", QByteArray()).toByteArray();
     if (! restoreState (state, WINDOW_STATE_VERSION)
             // saved before there was the route panel: at the left of the colours
@@ -1576,19 +1583,13 @@ void MainWindow::slotGroupLinesThetaE (QAction *ac)
 }
 
 //-------------------------------------------------
-void MainWindow::slotHelp_Help() {
-
-    QString link = "https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual";
-    QDesktopServices::openUrl(QUrl(link));
-
-    return;
-
-    QMessageBox::information (this,
-            tr("Help"),
-            tr("Help is available at")
-               +" https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual"
-               );
-
+void MainWindow::slotHelp_Help()
+{
+    // The manual of the wiki is in English, and older than the route projection.
+    const bool italian = Util::getSetting ("appLanguage", "").toString () == "it";
+    QDesktopServices::openUrl (QUrl (italian
+            ? "https://scratchycode.github.io/XyGrib/guida.html"
+            : "https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual"));
 }
 //-------------------------------------------------
 void MainWindow::slotHelp_APropos()
