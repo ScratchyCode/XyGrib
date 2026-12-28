@@ -1,0 +1,11 @@
+**Windows (10 e 11, 64 bit):** scarica `XyGrib-Windows.exe` e aprilo con un doppio clic. Non si installa nulla e non servono permessi di amministratore. Il file non è firmato: se Windows mostra «PC protetto da Windows», premi «Ulteriori informazioni» e poi «Esegui comunque», ma solo se lo hai scaricato da questa pagina.
+
+**Ubuntu 24.04 o più recente:** apri il terminale e scrivi
+
+```
+curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
+```
+
+Le novità sono in [MODIFICHE.md](https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md).
+
+XyGrib è un aiuto per preparare la navigazione. Non sostituisce le carte nautiche ufficiali, i bollettini e gli strumenti di bordo.

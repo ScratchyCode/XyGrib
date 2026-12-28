@@ -1,4 +1,4 @@
-# Maintainer: Tiziano Bacocco <tizbac2@gmail.com>
+# Maintainer: ScratchyCode <ScratchyCode@users.noreply.github.com>
 #
 # Arch Linux package for XyGrib.
 #
@@ -6,16 +6,16 @@
 # checkout instead, drop a matching xygrib-<pkgver>.tar.gz (git archive with
 # prefix xygrib-<pkgver>/) next to this file and run: makepkg -si
 pkgname=xygrib
-pkgver=1.3.0
+pkgver=1.4.0
 pkgrel=1
 pkgdesc="Meteorological GRIB file viewer and forecaster - Qt6 with direct downloads from NOAA, DWD, ECMWF and Météo-France"
 arch=('x86_64')
-url="https://github.com/tizbac/XyGrib"
+url="https://github.com/ScratchyCode/XyGrib"
 license=('GPL-3.0-or-later')
 depends=('gcc-libs' 'qt6-base' 'libnova' 'proj' 'openjpeg2' 'libaec' 'bzip2' 'zlib' 'libpng')
 makedepends=('cmake' 'ninja' 'qt6-tools')
 options=('!debug')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/tizbac/XyGrib/archive/refs/tags/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/ScratchyCode/XyGrib/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 build() {

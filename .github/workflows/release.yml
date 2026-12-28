@@ -1,5 +1,7 @@
 name: Release
 
+# On a v* tag: XyGrib for Windows in one .exe, in a draft release. By hand
+# (workflow_dispatch) the .exe stays among the artifacts of the run.
 on:
   push:
     tags: ["v*"]
@@ -10,194 +12,7 @@ permissions:
 
 jobs:
   # ------------------------------------------------------------------
-  # .deb (CPack) + AppImage (linuxdeploy) on Ubuntu
-  # ------------------------------------------------------------------
-  linux:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ dpkg-dev file wget xvfb \
-            libegl1 libgl1 \
-            qt6-base-dev qt6-tools-dev qt6-tools-dev-tools \
-            libproj-dev libnova-dev libopenjp2-7-dev libbz2-dev \
-            libaec-dev zlib1g-dev libpng-dev
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGNU_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/usr
-
-      - name: Build
-        run: cmake --build build -j"$(nproc)"
-
-      - name: Build .deb
-        working-directory: build
-        run: |
-          cpack -G DEB -V
-          # Distinguish from the Debian trixie deb of the same version.
-          for f in xygrib-*-Linux.deb; do
-            mv "$f" "${f%-Linux.deb}-Linux-ubuntu2404.deb"
-          done
-
-      - name: Build AppImage
-        run: |
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O /tmp/linuxdeploy
-          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage -O /tmp/linuxdeploy-plugin-qt
-          chmod +x /tmp/linuxdeploy /tmp/linuxdeploy-plugin-qt
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          export PATH="/tmp:$PATH"
-          ./packaging/appimage/build-appimage.sh build release-out
-
-      - name: Verify AppImage bundled libbz2
-        run: |
-          # A field crash inside BZ2_bzDecompressInit was not reproducible
-          # against a healthy bundle; make sure the bundle that ships is
-          # healthy: extract the AppImage and decompress through ITS libbz2.
-          mkdir -p /tmp/aiverify && cd /tmp/aiverify
-          APPIMAGE_EXTRACT_AND_RUN=1 "$GITHUB_WORKSPACE"/release-out/*.AppImage --appimage-extract > /dev/null
-          gcc -O1 "$GITHUB_WORKSPACE"/packaging/appimage/bz2probe.c -o bz2probe \
-              -Lsquashfs-root/usr/lib -lbz2 -I/usr/include
-          cp /etc/hostname /tmp/t.in && bzip2 -c /tmp/t.in > /tmp/t.bz2
-          LD_LIBRARY_PATH=squashfs-root/usr/lib ./bz2probe /tmp/t.bz2
-
-      - name: Smoke test AppImage
-        run: |
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          # The AppImage bundles the xcb platform plugin (as a desktop app
-          # should), so smoke-test it under a virtual X display rather than
-          # offscreen.
-          set +e
-          xvfb-run -a timeout 20 ./release-out/*.AppImage 2>smoke.log
-          rc=$?
-          set -e
-          [ "$rc" -eq 124 ] || [ "$rc" -eq 0 ]
-          ! grep -qE "Failed to load libssl|TLS initialization failed" smoke.log
-          # Qt's OpenSSL TLS backend dlopen()s libssl/libcrypto at runtime,
-          # so ldd-based deployment never sees the dependency. Assert the
-          # matched pair is bundled and the backend plugin is present: a
-          # missing or version-mismatched pair breaks every HTTPS request
-          # with "TLS initialization failed" (observed on Debian 13, whose
-          # system OpenSSL 3.5 clashed with the bundled libcrypto 3.0).
-          rm -rf smoke-extract && mkdir smoke-extract && cd smoke-extract
-          ../release-out/*.AppImage --appimage-extract > /dev/null
-          test -f squashfs-root/usr/plugins/tls/libqopensslbackend.so
-          test -f squashfs-root/usr/lib/libssl.so.3
-          test -f squashfs-root/usr/lib/libcrypto.so.3
-          # libssl must link against the bundled libcrypto (that is the
-          # matched pair the backend dlopens); libcrypto carries the version
-          # banner. (libssl itself has no "OpenSSL x.y.z" string - don't
-          # try to compare banners across the two.)
-          readelf -d squashfs-root/usr/lib/libssl.so.3 | grep -q "libcrypto.so.3"
-          strings squashfs-root/usr/lib/libcrypto.so.3 | grep -qE "^OpenSSL 3\."
-          cd ..
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux
-          path: |
-            build/*.deb
-            release-out/*.AppImage
-
-  # ------------------------------------------------------------------
-  # Debian trixie .deb (native build against Debian's own Qt6 stack,
-  # so dependency versions resolve on trixie instead of Ubuntu noble's)
-  # ------------------------------------------------------------------
-  linux-debian:
-    runs-on: ubuntu-24.04
-    container:
-      image: debian:trixie
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: |
-          apt-get update
-          apt-get install -y cmake ninja-build g++ dpkg-dev file xvfb \
-            libegl1 libgl1 \
-            qt6-base-dev qt6-tools-dev qt6-tools-dev-tools \
-            libproj-dev libnova-dev libopenjp2-7-dev libbz2-dev \
-            libaec-dev zlib1g-dev libpng-dev
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGNU_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/usr
-
-      - name: Build
-        run: cmake --build build -j"$(nproc)"
-
-      - name: Build .deb
-        working-directory: build
-        run: |
-          cpack -G DEB -V
-          # Distinguish from the Ubuntu 24.04 deb of the same version.
-          for f in xygrib-*-Linux.deb; do
-            mv "$f" "${f%-Linux.deb}-Linux-debian13.deb"
-          done
-
-      - name: Smoke test .deb
-        run: |
-          apt-get install -y ./build/xygrib-*-Linux-debian13.deb
-          set +e
-          xvfb-run -a timeout 15 /usr/bin/XyGrib 2>/dev/null
-          rc=$?
-          set -e
-          [ "$rc" -eq 124 ] || [ "$rc" -eq 0 ]
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: debian
-          path: build/*.deb
-
-  # ------------------------------------------------------------------
-  # Arch package (makepkg in the official archlinux container)
-  # ------------------------------------------------------------------
-  arch:
-    runs-on: ubuntu-24.04
-    container:
-      image: archlinux:latest
-    steps:
-      - name: Install toolchain
-        run: |
-          pacman -Syu --noconfirm base-devel cmake ninja qt6-base qt6-tools \
-            libnova proj openjpeg2 libaec bzip2 zlib libpng git sudo
-          useradd -m builder
-
-      - uses: actions/checkout@v4
-
-      - name: Build package
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            V="${GITHUB_REF_NAME#v}"
-            PV="${V//-/}"    # Arch pkgver forbids hyphens: 1.3.0-rc1 -> 1.3.0rc1
-            sed -i "s/^pkgver=.*/pkgver=$PV/" packaging/arch/PKGBUILD
-          fi
-          PV=$(grep '^pkgver=' packaging/arch/PKGBUILD | cut -d= -f2)
-          # Container jobs run as root, but the checkout is owned by the host
-          # runner user; git refuses to read it ("dubious ownership") unless
-          # whitelisted. The step shell has no pipefail, so a failed
-          # `git archive` would otherwise silently produce an empty tarball
-          # that makepkg extracts to nothing - verify it afterwards.
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          mkdir -p /tmp/src
-          cp packaging/arch/PKGBUILD /tmp/src/
-          git archive --prefix="xygrib-$PV/" HEAD | gzip > "/tmp/src/xygrib-$PV.tar.gz"
-          tar -tzf "/tmp/src/xygrib-$PV.tar.gz" > /dev/null
-          chown -R builder /tmp/src
-          su builder -c 'cd /tmp/src && makepkg --nocheck'
-          mkdir -p out
-          cp /tmp/src/*.pkg.tar.zst out/
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: arch
-          path: out/*.pkg.tar.zst
-
-  # ------------------------------------------------------------------
-  # Windows MSI (MSYS2 MinGW toolchain + Qt6, WiX 3)
+  # Windows, one portable .exe (MSYS2 MinGW toolchain + Qt6, NSIS)
   #
   # MSYS2 provides prebuilt x86_64 binaries for every dependency
   # (libnova, proj, openjpeg2, libpng, zlib, bzip2, libaec - the last
@@ -211,7 +26,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: msys2/setup-msys2@v2
         with:
@@ -231,10 +46,7 @@ jobs:
             mingw-w64-ucrt-x86_64-zlib
             mingw-w64-ucrt-x86_64-bzip2
             mingw-w64-ucrt-x86_64-libaec
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+            mingw-w64-ucrt-x86_64-nsis
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$MSYSTEM_PREFIX"
@@ -251,67 +63,60 @@ jobs:
       - name: Collect non-Qt runtime DLLs
         run: bash packaging/windows/collect_dlls.sh staging
 
-      # WiX source generation and the MSI build run on the host (pwsh):
-      # generate_wxs.py embeds absolute source paths into the .wxs, and
-      # candle/light are Windows binaries that cannot parse MSYS-style
-      # (/c/...) paths.
-      - name: Generate WiX source
-        shell: pwsh
+      - name: One file
         run: |
-          $V = "1.2.7"
-          if ("$env:GITHUB_REF" -like "refs/tags/v*") { $V = "$env:GITHUB_REF_NAME".Substring(1) }
-          python packaging\windows\generate_wxs.py staging XyGrib.wxs --version $V
+          makensis -V2 -INPUTCHARSET UTF8 -DSTAGING="$(cygpath -w "$PWD/staging")" \
+            -DICON="$(cygpath -w "$PWD/data/img/xyGrib_32.ico")" \
+            -DBUILD="$GITHUB_SHA" -DOUT="$(cygpath -w "$PWD/XyGrib-Windows.exe")" \
+            packaging/windows/portatile.nsi
 
-      - name: Download WiX 3
+      # Without the MSYS2 directories in the PATH, as on the computer of who
+      # downloads it: a DLL left out stops it here.
+      - name: Smoke test
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" -OutFile wix.zip
-          Expand-Archive wix.zip -DestinationPath wix
-
-      - name: Build MSI
-        shell: pwsh
-        run: |
-          .\wix\candle.exe -arch x64 XyGrib.wxs
-          # No -arch here: WiX 3 light has no such option (it would parse
-          # "x64" as an input file); the architecture comes from the .wixobj.
-          .\wix\light.exe XyGrib.wixobj -o XyGrib.msi
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Start-Process -FilePath .\XyGrib-Windows.exe
+          foreach ($i in 1..60) {
+            Start-Sleep 2
+            $p = Get-Process XyGrib -ErrorAction SilentlyContinue
+            if ($p) { break }
+          }
+          Start-Sleep 15
+          $p = Get-Process XyGrib -ErrorAction SilentlyContinue
+          if (-not $p) { throw "XyGrib does not start" }
+          "Window: '$($p.MainWindowTitle)', path: $($p.Path)"
+          if ($p.MainWindowTitle -match "(?i)error") { throw "XyGrib does not start" }
+          $p | Stop-Process
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: windows
-          path: XyGrib.msi
+          path: XyGrib-Windows.exe
 
   # ------------------------------------------------------------------
-  # Publish the GitHub release (tags only)
+  # Draft release (tags only): only the owner of the repository sees it,
+  # tries the program and then publishes it. The name of the file has no
+  # version: the link of the page (releases/latest/download/...) stays good.
   # ------------------------------------------------------------------
   release:
-    needs: [linux, linux-debian, arch, windows]
+    needs: windows
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      # gh resolves the target repo through git; without a checkout there is
-      # no .git and `gh release create` fails with "not a git repository".
-      - uses: actions/checkout@v4
+      # gh resolves the target repo through git.
+      - uses: actions/checkout@v6
 
-      - name: Download artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
-          path: dist
+          name: windows
 
-      - name: Show what we got
-        run: find dist -type f | sort
-
-      - name: Create prerelease
+      - name: Create the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # The artifacts keep their workspace-relative layout (e.g.
-          # dist/linux/build/*.deb, dist/linux/release-out/*.AppImage), so
-          # collect actual files - a plain glob would also match the
-          # intermediate directories and gh would try to upload those.
-          mapfile -t ASSETS < <(find dist -type f | sort)
-          gh release create "$GITHUB_REF_NAME" "${ASSETS[@]}" \
-            --title "$GITHUB_REF_NAME" \
-            --prerelease \
-            --generate-notes
+          gh release create "$GITHUB_REF_NAME" XyGrib-Windows.exe \
+            --title "XyGrib ${GITHUB_REF_NAME#v}" \
+            --draft \
+            --notes-file packaging/note-di-rilascio.md

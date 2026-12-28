@@ -1,8 +1,33 @@
-# XyGrib - Weather Forecast Visualization
-Fork of zyGrib-8.0.1, revived and maintained here on GitHub.
-Releases: https://github.com/tizbac/XyGrib/releases
+# XyGrib
 
-Changes in version 1.3.0 (release candidate)
+**Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source per
+preparare la navigazione a vela. Presentazione con immagini:
+**https://scratchycode.github.io/XyGrib/**
+
+![Rotta da Genova a Palma sul vento previsto](docs/immagini/rotta-mediterraneo.jpg)
+
+- **Windows 10 e 11**: scarica
+  [XyGrib-Windows.exe](https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Windows.exe)
+  e aprilo con un doppio clic. Non si installa nulla.
+- **Ubuntu 24.04 o più recente**: un solo comando nel terminale, che scarica, compila e installa.
+
+  ```
+  curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
+  ```
+- Altri sistemi: [INSTALL.md](INSTALL.md). Novità: [MODIFICHE.md](MODIFICHE.md).
+
+Non sostituisce le carte nautiche ufficiali, i bollettini e gli strumenti di bordo. I
+fondali e le velocità stimate sono indicativi.
+
+*In English: a free weather GRIB viewer for sailors, with direct downloads from the weather
+services, sea currents, depths and a route projection over the forecast wind.*
+
+Derived from [tizbac/XyGrib](https://github.com/tizbac/XyGrib),
+[opengribs/XyGrib](https://github.com/opengribs/XyGrib) and zyGrib 8.0.1. GNU GPL v3.
+
+## Changes
+
+Changes in version 1.4.0
 - Migrated to Qt 6 and C++17; Qt 5 is no longer supported.
 - The OpenGribs broker (grbsrv.opengribs.org) is dead and has been removed
   entirely. All GRIB downloads now go directly to upstream providers:
@@ -48,8 +73,8 @@ Changes in version 1.3.0 (release candidate)
 - The update check queries GitHub releases instead of the dead server.
 - Data files are located relative to the executable, so system packages,
   AppImages and portable installs all find them.
-- Tagged releases are built by GitHub Actions: .deb, Windows MSI, Arch
-  package and AppImage. Nothing is signed yet.
+- Windows: one .exe that needs no installation, built by GitHub Actions. Ubuntu:
+  one command. Nothing is signed yet.
 
 Changes in version 1.2.8
 - Chinese translation added. Thanks to 张 树奎

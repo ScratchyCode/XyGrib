@@ -2645,8 +2645,8 @@ Riprovare o interrompere il download?</translation>
         <translation>è disponibile per il download.</translation>
     </message>
     <message>
-        <source>Get it from the project releases page: &lt;a href=&quot;https://github.com/tizbac/XyGrib/releases&quot;&gt;github.com/tizbac/XyGrib/releases&lt;/a&gt;</source>
-        <translation>Scaricala dalla pagina delle versioni del progetto: &lt;a href=&quot;https://github.com/tizbac/XyGrib/releases&quot;&gt;github.com/tizbac/XyGrib/releases&lt;/a&gt;</translation>
+        <source>Get it from the project releases page: &lt;a href=&quot;https://github.com/ScratchyCode/XyGrib/releases&quot;&gt;github.com/ScratchyCode/XyGrib/releases&lt;/a&gt;</source>
+        <translation>Scaricala dalla pagina delle versioni del progetto: &lt;a href=&quot;https://github.com/ScratchyCode/XyGrib/releases&quot;&gt;github.com/ScratchyCode/XyGrib/releases&lt;/a&gt;</translation>
     </message>
 </context>
 <context>

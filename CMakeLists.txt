@@ -1,11 +1,11 @@
 cmake_minimum_required (VERSION 3.5)
 project (XyGrib)
 set(VERSION_MAJOR 1)
-set(VERSION_MINOR 3)
+set(VERSION_MINOR 4)
 set(VERSION_PATCH 0)
 
 set(XYGRIB_VERSION "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
-set(XYGRIB_VERSION_DATE "2019-07-19")
+set(XYGRIB_VERSION_DATE "2026-12-28")
 
 option(GNU_PACKAGE "Install into GNU standard directories" OFF)
 option(GEN_TRANSLATIONS "Generate translations" ON)
@@ -279,8 +279,8 @@ set(CPACK_PACKAGE_DESCRIPTION
 public servers of the weather services and draws them on a map: wind,
 pressure, precipitation, temperature and more, with tables and Skew-T
 diagrams for any point.")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/tizbac/XyGrib")
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Tiziano Bacocco <tizbac2@gmail.com>")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/ScratchyCode/XyGrib")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "ScratchyCode <ScratchyCode@users.noreply.github.com>")
 set(CPACK_DEBIAN_PACKAGE_SECTION "science")
 set(CPACK_STRIP_FILES ON)
 # Whatever the umask of who builds it.

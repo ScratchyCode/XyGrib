@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XyGrib: vento, correnti e rotta sulla stessa mappa</title>
+<meta name="description" content="Programma gratuito e open source per preparare la navigazione a vela: previsioni del vento, correnti marine, fondali e proiezione della rotta.">
+<meta property="og:title" content="XyGrib: vento, correnti e rotta sulla stessa mappa">
+<meta property="og:description" content="Programma gratuito e open source per preparare la navigazione a vela.">
+<meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-mediterraneo.jpg">
+<link rel="icon" href="immagini/icona.png">
+<style>
+:root { --carta:#f6f8f9; --foglio:#fff; --testo:#14242f; --tenue:#51646f; --linea:#d5dee3;
+        --rotta:#b8006f; --mare:#0d4b6e; --codice:#e9eff2; }
+@media (prefers-color-scheme: dark) {
+:root { --carta:#0e1a22; --foglio:#152530; --testo:#e6eef2; --tenue:#a2b4be; --linea:#2a3e4a;
+        --rotta:#ff6cbb; --mare:#8accec; --codice:#1d303c; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--carta); color:var(--testo); font:18px/1.6 system-ui,"Segoe UI",Roboto,sans-serif; }
+main, footer { max-width:1040px; margin:0 auto; padding:0 20px; }
+h1 { font-size:clamp(2rem,5.4vw,3.3rem); line-height:1.1; letter-spacing:-.02em; margin:0 0 .4em; text-wrap:balance; }
+h2 { font-size:1.65rem; line-height:1.2; margin:0 0 .6em; color:var(--mare); text-wrap:balance; }
+h3 { font-size:1.08rem; margin:0 0 .3em; }
+p { max-width:66ch; margin:0 0 1em; }
+a { color:var(--mare); }
+section { padding:44px 0; border-top:1px solid var(--linea); }
+.inizio { padding:60px 0 40px; border:0; }
+.inizio p { font-size:1.18rem; color:var(--tenue); }
+.inizio .nome { font-weight:700; color:var(--rotta); margin-bottom:.6em; font-size:1.05rem; }
+.azioni { display:flex; flex-wrap:wrap; gap:12px 22px; align-items:center; margin:26px 0 6px; }
+.bottone { background:var(--rotta); color:var(--foglio); font-weight:650; text-decoration:none; padding:13px 24px; border-radius:8px; }
+.bottone:hover { filter:brightness(1.12); }
+:focus-visible { outline:3px solid var(--mare); outline-offset:3px; }
+.inizio .nota { font-size:.95rem; color:var(--tenue); }
+figure { margin:30px 0 0; }
+img { max-width:100%; height:auto; display:block; border-radius:8px; border:1px solid var(--linea); }
+figcaption { font-size:.93rem; color:var(--tenue); margin-top:10px; max-width:75ch; }
+.cose { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:26px 40px; margin:0; }
+.cose p { margin:0; color:var(--tenue); font-size:1rem; }
+.comando { display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; margin:0 0 1em; }
+pre { flex:1 1 320px; min-width:0; margin:0; background:var(--codice); padding:13px 16px; border-radius:8px; overflow-x:auto; font:.88rem/1.5 ui-monospace,Consolas,monospace; }
+button { font:inherit; font-size:.95rem; padding:8px 18px; border-radius:8px; border:1px solid var(--linea); background:var(--foglio); color:var(--testo); cursor:pointer; }
+ul, ol { padding-left:1.25em; max-width:68ch; margin:0 0 1em; } li { margin-bottom:.5em; }
+.limiti { background:var(--foglio); border:1px solid var(--linea); border-radius:10px; padding:26px 28px 12px; }
+footer { padding:30px 20px 60px; border-top:1px solid var(--linea); font-size:.9rem; color:var(--tenue); }
+footer p { max-width:80ch; }
+</style>
+</head>
+<body>
+<main>
+
+<section class="inizio">
+  <p class="nome">XyGrib</p>
+  <h1>Vento, correnti e rotta sulla stessa mappa</h1>
+  <p>Un programma gratuito per preparare la navigazione a vela. Scarichi le previsioni
+  direttamente dai servizi meteo, disegni la rotta e vedi che vento troverai lungo la strada.</p>
+  <div class="azioni">
+    <a class="bottone" href="https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Windows.exe">Scarica per Windows</a>
+    <a href="#linux">Installa su Ubuntu</a>
+    <a href="https://github.com/ScratchyCode/XyGrib">Codice sorgente</a>
+  </div>
+  <p class="nota">Windows 10 e 11 a 64 bit. Un solo file, niente da installare.</p>
+  <figure>
+    <img src="immagini/rotta-mediterraneo.jpg" width="1004" height="916" alt="Mappa del vento nel Mediterraneo occidentale con la rotta da Genova a Palma di Maiorca, i waypoint con gli orari e il pannello con i dati della barca">
+    <figcaption>Da Genova a Palma con il vento di ICON-EU: in blu i tratti a motore, in arancione quelli con
+    il vento in prua o in poppa piena, in grigio tratteggiato quelli oltre la fine della previsione.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Cosa puoi fare</h2>
+  <div class="cose">
+    <div><h3>Proiettare la rotta</h3><p>A sola vela, a vela e motore o a velocità costante. Per ogni punto: orario, vento, andatura, velocità stimata.</p></div>
+    <div><h3>Scegliere tra molti modelli</h3><p>ICON-EU, ICON-2I per l'Italia, ECMWF, GFS, Arome e Arpege (con una chiave gratuita) e i modelli delle onde. Vedi prima quali corse sono pronte.</p></div>
+    <div><h3>Tenere conto della corrente</h3><p>Le correnti marine previste spostano la barca, oppure correggono la prua per restare in rotta.</p></div>
+    <div><h3>Vedere i fondali</h3><p>Profondità, isobate dai 50 metri in giù e segnalamenti, da accendere sopra o sotto il meteo.</p></div>
+    <div><h3>Navigare senza rete</h3><p>Quello che hai scaricato in porto resta sul computer e si consulta al largo.</p></div>
+    <div><h3>Adattarlo alla tua barca</h3><p>Lunghezza, tipo di carena e resa. Se nella realtà vai più piano, abbassi la resa e la stima ti segue.</p></div>
+  </div>
+  <figure>
+    <img loading="lazy" src="immagini/rotta-atlantico.jpg" width="1004" height="916" alt="Rotta da Lisbona alle Azzorre sul vento di ECMWF, con i fondali dell'Atlantico in trasparenza">
+    <figcaption>Da Lisbona alle Azzorre con ECMWF, correnti e fondali.</figcaption>
+  </figure>
+</section>
+
+<section id="installa">
+  <h2>Come si installa</h2>
+  <h3>Windows</h3>
+  <p><a href="https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Windows.exe">Scarica XyGrib-Windows.exe</a>
+  e aprilo con un doppio clic. La prima volta impiega qualche secondo in più.</p>
+  <p>Il file non ha una firma digitale a pagamento, quindi Windows può mostrare «PC protetto da Windows».
+  Se lo hai scaricato da questa pagina, premi «Ulteriori informazioni» e poi «Esegui comunque».</p>
+  <h3 id="linux">Ubuntu 24.04 o più recente</h3>
+  <p>Apri il terminale e incolla questo comando. Scarica il programma, lo compila e lo mette nel menu;
+  ti chiede la password per installarlo. Per aggiornarlo si ripete lo stesso comando.</p>
+  <div class="comando">
+    <pre id="comando">curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash</pre>
+    <button type="button" id="copia">Copia</button>
+  </div>
+</section>
+
+<section>
+  <h2>I primi cinque minuti</h2>
+  <ol>
+    <li>Apri «Mare», «Proiezione rotta», scegli «Da A a B» e indica partenza e destinazione con un clic sulla mappa.</li>
+    <li>Premi «Scarica il vento per questa rotta...»: area, modello e giorni sono già scelti.</li>
+    <li>Inserisci lunghezza e carena, poi scegli «Solo vela» oppure «Vela e motore».</li>
+    <li>Passa il mouse sulla rotta per leggere vento e andatura ora per ora.</li>
+  </ol>
+  <figure>
+    <img loading="lazy" src="immagini/disponibilita.jpg" width="1172" height="487" alt="Finestra Disponibilità con l'elenco dei modelli, le corse complete e l'orario previsto della prossima">
+    <figcaption>«Disponibilità» mostra quali corse di ogni modello sono complete, prima di scaricarle.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="limiti">
+    <h2>Cosa non fa</h2>
+    <ul>
+      <li>Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti di bordo.</li>
+      <li>I fondali sono indicativi: non usarli sotto costa, vicino agli scogli o in acque basse.</li>
+      <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca, e non considera le onde.</li>
+      <li>La rotta è una linea tra due punti: non evita terra e pericoli e non cerca il percorso migliore.</li>
+      <li>Una previsione resta una previsione: più è lontana nel tempo, meno è affidabile.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Provalo e raccontaci com'è andata</h2>
+  <p>Il confronto più utile è quello con una navigazione vera: che velocità stimava il programma e che
+  velocità hai fatto, con quale vento e quale barca. Scrivilo nelle
+  <a href="https://github.com/ScratchyCode/XyGrib/issues">segnalazioni su GitHub</a>, insieme ai problemi che trovi.</p>
+</section>
+
+</main>
+<footer>
+  <p>XyGrib è software libero con <a href="https://github.com/ScratchyCode/XyGrib/blob/master/LICENSE">licenza GNU GPL v3</a>,
+  senza alcuna garanzia. Questa versione è curata da ScratchyCode e deriva da
+  <a href="https://github.com/tizbac/XyGrib">XyGrib di tizbac</a>, da
+  <a href="https://github.com/opengribs/XyGrib">XyGrib di OpenGribs</a> e da zyGrib di Jacques Zaninetti.</p>
+  <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO, OpenSeaMap.
+  Questi enti non hanno partecipato al programma e non ne rispondono.</p>
+</footer>
+<script>
+document.getElementById ("copia").addEventListener ("click", async function () {
+    const testo = document.getElementById ("comando");
+    try {
+        await navigator.clipboard.writeText (testo.textContent);
+        this.textContent = "Copiato";
+    } catch (e) {               // senza permesso: almeno lo seleziona
+        getSelection ().selectAllChildren (testo);
+        this.textContent = "Premi Ctrl+C";
+    }
+    setTimeout (() => { this.textContent = "Copia"; }, 2500);
+});
+</script>
+</body>
+</html>

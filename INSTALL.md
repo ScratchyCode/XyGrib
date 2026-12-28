@@ -2,9 +2,10 @@
 
 This includes instructions to download sources and build XyGrib yourself.
 
-Pre-built binaries are published with every tagged release on GitHub:
-**.deb, AppImage, Arch package and Windows MSI** — see
-https://github.com/tizbac/XyGrib/releases
+- Windows: `XyGrib-Windows.exe`, one file that needs no installation, from
+  https://github.com/ScratchyCode/XyGrib/releases
+- Ubuntu 24.04 or later, one command that downloads, builds and installs it:
+  `curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash`
 
 ## Prerequisities
 
@@ -52,7 +53,7 @@ xvfb-run -s "-screen 0 1600x1000x24" ctest --output-on-failure
 
 - Get the source
 ```
-git clone https://github.com/opengribs/XyGrib.git
+git clone https://github.com/ScratchyCode/XyGrib.git
 ```
 - Build
 
@@ -75,11 +76,11 @@ mv build/src/XyGrib.app .
 
 - Get the source
 ```
-git clone https://github.com/opengribs/XyGrib.git
+git clone https://github.com/ScratchyCode/XyGrib.git
 ```
 - Build
 ```
-git clone https://github.com/opengribs/XyGrib.git
+git clone https://github.com/ScratchyCode/XyGrib.git
 mkdir build
 cd build
 cmake ..
@@ -100,11 +101,11 @@ dpkg-buildpackage -b
 
 - Get the source
 ```
-git clone https://github.com/opengribs/XyGrib.git
+git clone https://github.com/ScratchyCode/XyGrib.git
 ```
 - Build
 ```
-git clone https://github.com/opengribs/XyGrib.git
+git clone https://github.com/ScratchyCode/XyGrib.git
 mkdir build
 cd build
 cmake ..

@@ -6,7 +6,7 @@ making changes; it captures the non-obvious structure of the codebase.
 ## What this is
 
 XyGrib is a Qt6/C++17 GRIB file viewer and forecaster (a fork of zyGrib 8.0.1 /
-XyGrib 1.2.7). This fork (`tizbac/XyGrib`) has two defining changes versus upstream:
+XyGrib 1.2.7), derived from `tizbac/XyGrib`. It has two defining changes versus upstream:
 
 1. **Qt6 + C++17.** The tree was migrated off Qt5. Do not reintroduce Qt5-only APIs.
 2. **Direct download only.** The legacy OpenGribs broker (`grbsrv.opengribs.org`) is
@@ -16,9 +16,7 @@ XyGrib 1.2.7). This fork (`tizbac/XyGrib`) has two defining changes versus upstr
 
 ## Remotes & branches
 
-- `origin` → `https://github.com/jfarid27/XyGrib.git` (a fork; not the push target)
-- `tizbac` → `git@github.com:tizbac/XyGrib.git` (**the working remote**; `master` tracks it)
-- Work happens on `master`. Push with `git push tizbac master`.
+- `https://github.com/ScratchyCode/XyGrib`, branch `master`.
 
 ## Building
 
@@ -447,30 +445,20 @@ no message is shown.
 
 - `.github/workflows/ci.yml` — compile + offscreen smoke test on push/PR
   (ubuntu-24.04, Qt6 from apt).
-- `.github/workflows/release.yml` — on `v*` tags, builds and publishes a
-  GitHub **prerelease** via `gh`:
-  - **.deb**: CPack (`cpack -G DEB`) from a `GNU_PACKAGE=ON` build installed
-    under `/usr`; dpkg-shlibdeps fills in the dependencies. Built twice —
-    on ubuntu-24.04 (`...-Linux-ubuntu2404.deb`) and in a `debian:trixie`
-    container (`...-Linux-debian13.deb`) — so dependency versions resolve
-    natively on both distros.
-  - **AppImage**: `packaging/appimage/build-appimage.sh` (linuxdeploy +
-    linuxdeploy-plugin-qt; the script points `QMAKE` at qmake6 on multi-Qt
-    hosts). It also bundles a matched `libssl.so.3`/`libcrypto.so.3` pair:
-    Qt's OpenSSL backend dlopen()s them at runtime, so ldd-based deployment
-    never sees the dependency, and a system libssl of a different OpenSSL
-    version then breaks TLS ("TLS initialization failed" on every download).
-  - **Arch package**: `packaging/arch/PKGBUILD` via makepkg in an
-    archlinux container.
-  - **Windows MSI**: MSYS2 **UCRT64** (MinGW GCC + Qt6 + every dependency
-    from pacman; the MINGW64 flavor is deprecated and its sync DB no longer
-    carries libnova/proj/libaec/qt6-tools). `windeployqt` deploys Qt, then
-    `packaging/windows/collect_dlls.sh` walks the PE import tables and
-    copies the transitive non-Qt DLLs (PROJ drags in curl/sqlite/tiff/...).
-    WiX 3 then runs on the host (pwsh): `packaging/windows/generate_wxs.py`
-    renders the .wxs from the staged files — Product/Upgrade GUIDs are fixed
-    constants, keep them stable. Plain MSVC is not an option: there is no
-    x64 libnova for it (no vcpkg port either).
+- `.github/workflows/release.yml` — on `v*` tags builds the Windows program and puts it
+  in a **draft** release: try it, then publish it by hand. Its text is
+  `packaging/note-di-rilascio.md`; the link in `docs/index.html` needs the name of the file
+  to stay `XyGrib-Windows.exe`.
+  - MSYS2 **UCRT64** (MinGW GCC + Qt6 + every dependency from pacman). `windeployqt`
+    deploys Qt, then `packaging/windows/collect_dlls.sh` walks the PE import tables and
+    copies the transitive non-Qt DLLs (PROJ drags in curl/sqlite/tiff/...). Plain MSVC
+    is not an option: there is no x64 libnova for it.
+  - `packaging/windows/portatile.nsi` (NSIS) makes one .exe of all that. It unpacks itself
+    in `%LOCALAPPDATA%\XyGrib-portatile` the first time and when the build is another one;
+    that directory is deleted by every update, so nothing of the user may go there.
+- `installa.sh` — the one-line install for Ubuntu: downloads `master` and runs
+  `installa-ubuntu.sh`. What is pushed to `master` is what people install.
+- `packaging/appimage` and `packaging/arch` still work, but nothing runs them by itself.
 - The old Qt5-era installer machinery (`linux-create-installer.sh`,
   `*-deploy-and-installer.sh`, `mac-*`, `appveyor.yml`, `.travis.yml`,
   `linux_build_appimage.sh`) is stale relic; `debian/` is kept for
@@ -495,7 +483,7 @@ no message is shown.
 
 - `main.cpp` sets organization `openGribs` / domain `opengribs.org`; changing it moves
   users' settings INI path. Leave it alone unless intentional.
-- The update check now hits `api.github.com/repos/tizbac/XyGrib/releases/latest`
+- The update check now hits `api.github.com/repos/ScratchyCode/XyGrib/releases/latest`
   (pre-release suffixes stripped). It runs at startup; failures are swallowed.
 - `data/img/Thumbs.db` and `src/GUI/GribLoadDialog.ui` (unreferenced) are checked in but
   dead.

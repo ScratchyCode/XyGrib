@@ -1,5 +1,15 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Installazione, versione 1.4.0
+- **Windows**: `XyGrib-Windows.exe`, un solo file che si apre con un doppio clic. Non si
+  installa e non chiede permessi di amministratore. La prima volta si prepara in
+  `%LOCALAPPDATA%\XyGrib-portatile`; impostazioni e previsioni stanno altrove.
+- **Ubuntu**: `installa.sh` scarica, compila e installa con un solo comando, che serve
+  anche per aggiornare.
+- Il controllo degli aggiornamenti guarda le versioni di ScratchyCode/XyGrib.
+- "Informazioni su XyGrib" riporta la data della versione e l'indirizzo giusti.
+- Pagina di presentazione in `docs/`, pubblicata con GitHub Pages.
+
 ## Velocità della barca: vela, motore, tipo di carena
 Nel pannello "Proiezione rotta":
 

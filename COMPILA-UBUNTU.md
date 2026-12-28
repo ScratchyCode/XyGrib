@@ -2,9 +2,19 @@
 
 Serve Ubuntu 24.04 o più recente. Provato su 24.04 e 26.04 (64 bit).
 
-## In un colpo solo
+## Con un solo comando
 
-Estrai lo ZIP, apri un terminale nella cartella `XyGrib` e scrivi:
+Apri il terminale e scrivi:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
+```
+
+Scarica l'ultima versione, la compila e la installa. Lo stesso comando la aggiorna.
+
+## Dallo ZIP
+
+Estrai lo ZIP, apri un terminale nella cartella `XyGrib-master` e scrivi:
 
 ```
 bash installa-ubuntu.sh
@@ -29,7 +39,7 @@ cmake -S . -B build-deb -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DGNU_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build-deb
 (cd build-deb && cpack -G DEB)
-sudo apt install ./build-deb/xygrib-1.3.0-Linux.deb
+sudo apt install ./build-deb/xygrib-1.4.0-Linux.deb
 ```
 
 ## Rimuovere XyGrib

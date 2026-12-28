@@ -34,7 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 
 //-------------------------------------------------------------------------------
-// Where the pack is hosted: our own release, so the download does not
+// Where the pack is hosted: a release on GitHub, so the download does not
 // depend on a third-party file server staying online.
 static const char *kMapDataUrl =
         "https://github.com/tizbac/XyGrib/releases/download/"

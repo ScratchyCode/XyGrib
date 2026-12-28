@@ -1600,7 +1600,7 @@ void MainWindow::slotHelp_APropos()
             tr("Version : ")+Version::getVersion()
                     +"      "+Version::getDate()
             +"\n"+ tr("Licence : GNU GPL v3")
-            +"\n"+ tr("https://OpenGribs.org")
+            +"\n"+ "https://github.com/ScratchyCode/XyGrib"
         );
 }
 //-------------------------------------------------
@@ -2518,7 +2518,7 @@ void MainWindow::slotCheckForUpdates()
 {
     // Releases are published on GitHub; the old OpenGribs broker is gone.
     QNetworkRequest request = Util::makeNetworkRequest (
-            "https://api.github.com/repos/tizbac/XyGrib/releases/latest");
+            "https://api.github.com/repos/ScratchyCode/XyGrib/releases/latest");
     request.setRawHeader ("Accept", "application/vnd.github+json");
     reply = networkManager->get(request);
     connect (reply, SIGNAL(errorOccurred(QNetworkReply::NetworkError)),
@@ -2626,8 +2626,8 @@ void MainWindow::slotFinished()
         mbox.setText(tr("A new version")+": "+newVer+" "
                      +tr("is available for download.")+"<br>"
                      +tr("Get it from the project releases page: "
-                         "<a href=\"https://github.com/tizbac/XyGrib/releases\">"
-                         "github.com/tizbac/XyGrib/releases</a>"));
+                         "<a href=\"https://github.com/ScratchyCode/XyGrib/releases\">"
+                         "github.com/ScratchyCode/XyGrib/releases</a>"));
         mbox.exec();
 
     }
