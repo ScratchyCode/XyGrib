@@ -255,9 +255,13 @@ QGroupBox *RoutePanel::createBoatBox ()
     form->addRow (tr ("Length:"), row ({sbLength, cbLength}));
 
     cbHull = new QComboBox;
-    cbHull->addItem (tr ("Cruising"),    int (SailRoute::HULL_CRUISING));
-    cbHull->addItem (tr ("Standard"),    int (SailRoute::HULL_STANDARD));
-    cbHull->addItem (tr ("Performance"), int (SailRoute::HULL_FAST));
+    cbHull->addItem (tr ("Cruising"),                 int (SailRoute::HULL_CRUISING));
+    cbHull->addItem (tr ("Standard (cruiser-racer)"), int (SailRoute::HULL_STANDARD));
+    cbHull->addItem (tr ("Performance (racing)"),     int (SailRoute::HULL_FAST));
+    cbHull->addItem (tr ("Light racer (planing)"),    int (SailRoute::HULL_PLANING));
+    cbHull->setToolTip (tr ("A heavy hull is held back by its own wave and goes little beyond the "
+                            "hull speed. A light one with a flat stern planes, and leaves it far "
+                            "behind in a fresh wind."));
     form->addRow (tr ("Hull:"), cbHull);
 
     lbHullSpeed = new QLabel;
@@ -265,9 +269,18 @@ QGroupBox *RoutePanel::createBoatBox ()
                                  "cruising hull, x 1.1 for a performance one"));
     form->addRow (tr ("Hull speed:"), lbHullSpeed);
 
+    sbEfficiency = new QSpinBox;
+    sbEfficiency->setRange (50, 110);
+    sbEfficiency->setSingleStep (5);
+    sbEfficiency->setSuffix (" %");
+    sbEfficiency->setToolTip (tr ("Of the speeds under sail. 100 % is a racing crew on a flat sea "
+                                  "with a clean hull. Lower it if the real boat is slower."));
+    form->addRow (tr ("Efficiency:"), sbEfficiency);
+
     connect (sbLength, &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
     connect (cbLength, &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
     connect (cbHull,   &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
+    connect (sbEfficiency, &QSpinBox::valueChanged, this, &RoutePanel::changed);
     return box;
 }
 
@@ -307,8 +320,10 @@ QGroupBox *RoutePanel::createRouteBox ()
     form->addRow (lay);
 
     cbMode = new QComboBox;
-    cbMode->addItem (tr ("Heading and duration (rhumb line)"));
-    cbMode->addItem (tr ("From A to B (great circle)"));
+    cbMode->addItem (tr ("Heading and duration"));
+    cbMode->addItem (tr ("From A to B"));
+    cbMode->setToolTip (tr ("Heading and duration: dead reckoning, where the boat is after some hours.\n"
+                            "From A to B: the two places are fixed, the times are calculated."));
     form->addRow (cbMode);
 
     //-------------------- by heading
@@ -330,25 +345,44 @@ QGroupBox *RoutePanel::createRouteBox ()
     fields = formLayout (toDestination);
     fields->setContentsMargins (0, 0, 0, 0);
     addPlace (fields, tr ("Destination:"), sbToLat, sbToLon, btPickTo);
-    chkRhumbLine = new QCheckBox (tr ("Show the rhumb line too"));
-    chkRhumbLine->setToolTip (tr ("Dashed, to compare it with the great circle"));
-    fields->addRow (chkRhumbLine);
+    cbPath = new QComboBox;
+    cbPath->addItem (tr ("Great circle (shortest)"),        int (Plan::GREAT_CIRCLE));
+    cbPath->addItem (tr ("Rhumb line (constant heading)"),  int (Plan::RHUMB_LINE));
+    cbPath->setToolTip (tr ("Nearly the same in the Mediterranean, different in the ocean"));
+    chkOtherPath = new QCheckBox (tr ("Show the other line too"));
+    chkOtherPath->setToolTip (tr ("Dashed, to compare the great circle and the rhumb line"));
+    fields->addRow (cbPath);
+    fields->addRow (chkOtherPath);
     modeFields = new QStackedWidget;
     modeFields->addWidget (byHeading);
     modeFields->addWidget (toDestination);
     form->addRow (modeFields);
 
-    sbSpeed = new QDoubleSpinBox;
-    sbSpeed->setRange (0.1, 60);
-    sbSpeed->setDecimals (1);
-    sbSpeed->setSingleStep (0.1);
-    sbSpeed->setSuffix (" kt");
-    form->addRow (tr ("Speed:"), sbSpeed);
-    chkSpeedFromWind = new QCheckBox (tr ("Estimate it from the forecast wind"));
-    chkSpeedFromWind->setToolTip (tr ("From the hull speed, the wind and its angle. Against the wind, "
-                                      "the speed made good by tacking. Where the file has no wind, "
-                                      "the speed above."));
-    form->addRow (chkSpeedFromWind);
+    cbPropulsion = new QComboBox;
+    cbPropulsion->addItem (tr ("Sails only"),       int (Plan::SAIL));
+    cbPropulsion->addItem (tr ("Sails and engine"), int (Plan::SAIL_AND_ENGINE));
+    cbPropulsion->addItem (tr ("Constant speed"),   int (Plan::CONSTANT_SPEED));
+    cbPropulsion->setToolTip (tr ("Sails: the speed comes from the forecast wind, its angle and the "
+                                  "boat; without wind the boat stops. Against the wind it is the speed "
+                                  "made good by tacking.\n"
+                                  "Constant speed: always the same, whatever the wind."));
+    form->addRow (tr ("Propulsion:"), cbPropulsion);
+    const auto newSpeedBox = [] (double lowest) {
+        auto *box = new QDoubleSpinBox;
+        box->setRange (lowest, 60);
+        box->setDecimals (1);
+        box->setSingleStep (0.1);
+        box->setSuffix (" kt");
+        return box;
+    };
+    lbSpeed = new QLabel;
+    sbSpeed = newSpeedBox (0.1);
+    sbSpeed->setObjectName ("speed");
+    form->addRow (lbSpeed, sbSpeed);
+    sbEngineBelow = newSpeedBox (0);
+    sbEngineBelow->setObjectName ("engineBelow");
+    sbEngineBelow->setToolTip (tr ("The engine is used where the sails would give less than this speed"));
+    form->addRow (tr ("Engine below:"), sbEngineBelow);
     chkCurrent = new QCheckBox (tr ("Take the sea current into account"));
     chkCurrent->setToolTip (tr ("When the open file has currents: with a constant heading they carry the "
                                 "boat away, from A to B the heading is corrected."));
@@ -411,8 +445,11 @@ QGroupBox *RoutePanel::createRouteBox ()
     connect (sbHeading,   &QSpinBox::valueChanged, this, &RoutePanel::changed);
     connect (sbHours,     &QSpinBox::valueChanged, this, &RoutePanel::changed);
     connect (sbWaypoints, &QSpinBox::valueChanged, this, &RoutePanel::changed);
-    connect (sbSpeed,     &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
-    for (QCheckBox *chk : {chkRhumbLine, chkSpeedFromWind, chkCurrent})
+    for (QDoubleSpinBox *sb : {sbSpeed, sbEngineBelow})
+        connect (sb, &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
+    for (QComboBox *combo : {cbPath, cbPropulsion})
+        connect (combo, &QComboBox::currentIndexChanged, this, &RoutePanel::changed);
+    for (QCheckBox *chk : {chkOtherPath, chkCurrent})
         connect (chk, &QCheckBox::toggled, this, &RoutePanel::changed);
     connect (btClear, &QPushButton::clicked, this, &RoutePanel::clearRoute);
     return box;
@@ -485,12 +522,15 @@ void RoutePanel::readSettings ()
     sbLength->setValue (setting ("boatLength", 11).toDouble ());
     cbLength->setCurrentIndex (setting ("boatLengthIsWaterline", false).toBool () ? 1 : 0);
     choose (cbHull, setting ("hull", int (SailRoute::HULL_CRUISING)));
+    sbEfficiency->setValue (setting ("efficiency", 90).toInt ());
     cbMode->setCurrentIndex (setting ("toDestination", false).toBool () ? 1 : 0);
     sbHeading->setValue (setting ("heading", 90).toInt ());
     sbHours->setValue (setting ("hours", 12).toInt ());
     sbSpeed->setValue (setting ("speed", 5).toDouble ());
-    chkSpeedFromWind->setChecked (setting ("speedFromWind", false).toBool ());
-    chkRhumbLine->setChecked (setting ("compareRhumbLine", false).toBool ());
+    choose (cbPropulsion, setting ("propulsion", int (Plan::SAIL)));
+    sbEngineBelow->setValue (setting ("engineBelow", 3).toDouble ());
+    choose (cbPath, setting ("path", int (Plan::GREAT_CIRCLE)));
+    chkOtherPath->setChecked (setting ("compareRhumbLine", false).toBool ());
     chkCurrent->setChecked (setting ("useCurrent", true).toBool ());
     choose (cbStep, setting ("step", 60));
     choose (cbWaypoints, setting ("waypoints", int (Plan::BY_LEGS)));
@@ -510,12 +550,15 @@ void RoutePanel::saveSettings () const
         { "route_boatLength", sbLength->value () },
         { "route_boatLengthIsWaterline", cbLength->currentIndex () == 1 },
         { "route_hull", cbHull->currentData () },
+        { "route_efficiency", sbEfficiency->value () },
         { "route_toDestination", cbMode->currentIndex () == 1 },
         { "route_heading", sbHeading->value () },
         { "route_hours", sbHours->value () },
         { "route_speed", sbSpeed->value () },
-        { "route_speedFromWind", chkSpeedFromWind->isChecked () },
-        { "route_compareRhumbLine", chkRhumbLine->isChecked () },
+        { "route_propulsion", cbPropulsion->currentData () },
+        { "route_engineBelow", sbEngineBelow->value () },
+        { "route_path", cbPath->currentData () },
+        { "route_compareRhumbLine", chkOtherPath->isChecked () },
         { "route_useCurrent", chkCurrent->isChecked () },
         { "route_step", cbStep->currentData () },
         { "route_waypoints", cbWaypoints->currentData () },
@@ -636,17 +679,50 @@ Plan::Mode RoutePanel::mode () const
 {
     return cbMode->currentIndex () == 1 ? Plan::TO_DESTINATION : Plan::BY_HEADING;
 }
-double RoutePanel::hullSpeed () const
+Plan::Path RoutePanel::path () const
 {
-    const double length = cbLength->currentIndex () == 1
-                    ? sbLength->value () : SailRoute::waterlineLength (sbLength->value ());
-    return SailRoute::hullSpeed (length, SailRoute::hullFactor (
-                            SailRoute::HullProfile (cbHull->currentData ().toInt ())));
+    return Plan::Path (cbPath->currentData ().toInt ());
 }
+Plan::Propulsion RoutePanel::propulsion () const
+{
+    return Plan::Propulsion (cbPropulsion->currentData ().toInt ());
+}
+SailRoute::HullProfile RoutePanel::hull () const
+{
+    return SailRoute::HullProfile (cbHull->currentData ().toInt ());
+}
+double RoutePanel::waterlineLength () const
+{
+    return cbLength->currentIndex () == 1 ? sbLength->value ()
+                                          : SailRoute::waterlineLength (sbLength->value ());
+}
+SailRoute::RoughBoat RoutePanel::boat () const
+{
+    return SailRoute::RoughBoat (waterlineLength (), hull (), sbEfficiency->value () / 100.0);
+}
+
+//---------------------------------------------------------------------------
 void RoutePanel::updateFields ()
 {
     modeFields->setCurrentIndex (cbMode->currentIndex ());
-    lbHullSpeed->setText ("<b>" + number (hullSpeed ()) + " kt</b>");
+    lbHullSpeed->setText ("<b>" + number (SailRoute::hullSpeed (waterlineLength (),
+                                            SailRoute::hullFactor (hull ()))) + " kt</b>");
+    switch (propulsion ()) {
+        case Plan::SAIL:
+            lbSpeed->setText (tr ("Without forecast:"));
+            sbSpeed->setToolTip (tr ("Speed where the file has no wind, for example after "
+                                     "the end of the forecast"));
+            break;
+        case Plan::SAIL_AND_ENGINE:
+            lbSpeed->setText (tr ("With the engine:"));
+            sbSpeed->setToolTip (tr ("Speed with the engine, and where the file has no wind"));
+            break;
+        case Plan::CONSTANT_SPEED:
+            lbSpeed->setText (tr ("Speed:"));
+            sbSpeed->setToolTip (QString ());
+            break;
+    }
+    sbEngineBelow->setEnabled (propulsion () == Plan::SAIL_AND_ENGINE);
     sbWaypoints->setEnabled (cbWaypoints->currentData ().toInt () != Plan::NO_WAYPOINTS);
     btClear->setEnabled (hasFrom || hasTo);
 }
@@ -663,8 +739,10 @@ Plan RoutePanel::plan () const
     p.hours = sbHours->value ();
     p.to.lon = sbToLon->value ();
     p.to.lat = sbToLat->value ();
+    p.path = path ();
+    p.propulsion = propulsion ();
     p.speed = sbSpeed->value ();
-    p.speedFromWind = chkSpeedFromWind->isChecked ();
+    p.engineBelow = sbEngineBelow->value ();
     p.stepMinutes = cbStep->currentData ().toInt ();
     p.waypoints = Plan::Waypoints (cbWaypoints->currentData ().toInt ());
     p.waypointValue = sbWaypoints->value ();
@@ -689,7 +767,7 @@ void RoutePanel::updateRoute ()
 
     // Nothing stays on the map once the panel is closed.
     if (! isHidden () && hasFrom && (hasTo || mode () == Plan::BY_HEADING)) {
-        const SailRoute::RoughBoat boat (hullSpeed ());
+        const SailRoute::RoughBoat boat = this->boat ();
         const SailRoute::Sampler noCurrent;
         const Plan p = plan ();
         route = SailRoute::compute (p, boat, wind, drifting ? current : noCurrent);
@@ -699,8 +777,8 @@ void RoutePanel::updateRoute ()
             if (drifting && route.driftMiles > 0.05)
                 comparison = SailRoute::compute (other, boat, wind, noCurrent);
         }
-        else if (chkRhumbLine->isChecked ()) {
-            other.path = Plan::RHUMB_LINE;
+        else if (chkOtherPath->isChecked ()) {
+            other.path = p.path == Plan::RHUMB_LINE ? Plan::GREAT_CIRCLE : Plan::RHUMB_LINE;
             comparison = SailRoute::compute (other, boat, wind, drifting ? current : noCurrent);
         }
         updateMarks ();
@@ -749,9 +827,12 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     lines << tr ("<b>%1 NM</b> in <b>%2</b>").arg (number (route.miles), durationText (route.hours));
     lines << (toDestination && route.end == Route::COMPLETE ? tr ("Arrival:") : tr ("End:"))
                 + " " + utcAndLocal (end.time);
-    if (toDestination)
-        lines << tr ("Heading from %1 to %2").arg (angleText (route.track.front ().heading),
-                                                   angleText (end.heading));
+    if (toDestination) {
+        const QString first = angleText (route.track.front ().heading);
+        const QString last  = angleText (end.heading);
+        lines << (first == last ? tr ("Heading %1").arg (first)
+                                : tr ("Heading from %1 to %2").arg (first, last));
+    }
     else
         lines << tr ("Position: %1").arg (positionText (end.position));
 
@@ -764,36 +845,49 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
         weakest = std::min (weakest, p.wind.speed ());
         strongest = std::max (strongest, p.wind.speed ());
         if (i + 1 < route.track.size () && (p.sail == SailRoute::SAIL_NO_GO
-                                            || p.sail == SailRoute::SAIL_DEAD_RUN))
+                                            || p.sail == SailRoute::SAIL_DEAD_RUN)
+                                          && ! p.engine)
             inefficientHours += route.track [i+1].hours - p.hours;
     }
     if (weakest <= strongest)
         lines << tr ("Wind between %1 and %2 kt").arg (number (weakest, 0), number (strongest, 0));
-    if (hasWind && ! chkSpeedFromWind->isChecked () && route.hoursWithoutWind == 0) {
+    if (hasWind && propulsion () == Plan::SAIL_AND_ENGINE)
+        lines << (route.hoursOfEngine > 0.01
+                    ? tr ("Engine: <b>%1</b> (blue on the map)").arg (durationText (route.hoursOfEngine))
+                    : tr ("Engine: not needed"));
+    if (hasWind && propulsion () != Plan::SAIL && route.hoursWithoutWind == 0) {
         Plan sailing = plan ();
-        sailing.speedFromWind = true;
+        sailing.propulsion = Plan::SAIL;
         sailing.waypoints = Plan::NO_WAYPOINTS;
-        const Route r = SailRoute::compute (sailing, SailRoute::RoughBoat (hullSpeed ()),
+        const Route r = SailRoute::compute (sailing, boat (),
                                 RouteWeather::wind (plotter->getReader ()),
                                 hasCurrent ? RouteWeather::current (plotter->getReader ())
                                            : SailRoute::Sampler ());
         if (r.end == Route::COMPLETE && r.hoursWithoutWind == 0 && r.hours > 0)
             lines << (toDestination
-                ? tr ("With the speed estimated from the wind: %1, %2 kt on average")
+                ? tr ("With the sails only: %1, %2 kt on average")
                         .arg (durationText (r.hours))
-                : tr ("With the speed estimated from the wind: %1 NM, %2 kt on average")
+                : tr ("With the sails only: %1 NM, %2 kt on average")
                         .arg (number (r.miles)))
                     .arg (number (r.miles / r.hours));
+        else if (r.end == Route::STOPPED)
+            lines << tr ("With the sails only: stopped by the calm after %1 NM").arg (number (r.miles));
     }
-    if (! comparison.empty () && toDestination && comparison.end == Route::COMPLETE)
-        lines << tr ("Rhumb line (dashed): %1 NM, heading %2, %3")
-                    .arg (number (comparison.miles), angleText (comparison.track.front ().course),
-                          durationText (comparison.hours));
+    if (! comparison.empty () && toDestination && comparison.end == Route::COMPLETE) {
+        const QString miles = number (comparison.miles), time = durationText (comparison.hours);
+        const QString first = angleText (comparison.track.front ().course);
+        lines << (path () == Plan::GREAT_CIRCLE
+                    ? tr ("Rhumb line (dashed): %1 NM, course %2, %3").arg (miles, first, time)
+                    : tr ("Great circle (dashed): %1 NM, course from %2 to %3, %4")
+                            .arg (miles, first, angleText (comparison.track.back ().course), time));
+    }
 
     if (hasCurrent) {
         double correction = 0;
+        // (hardly moving, the boat would only seem to turn against the current)
         for (const Point &p : route.track)
-            correction = std::max (correction, std::fabs (SailRoute::normalized180 (
+            if (p.speed >= SailRoute::becalmedSpeed)
+                correction = std::max (correction, std::fabs (SailRoute::normalized180 (
                                                             p.heading - p.course)));
         if (! toDestination)
             lines << tr ("Current: carries the boat %1 NM towards %2 (dashed: without current)")
@@ -813,9 +907,18 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     if (inefficientHours > 0.01)
         notes << tr ("%1 with the wind ahead or right behind (orange on the map).")
                     .arg (durationText (inefficientHours));
+    if (route.hoursBecalmed > 0.01)
+        notes << tr ("Becalmed, slower than %1 kt, for %2.")
+                    .arg (number (SailRoute::becalmedSpeed, 0), durationText (route.hoursBecalmed));
+    // Where the wind is not known
+    const QString speedThere = propulsion () == Plan::CONSTANT_SPEED ? QString ()
+                : " " + tr ("There the speed is the one written, %1 kt.").arg (number (sbSpeed->value ()));
     time_t first = 0, last = 0;
     if (! hasWind)
-        notes << tr ("Open a file with the wind to see its angles and the estimated speeds.");
+        notes << (propulsion () == Plan::CONSTANT_SPEED
+                ? tr ("Open a file with the wind to see its angles and the estimated speeds.")
+                : tr ("Open a file with the wind: without it the speed is the one written, %1 kt.")
+                        .arg (number (sbSpeed->value ())));
     else if (route.hoursWithoutWind > 0.01
              && RouteWeather::windPeriod (plotter->getReader (), &first, &last)) {
         QString note = tr ("The file has no wind for %1 of the route (grey on the map).")
@@ -824,7 +927,7 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
             note += " " + tr ("Its forecast ends on %1.").arg (Util::formatDateTimeShort (last));
         else if (departure < first)
             note += " " + tr ("Its forecast starts on %1.").arg (Util::formatDateTimeShort (first));
-        notes << note;
+        notes << note + speedThere;
     }
     for (const QString &note : notes)
         lines << "• " + note;
@@ -944,7 +1047,9 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
 
     const bool hasCurrent = p.current.known && p.current.speed () > 0.005;
     QString speed = tr ("Heading %1, speed %2 kt").arg (angleText (p.heading), number (p.speed));
-    if (p.zigzag)
+    if (p.engine)
+        speed += " " + tr ("with the engine");
+    else if (p.zigzag)
         speed += p.twa < 90 ? " " + tr ("made good by tacking") : " " + tr ("made good by gybing");
     if (p.wind.known) {
         lines << tr ("Wind: %1 at %2 kt").arg (angleText (p.wind.from ()), number (p.wind.speed ()));

@@ -4403,14 +4403,6 @@ Procedere ?</translation>
         <translation>Crociera</translation>
     </message>
     <message>
-        <source>Standard</source>
-        <translation>Standard</translation>
-    </message>
-    <message>
-        <source>Performance</source>
-        <translation>Performante</translation>
-    </message>
-    <message>
         <source>Hull:</source>
         <translation>Carena:</translation>
     </message>
@@ -4451,14 +4443,6 @@ Procedere ?</translation>
         <translation>Ora:</translation>
     </message>
     <message>
-        <source>Heading and duration (rhumb line)</source>
-        <translation>Prua e durata (Lossodromica)</translation>
-    </message>
-    <message>
-        <source>From A to B (great circle)</source>
-        <translation>Da A a B (Ortodromica)</translation>
-    </message>
-    <message>
         <source>True heading</source>
         <translation>Prua vera</translation>
     </message>
@@ -4475,24 +4459,8 @@ Procedere ?</translation>
         <translation>Destinazione:</translation>
     </message>
     <message>
-        <source>Show the rhumb line too</source>
-        <translation>Mostra anche la lossodromica</translation>
-    </message>
-    <message>
-        <source>Dashed, to compare it with the great circle</source>
-        <translation>Tratteggiata, per confrontarla con l&apos;ortodromica</translation>
-    </message>
-    <message>
         <source>Speed:</source>
         <translation>Velocità:</translation>
-    </message>
-    <message>
-        <source>Estimate it from the forecast wind</source>
-        <translation>Stimala dal vento previsto</translation>
-    </message>
-    <message>
-        <source>From the hull speed, the wind and its angle. Against the wind, the speed made good by tacking. Where the file has no wind, the speed above.</source>
-        <translation>Dalla velocità critica, dal vento e dal suo angolo. Controvento, quella utile bordeggiando. Dove il file non ha vento, la velocità qui sopra.</translation>
     </message>
     <message>
         <source>Take the sea current into account</source>
@@ -4643,18 +4611,6 @@ Procedere ?</translation>
         <translation>Vento tra %1 e %2 kt</translation>
     </message>
     <message>
-        <source>With the speed estimated from the wind: %1, %2 kt on average</source>
-        <translation>Con la velocità stimata dal vento: %1, in media %2 kt</translation>
-    </message>
-    <message>
-        <source>With the speed estimated from the wind: %1 NM, %2 kt on average</source>
-        <translation>Con la velocità stimata dal vento: %1 NM, in media %2 kt</translation>
-    </message>
-    <message>
-        <source>Rhumb line (dashed): %1 NM, heading %2, %3</source>
-        <translation>Lossodromica (tratteggiata): %1 NM, prua %2, %3</translation>
-    </message>
-    <message>
         <source>Current: carries the boat %1 NM towards %2 (dashed: without current)</source>
         <translation>Corrente: porta la barca %1 NM verso %2 (tratteggiata: senza corrente)</translation>
     </message>
@@ -4777,6 +4733,158 @@ Procedere ?</translation>
     <message>
         <source>gybing towards the destination</source>
         <translation>strambando verso la destinazione</translation>
+    </message>
+    <message>
+        <source>Standard (cruiser-racer)</source>
+        <translation>Standard (crociera-regata)</translation>
+    </message>
+    <message>
+        <source>Performance (racing)</source>
+        <translation>Performante (regata)</translation>
+    </message>
+    <message>
+        <source>Light racer (planing)</source>
+        <translation>Regata leggera (planante)</translation>
+    </message>
+    <message>
+        <source>A heavy hull is held back by its own wave and goes little beyond the hull speed. A light one with a flat stern planes, and leaves it far behind in a fresh wind.</source>
+        <translation>Una carena pesante è trattenuta dalla propria onda e supera di poco la velocità critica. Una leggera con la poppa piatta plana, e con vento fresco va molto più veloce.</translation>
+    </message>
+    <message>
+        <source>Of the speeds under sail. 100 % is a racing crew on a flat sea with a clean hull. Lower it if the real boat is slower.</source>
+        <translation>Delle velocità a vela. 100 % è un equipaggio da regata, con mare piatto e carena pulita. Abbassala se la barca vera è più lenta.</translation>
+    </message>
+    <message>
+        <source>Efficiency:</source>
+        <translation>Resa:</translation>
+    </message>
+    <message>
+        <source>Heading and duration</source>
+        <translation>Prua e durata</translation>
+    </message>
+    <message>
+        <source>From A to B</source>
+        <translation>Da A a B</translation>
+    </message>
+    <message>
+        <source>Heading and duration: dead reckoning, where the boat is after some hours.
+From A to B: the two places are fixed, the times are calculated.</source>
+        <translation>Prua e durata: navigazione stimata, dove si trova la barca dopo alcune ore.
+Da A a B: i due punti sono fissi, gli orari vengono calcolati.</translation>
+    </message>
+    <message>
+        <source>Great circle (shortest)</source>
+        <translation>Ortodromica (più breve)</translation>
+    </message>
+    <message>
+        <source>Rhumb line (constant heading)</source>
+        <translation>Lossodromica (prua costante)</translation>
+    </message>
+    <message>
+        <source>Nearly the same in the Mediterranean, different in the ocean</source>
+        <translation>Quasi uguali nel Mediterraneo, diverse in oceano</translation>
+    </message>
+    <message>
+        <source>Show the other line too</source>
+        <translation>Mostra anche l'altra linea</translation>
+    </message>
+    <message>
+        <source>Dashed, to compare the great circle and the rhumb line</source>
+        <translation>Tratteggiata, per confrontare ortodromica e lossodromica</translation>
+    </message>
+    <message>
+        <source>Sails only</source>
+        <translation>Solo vela</translation>
+    </message>
+    <message>
+        <source>Sails and engine</source>
+        <translation>Vela e motore</translation>
+    </message>
+    <message>
+        <source>Constant speed</source>
+        <translation>Velocità costante</translation>
+    </message>
+    <message>
+        <source>Sails: the speed comes from the forecast wind, its angle and the boat; without wind the boat stops. Against the wind it is the speed made good by tacking.
+Constant speed: always the same, whatever the wind.</source>
+        <translation>Vela: la velocità viene dal vento previsto, dal suo angolo e dalla barca; senza vento la barca si ferma. Controvento è quella utile bordeggiando.
+Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
+    </message>
+    <message>
+        <source>Propulsion:</source>
+        <translation>Propulsione:</translation>
+    </message>
+    <message>
+        <source>The engine is used where the sails would give less than this speed</source>
+        <translation>Il motore si accende dove le vele darebbero meno di questa velocità</translation>
+    </message>
+    <message>
+        <source>Engine below:</source>
+        <translation>Motore sotto:</translation>
+    </message>
+    <message>
+        <source>Without forecast:</source>
+        <translation>Senza previsione:</translation>
+    </message>
+    <message>
+        <source>Speed where the file has no wind, for example after the end of the forecast</source>
+        <translation>Velocità dove il file non ha vento, per esempio dopo la fine della previsione</translation>
+    </message>
+    <message>
+        <source>With the engine:</source>
+        <translation>A motore:</translation>
+    </message>
+    <message>
+        <source>Speed with the engine, and where the file has no wind</source>
+        <translation>Velocità a motore, e dove il file non ha vento</translation>
+    </message>
+    <message>
+        <source>Heading %1</source>
+        <translation>Prua %1</translation>
+    </message>
+    <message>
+        <source>Engine: &lt;b&gt;%1&lt;/b&gt; (blue on the map)</source>
+        <translation>Motore: &lt;b&gt;%1&lt;/b&gt; (in blu sulla mappa)</translation>
+    </message>
+    <message>
+        <source>Engine: not needed</source>
+        <translation>Motore: non serve</translation>
+    </message>
+    <message>
+        <source>With the sails only: %1, %2 kt on average</source>
+        <translation>A sola vela: %1, in media %2 kt</translation>
+    </message>
+    <message>
+        <source>With the sails only: %1 NM, %2 kt on average</source>
+        <translation>A sola vela: %1 NM, in media %2 kt</translation>
+    </message>
+    <message>
+        <source>With the sails only: stopped by the calm after %1 NM</source>
+        <translation>A sola vela: fermi per bonaccia dopo %1 NM</translation>
+    </message>
+    <message>
+        <source>Rhumb line (dashed): %1 NM, course %2, %3</source>
+        <translation>Lossodromica (tratteggiata): %1 NM, rotta %2, %3</translation>
+    </message>
+    <message>
+        <source>Great circle (dashed): %1 NM, course from %2 to %3, %4</source>
+        <translation>Ortodromica (tratteggiata): %1 NM, rotta da %2 a %3, %4</translation>
+    </message>
+    <message>
+        <source>Becalmed, slower than %1 kt, for %2.</source>
+        <translation>In bonaccia, a meno di %1 kt, per %2.</translation>
+    </message>
+    <message>
+        <source>There the speed is the one written, %1 kt.</source>
+        <translation>Lì vale la velocità scritta, %1 kt.</translation>
+    </message>
+    <message>
+        <source>Open a file with the wind: without it the speed is the one written, %1 kt.</source>
+        <translation>Apri un file con il vento: senza, vale la velocità scritta, %1 kt.</translation>
+    </message>
+    <message>
+        <source>with the engine</source>
+        <translation>a motore</translation>
     </message>
 </context>
 </TS>

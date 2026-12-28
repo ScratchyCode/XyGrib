@@ -162,7 +162,9 @@ void TestRoutePanel::init ()
 {
     Util::setSettings ({ { "route_toDestination", false }, { "route_heading", 90 },
                          { "route_hours", 12 }, { "route_speed", 5 },
-                         { "route_useCurrent", true },
+                         { "route_useCurrent", true }, { "route_path", int (Plan::GREAT_CIRCLE) },
+                         { "route_propulsion", int (Plan::SAIL) }, { "route_engineBelow", 3 },
+                         { "route_compareRhumbLine", false },
                          { "route_hasDeparture", false }, { "route_hasDestination", false } });
 }
 
@@ -251,7 +253,7 @@ void TestRoutePanel::recommendsAModel ()
     plan.to = to;
     plan.speed = 6;
     plan.departure = now + inHours*HOUR;
-    const Route route = compute (plan, RoughBoat (6), Sampler (), Sampler ());
+    const Route route = compute (plan, RoughBoat (9, HULL_CRUISING), Sampler (), Sampler ());
     QCOMPARE (RoutePanel::recommendedModel (route, now), model);
     QCOMPARE (RoutePanel::recommendedModel (Route (), now), QString ());
 }
@@ -294,16 +296,13 @@ void TestRoutePanel::everyChangeIsCalculated ()
     QTRY_VERIFY (! panel.currentRoute ().empty ());
 
     QSpinBox *heading = nullptr, *hours = nullptr;
-    QDoubleSpinBox *speed = nullptr;
     for (QSpinBox *box : panel.findChildren<QSpinBox *> ()) {
         if (box->suffix () == "°")
             heading = box;
         else if (box->suffix () == " h")
             hours = box;
     }
-    for (QDoubleSpinBox *box : panel.findChildren<QDoubleSpinBox *> ())
-        if (box->suffix () == " kt")
-            speed = box;
+    auto *speed = panel.findChild<QDoubleSpinBox *> ("speed");
     QVERIFY (heading && hours && speed);
     QSignalSpy changes (&panel, &RoutePanel::routeChanged);
     heading->setValue (0);
@@ -327,7 +326,7 @@ void TestRoutePanel::departureThenDestination ()
     window.show ();
     panel.show ();
     QSignalSpy picking (&panel, &RoutePanel::pickingPoint);
-    comboWith (&panel, "From A to B (great circle)")->setCurrentIndex (1);
+    comboWith (&panel, "From A to B")->setCurrentIndex (1);
     choose (panel, 9, 43);
     // the next click is for the destination, without another button
     QVERIFY (buttonWith<QPushButton> (&panel, "Choose on the map", 1)->isChecked ());
@@ -346,6 +345,78 @@ void TestRoutePanel::departureThenDestination ()
 }
 
 //---------------------------------------------------------------------------
+// Two lines between the same places: one is drawn, the other compared.
+//---------------------------------------------------------------------------
+void TestRoutePanel::linesToTheDestination ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    comboWith (&panel, "From A to B")->setCurrentIndex (1);
+    choose (panel, -9.5, 38.6);
+    panel.pointPicked (-73.8, 40.4);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (close (panel.currentRoute ().miles, 2911, 2));
+    QVERIFY (! texts (&panel).contains ("(dashed)"));
+    buttonWith<QCheckBox> (&panel, "Show the other line too")->setChecked (true);
+    QTRY_VERIFY (texts (&panel).contains ("Rhumb line (dashed): 2,978"));
+
+    QComboBox *line = comboWith (&panel, "Rhumb line (constant heading)");
+    line->setCurrentIndex (1);
+    QTRY_VERIFY (texts (&panel).contains ("Great circle (dashed): 2,910"));
+    QVERIFY (close (panel.currentRoute ().miles, 2979, 2));
+    const auto &track = panel.currentRoute ().track;
+    QVERIFY (close (track.front ().heading, track.back ().heading, 1e-6));
+    line->setCurrentIndex (0);
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::sailsAndEngine ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ();
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QComboBox *propulsion = comboWith (&panel, "Sails and engine");
+    auto *speed = panel.findChild<QDoubleSpinBox *> ("speed");
+    auto *engineBelow = panel.findChild<QDoubleSpinBox *> ("engineBelow");
+    QVERIFY (propulsion && speed && engineBelow);
+    // Sails only, but without a file there is only the speed written.
+    QVERIFY (texts (&panel).contains ("Without forecast:"));
+    choose (panel, 8, 42);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (close (panel.currentRoute ().miles, 60, 1e-6));
+    QVERIFY (texts (&panel).contains ("without it the speed is the one written, 5"));
+
+    plot->setCurrentDate (*plot->getListDates ()->begin ());
+    panel.setPlotter (plot.get ());
+    QTRY_VERIFY (panel.currentRoute ().track.front ().wind.known);
+    QVERIFY (panel.currentRoute ().track.front ().speed != 5);
+    QVERIFY (! engineBelow->isEnabled ());
+
+    propulsion->setCurrentIndex (propulsion->findText ("Sails and engine"));
+    engineBelow->setValue (0);
+    QTRY_VERIFY (texts (&panel).contains ("Engine: not needed"));
+    QVERIFY (engineBelow->isEnabled ());
+    QVERIFY (texts (&panel).contains ("With the engine:"));
+    engineBelow->setValue (60);
+    speed->setValue (20);
+    QTRY_VERIFY (texts (&panel).contains ("Engine: <b>"));
+    QVERIFY (close (panel.currentRoute ().hoursOfEngine, 12, 0.01));
+    QVERIFY (texts (&panel).contains ("With the sails only: "));
+
+    propulsion->setCurrentIndex (propulsion->findText ("Constant speed"));
+    QTRY_VERIFY (! texts (&panel).contains ("Engine: <b>"));
+    QVERIFY (texts (&panel).contains ("With the sails only: "));
+    QCOMPARE (panel.currentRoute ().hoursOfEngine, 0.0);
+    QCOMPARE (panel.currentRoute ().track.front ().speed, 20.0);
+}
+
+//---------------------------------------------------------------------------
 void TestRoutePanel::isAsItWasTheLastTime ()
 {
     QMainWindow window;
@@ -355,7 +426,7 @@ void TestRoutePanel::isAsItWasTheLastTime ()
         window.show ();
         panel.show ();
         if (first) {
-            comboWith (&panel, "From A to B (great circle)")->setCurrentIndex (1);
+            comboWith (&panel, "From A to B")->setCurrentIndex (1);
             choose (panel, -9.5, 38.5);
             panel.pointPicked (-12, 37);
         }

@@ -395,6 +395,14 @@ Rules to keep:
 - Beyond the times of the file the wind is **not known**: never keep the last one.
 - The samplers point to the records of the reader. `Terrain::meteoDataClosing` comes before
   a file is deleted; the panel forgets the plotter then.
+- `RoughBoat` has two tables, as shares of 2.43 x √LWL: displacement hulls (the first three
+  profiles, that differ by their factor) and planing ones. They are rounded means of
+  polars published by the ORC; the test `roughBoatIsLikeTheRealOnes` compares them with
+  two real boats. Those polars begin at 4 kt of wind: what is below, and the loss above
+  25 kt, are assumptions.
+- `Plan::speed` is the constant speed, that of the engine, and that where the wind is not
+  known: the panel changes its label. An engine speed is never lower than that of the
+  sails, and its hours are counted only where the wind is known.
 - Angles are true. The "best" angles of the advice come from the boat model, in steps of 5°,
   because the curve is a rough one.
 - `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added.

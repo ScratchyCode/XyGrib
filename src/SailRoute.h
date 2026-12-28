@@ -76,7 +76,9 @@ using Sampler = std::function<Flow (const Position &, double time)>;
 //---------------------------------------------------------------------------
 // Boat
 //---------------------------------------------------------------------------
-enum HullProfile { HULL_CRUISING, HULL_STANDARD, HULL_FAST };
+// The first three push their own wave and go little beyond the hull speed; a
+// planing one (light, with a flat stern) leaves it behind in a fresh wind.
+enum HullProfile { HULL_CRUISING, HULL_STANDARD, HULL_FAST, HULL_PLANING };
 
 double hullFactor (HullProfile profile);
 double waterlineLength (double lengthOverall);              // metres
@@ -102,14 +104,17 @@ class BoatModel
         double bestAngle (double tws, double first, double last, double sign) const;
 };
 
+// Curves of real boats of each kind, for a hull of any length.
 class RoughBoat : public BoatModel
 {
     public:
-        explicit RoughBoat (double speedOfHull) : vhull (speedOfHull) {}
+        // efficiency: 1 is a racing crew on a flat sea with a clean hull.
+        RoughBoat (double waterlineLength, HullProfile profile, double efficiency = 0.9);
         double speed (double twa, double tws) const override;
 
     private:
-        double vhull;
+        HullProfile profile;
+        double scale;               // kt
 };
 
 //---------------------------------------------------------------------------
@@ -138,6 +143,9 @@ struct Plan
                 TO_DESTINATION };   // from A to B
     enum Path { GREAT_CIRCLE, RHUMB_LINE };         // to the destination
     enum Waypoints { NO_WAYPOINTS, BY_LEGS, BY_HOURS, BY_MILES };
+    enum Propulsion { CONSTANT_SPEED,       // whatever the wind
+                      SAIL,                 // no wind, no way
+                      SAIL_AND_ENGINE };    // engine when the sails give too little
 
     Mode     mode = BY_HEADING;
     Position from;
@@ -146,8 +154,10 @@ struct Plan
     double   hours = 24;
     Position to;
     Path     path = GREAT_CIRCLE;
-    double   speed = 5;             // through the water
-    bool     speedFromWind = false; // from the boat model where there is wind
+    Propulsion propulsion = CONSTANT_SPEED;
+    double   speed = 5;             // through the water: the constant one, that
+                                    // of the engine, that where the wind is unknown
+    double   engineBelow = 3;       // speed under sail that is too little
     int      stepMinutes = 60;      // between the points
     Waypoints waypoints = NO_WAYPOINTS;
     double   waypointValue = 4;     // legs, hours or miles
@@ -165,6 +175,7 @@ struct Point
     double heading = 0;             // of the bow
     double course = 0;              // over the ground
     double speed = 0;               // through the water
+    bool   engine = false;          // that of the engine, not of the sails
     double speedOverGround = 0;
     Flow   wind;
     Flow   current;
@@ -193,6 +204,8 @@ struct Route
     double miles = 0;
     double hours = 0;
     double hoursWithoutWind = 0;    // no forecast there
+    double hoursOfEngine = 0;       // SAIL_AND_ENGINE, where the wind is known
+    double hoursBecalmed = 0;       // under sail, slower than becalmedSpeed
     double hoursWithoutCurrent = 0;
     double driftMiles = 0;          // by heading: from where the boat would be
     double driftBearing = 0;        // without current
@@ -200,6 +213,7 @@ struct Route
     bool   empty () const {return track.size () < 2;}
 };
 
+const double becalmedSpeed = 1;
 const double maxHours = 60*24;
 const double maxHoursWaiting = 48;  // for wind, or for the current to turn
 

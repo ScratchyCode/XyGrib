@@ -103,6 +103,7 @@ class RoutePanel : public QDockWidget
         QComboBox      *cbLength;
         QComboBox      *cbHull;
         QLabel         *lbHullSpeed;
+        QSpinBox       *sbEfficiency;
         // Route
         AngleSpinBox   *sbFromLat, *sbFromLon;
         QPushButton    *btPickFrom;
@@ -115,9 +116,12 @@ class RoutePanel : public QDockWidget
         QSpinBox       *sbHours;
         AngleSpinBox   *sbToLat, *sbToLon;
         QPushButton    *btPickTo;
-        QCheckBox      *chkRhumbLine;
+        QComboBox      *cbPath;
+        QCheckBox      *chkOtherPath;
+        QComboBox      *cbPropulsion;
+        QLabel         *lbSpeed;
         QDoubleSpinBox *sbSpeed;
-        QCheckBox      *chkSpeedFromWind;
+        QDoubleSpinBox *sbEngineBelow;
         QComboBox      *cbStep;
         QComboBox      *cbWaypoints;
         QSpinBox       *sbWaypoints;
@@ -140,7 +144,11 @@ class RoutePanel : public QDockWidget
         void saveSettings () const;
 
         SailRoute::Plan::Mode mode () const;
-        double hullSpeed () const;
+        SailRoute::Plan::Path path () const;
+        SailRoute::Plan::Propulsion propulsion () const;
+        SailRoute::HullProfile hull () const;
+        double waterlineLength () const;
+        SailRoute::RoughBoat boat () const;
         SailRoute::Plan plan () const;
         void setDeparture (qint64 date);
         void setDepartureOfMap ();

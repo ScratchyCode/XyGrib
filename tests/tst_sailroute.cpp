@@ -53,7 +53,7 @@ Plan destinationPlan (const Position &from, const Position &to, double speed)
     plan.speed = speed;
     return plan;
 }
-const RoughBoat boat (6);
+const RoughBoat boat (9.35, HULL_STANDARD);      // about 11 m
 
 time_t dateOf (int hour)
 {
@@ -71,6 +71,7 @@ void TestSailRoute::hullSpeeds ()
     QVERIFY (close (hullSpeed (10, hullFactor (HULL_CRUISING)), 6.532, 0.001));
     QVERIFY (close (hullSpeed (10, hullFactor (HULL_STANDARD)), 7.684, 0.001));
     QVERIFY (close (hullSpeed (10, hullFactor (HULL_FAST)), 8.453, 0.001));
+    QVERIFY (close (hullSpeed (10, hullFactor (HULL_PLANING)), 8.453, 0.001));
     QCOMPARE (hullSpeed (0), 0.0);
 }
 
@@ -176,27 +177,71 @@ void TestSailRoute::pointsOfSail ()
 //---------------------------------------------------------------------------
 void TestSailRoute::roughBoatIsPlausible ()
 {
-    for (double tws : {0.0, 3.0, 8.0, 15.0, 30.0, 60.0}) {
+    const HullProfile hulls [] = { HULL_CRUISING, HULL_STANDARD, HULL_FAST, HULL_PLANING };
+    for (HullProfile hull : hulls) {
+        const RoughBoat b (9.35, hull);
         for (double twa = 0; twa <= 180; twa += 1) {
-            const double v = boat.speed (twa, tws);
-            QVERIFY (v >= 0 && v <= 6);
-            QVERIFY (v <= boat.speed (twa, tws + 1) + 1e-9);
-            QVERIFY (v <= boat.speed (90, tws) + 1e-9);
+            for (double tws = 0; tws <= 60; tws += 0.5) {
+                const double v = b.speed (twa, tws);
+                QVERIFY (std::isfinite (v) && v >= 0);
+                QVERIFY (twa > 25 || v == 0);
+                QVERIFY (tws > 1 || v == 0);            // drifting
+                // more wind, more speed, until the sails are reefed
+                if (tws < 20)
+                    QVERIFY (v <= b.speed (twa, tws + 0.5) + 1e-9);
+                else if (tws >= 25)
+                    QVERIFY (v >= b.speed (twa, tws + 0.5) - 1e-9);
+            }
+            // no steps between the angles
+            QVERIFY (std::fabs (b.speed (twa, 15) - b.speed (twa + 1, 15)) < 0.8);
         }
-        QCOMPARE (boat.speed (0, tws), 0.0);
-        QCOMPARE (boat.speed (25, tws), 0.0);
+        // the usual angles against the wind and before it
+        for (double tws : {6.0, 12.0, 20.0}) {
+            QVERIFY (b.bestUpwindAngle (tws) >= 38 && b.bestUpwindAngle (tws) <= 52);
+            QVERIFY (b.bestDownwindAngle (tws) >= 140 && b.bestDownwindAngle (tws) <= 175);
+        }
     }
-    // cruising boats: in light, moderate and fresh wind
-    QVERIFY (boat.speed (90, 6)  > 3.5 && boat.speed (90, 6)  < 5);
-    QVERIFY (boat.speed (45, 12) > 4.2 && boat.speed (45, 12) < 5.5);
-    QVERIFY (boat.speed (90, 20) > 5.7);
-    // the usual angles against the wind and before it
-    for (double tws : {6.0, 12.0, 20.0}) {
-        QVERIFY (boat.bestUpwindAngle (tws) >= 36 && boat.bestUpwindAngle (tws) <= 50);
-        QVERIFY (boat.bestDownwindAngle (tws) >= 140 && boat.bestDownwindAngle (tws) <= 175);
-    }
-    QVERIFY (boat.bestUpwindAngle (6) > boat.bestUpwindAngle (20));
-    QVERIFY (boat.bestDownwindAngle (6) < boat.bestDownwindAngle (20));
+    const RoughBoat cruising (9.35, HULL_CRUISING), fast (9.35, HULL_FAST),
+                    planing (9.35, HULL_PLANING);
+    for (double tws : {3.0, 8.0, 15.0, 30.0})
+        for (double twa = 30; twa <= 180; twa += 1) {
+            QVERIFY (cruising.speed (twa, tws) < boat.speed (twa, tws));
+            QVERIFY (boat.speed (twa, tws) < fast.speed (twa, tws));
+        }
+    // Only a planing hull leaves its hull speed behind.
+    const double limit = hullSpeed (9.35, 1.1);
+    QVERIFY (planing.speed (135, 20) > 1.4 * limit);
+    QVERIFY (fast.speed (135, 20) < 1.15 * limit);
+    // the efficiency, and the length
+    QVERIFY (close (RoughBoat (9.35, HULL_FAST, 0.45).speed (90, 12),
+                    fast.speed (90, 12) / 2, 1e-9));
+    QVERIFY (close (RoughBoat (4*9.35, HULL_FAST).speed (90, 12),
+                    fast.speed (90, 12) * 2, 1e-9));
+}
+
+//---------------------------------------------------------------------------
+// Polars published by the ORC: a cruiser-racer of 9.18 m (Finngulf 28) and a
+// light racing boat of 11.30 m (IC 37).
+//---------------------------------------------------------------------------
+void TestSailRoute::roughBoatIsLikeTheRealOnes ()
+{
+    struct Row { double twa; std::vector<double> speeds; };     // at 6, 8, 10, 12, 16, 20 kt
+    const std::vector<Row> cruiser {
+        {  52, {4.55, 5.39, 5.96, 6.27, 6.47, 6.47} }, {  75, {4.99, 5.89, 6.32, 6.56, 6.91, 7.08} },
+        {  90, {5.22, 6.15, 6.56, 6.78, 7.03, 7.43} }, { 120, {5.07, 6.09, 6.57, 6.92, 7.69, 8.32} },
+        { 135, {4.58, 5.61, 6.31, 6.68, 7.41, 8.23} }, { 150, {3.91, 4.87, 5.70, 6.22, 6.77, 7.36} } };
+    const std::vector<Row> racer {
+        {  52, {6.28, 7.36, 7.82, 8.03, 8.30, 8.43} }, {  75, {6.88, 7.78, 8.39, 8.86, 9.39, 9.72} },
+        {  90, {6.75, 7.74, 8.37, 9.02, 10.05, 10.70} }, { 120, {6.69, 7.95, 8.88, 9.76, 11.06, 12.32} },
+        { 135, {6.02, 7.50, 8.39, 9.30, 11.68, 13.91} }, { 150, {5.03, 6.38, 7.46, 8.31, 10.11, 12.98} } };
+    const double winds [] = {6, 8, 10, 12, 16, 20};
+    const auto compare = [&winds] (const RoughBoat &rough, const std::vector<Row> &real) {
+        for (const Row &row : real)
+            for (size_t i = 0; i < row.speeds.size (); i++)
+                QVERIFY (close (rough.speed (row.twa, winds [i]) / row.speeds [i], 1, 0.06));
+    };
+    compare (RoughBoat (waterlineLength (9.18),  HULL_STANDARD, 1), cruiser);
+    compare (RoughBoat (waterlineLength (11.30), HULL_PLANING,  1), racer);
 }
 
 //---------------------------------------------------------------------------
@@ -339,7 +384,7 @@ void TestSailRoute::everyPointHasItsWind ()
 
     // with the speed of the wind, and the one asked where there is none
     Plan sailing = plan;
-    sailing.speedFromWind = true;
+    sailing.propulsion = Plan::SAIL;
     sailing.speed = 4;
     const Route estimated = compute (sailing, boat, sampler);
     for (const Point &p : estimated.points)
@@ -362,7 +407,7 @@ void TestSailRoute::tacksInTheNoGoZone ()
         QVERIFY (boat.progress (twa, tws) >= boat.speed (twa, tws));
 
     Plan plan = destinationPlan ({9, 43}, {9, 44}, 5);
-    plan.speedFromWind = true;
+    plan.propulsion = Plan::SAIL;
     const Route route = compute (plan, boat, wind (0, tws));
     QCOMPARE (route.end, Route::COMPLETE);
     QVERIFY (route.track.front ().zigzag);
@@ -373,18 +418,66 @@ void TestSailRoute::tacksInTheNoGoZone ()
 void TestSailRoute::waitsWithoutWind ()
 {
     Plan plan = destinationPlan ({9, 43}, {9, 44}, 5);
-    plan.speedFromWind = true;
+    plan.propulsion = Plan::SAIL;
     // calm for a day, then a good wind
     const Sampler later = [] (const Position &, double time) {
         return Flow::blowingFrom (90, time < 24*HOUR ? 0 : 15);
     };
     const Route route = compute (plan, boat, later);
     QCOMPARE (route.end, Route::COMPLETE);
-    QVERIFY (route.hours > 34 && route.hours < 36);
+    QVERIFY (close (route.hours, 24 + 60/boat.speed (90, 15), 0.01));
     // never any
     const Route calm = compute (plan, boat, wind (90, 0));
     QCOMPARE (calm.end, Route::STOPPED);
     QCOMPARE (calm.miles, 0.0);
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::engineWhenTheSailsAreNotEnough ()
+{
+    Plan plan = destinationPlan ({9, 43}, {9, 45}, 6);
+    plan.propulsion = Plan::SAIL_AND_ENGINE;
+    plan.engineBelow = 4;
+    // calm for five hours, then a good wind on the beam
+    const Sampler later = [] (const Position &, double time) {
+        return Flow::blowingFrom (90, time < 5*HOUR - 1 ? 0 : 15);
+    };
+    const Route route = compute (plan, boat, later);
+    QCOMPARE (route.end, Route::COMPLETE);
+    QVERIFY (close (route.hoursOfEngine, 5, 1e-6));
+    QVERIFY (close (route.hours, 5 + 90/boat.speed (90, 15), 1e-3));
+    QCOMPARE (route.hoursBecalmed, 0.0);
+    for (const Point &p : route.points) {
+        QCOMPARE (p.engine, p.hours < 4.99);
+        QVERIFY (close (p.speed, p.engine ? 6 : boat.speed (90, 15), 1e-9));
+    }
+    // the same without engine: five hours later
+    plan.propulsion = Plan::SAIL;
+    const Route sailing = compute (plan, boat, later);
+    QVERIFY (close (sailing.hours, 5 + 120/boat.speed (90, 15), 1e-3));
+    QVERIFY (close (sailing.hoursBecalmed, 5, 1e-6));
+    QCOMPARE (sailing.hoursOfEngine, 0.0);
+    // at a constant speed the wind changes nothing
+    plan.propulsion = Plan::CONSTANT_SPEED;
+    const Route constant = compute (plan, boat, later);
+    QVERIFY (close (constant.hours, 20, 1e-6));
+    QCOMPARE (constant.hoursOfEngine + constant.hoursBecalmed, 0.0);
+
+    // Straight against the wind, without tacks and without advice
+    plan.propulsion = Plan::SAIL_AND_ENGINE;
+    const Route upwind = compute (plan, boat, wind (0, 6));
+    QVERIFY (upwind.track.front ().engine && ! upwind.track.front ().zigzag);
+    QCOMPARE (upwind.track.front ().advice, 0);
+    QVERIFY (close (upwind.hoursOfEngine, 20, 1e-6));
+    // It is never used to go slower than under sail.
+    plan.speed = 2;
+    plan.engineBelow = 9;
+    QCOMPARE (compute (plan, boat, wind (90, 15)).hoursOfEngine, 0.0);
+    // where the wind is not known nobody can tell
+    plan.speed = 6;
+    const Route unknown = compute (plan, boat, Sampler ());
+    QVERIFY (close (unknown.hours, 20, 1e-6));
+    QCOMPARE (unknown.hoursOfEngine, 0.0);
 }
 
 //---------------------------------------------------------------------------

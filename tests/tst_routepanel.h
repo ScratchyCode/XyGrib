@@ -26,6 +26,8 @@ class TestRoutePanel : public QObject
         void routeIsThereOnlyWithThePanel ();
         void everyChangeIsCalculated ();
         void departureThenDestination ();
+        void linesToTheDestination ();
+        void sailsAndEngine ();
         void isAsItWasTheLastTime ();
         void currentIsDrawnApart ();
         void tellsWhatIsUnderTheMouse ();

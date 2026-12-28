@@ -156,7 +156,8 @@ double hullFactor (HullProfile profile)
 {
     switch (profile) {
         case HULL_CRUISING: return 0.85;
-        case HULL_FAST:     return 1.1;
+        case HULL_FAST:
+        case HULL_PLANING:  return 1.1;
         default:            return 1.0;
     }
 }
@@ -214,26 +215,110 @@ double BoatModel::progress (double twa, double tws, bool *zigzag) const
 }
 
 //---------------------------------------------------------------------------
-// Share of the hull speed: it grows with the wind and flattens, sooner at the
-// angles where the sails pull more. That makes the best angles close on the
-// wind when it freshens, as with real boats.
+// Speeds as shares of 2.43 x square root of the LWL: written like that, the
+// polars of boats of different lengths and of the same kind are nearly one.
+// These are the rounded means of polars published for racing (calculated for a
+// flat sea, a clean hull and a crew that makes no mistakes), hence the
+// efficiency. They begin at 4 kt of wind: below, the boat slows down quickly.
 //---------------------------------------------------------------------------
+namespace {
+
+template <size_t ANGLES, size_t WINDS>
+struct Curves
+{
+    double winds  [WINDS];
+    double angles [ANGLES];
+    double shares [ANGLES][WINDS];
+
+    double at (double twa, double tws) const
+    {
+        const auto place = [] (const double *values, size_t count, double value, double &k) {
+            size_t i = 1;
+            while (i + 1 < count && values [i] < value)
+                i ++;
+            k = std::clamp ((value - values [i-1]) / (values [i] - values [i-1]), 0.0, 1.0);
+            return i;
+        };
+        double a, w;
+        const size_t i = place (angles, ANGLES, twa, a);
+        const size_t j = place (winds,  WINDS,  tws, w);
+        return (1-a) * ((1-w)*shares [i-1][j-1] + w*shares [i-1][j])
+                 + a * ((1-w)*shares [i]  [j-1] + w*shares [i]  [j]);
+    }
+};
+
+// Cruiser-racers
+const Curves<15, 8> displacementCurves = {
+    {      1.5,   4,    6,    8,   10,   12,   16,   20 },
+    { 0, 25, 30, 35, 40, 45, 52, 60, 75, 90, 110, 120, 135, 150, 180 },
+    { {    0,     0,    0,    0,    0,    0,    0,    0 },      //   0
+      {    0,     0,    0,    0,    0,    0,    0,    0 },      //  25
+      {    0,  0.13, 0.18, 0.25, 0.32, 0.38, 0.42, 0.42 },      //  30
+      {    0,  0.28, 0.38, 0.50, 0.60, 0.68, 0.74, 0.74 },      //  35
+      {    0,  0.42, 0.57, 0.71, 0.80, 0.86, 0.89, 0.89 },      //  40
+      {    0,  0.48, 0.65, 0.77, 0.85, 0.90, 0.92, 0.92 },      //  45
+      {    0,  0.52, 0.70, 0.83, 0.90, 0.94, 0.96, 0.96 },      //  52
+      {    0,  0.55, 0.74, 0.86, 0.93, 0.96, 0.99, 1.00 },      //  60
+      {    0,  0.57, 0.77, 0.89, 0.95, 0.98, 1.04, 1.06 },      //  75
+      {    0,  0.58, 0.78, 0.91, 0.97, 1.01, 1.06, 1.12 },      //  90
+      {    0,  0.56, 0.77, 0.91, 0.98, 1.03, 1.13, 1.20 },      // 110
+      {    0,  0.53, 0.75, 0.90, 0.97, 1.02, 1.13, 1.24 },      // 120
+      {    0,  0.47, 0.67, 0.82, 0.92, 0.98, 1.09, 1.22 },      // 135
+      {    0,  0.40, 0.58, 0.72, 0.84, 0.93, 1.03, 1.12 },      // 150
+      {    0,  0.30, 0.44, 0.56, 0.69, 0.80, 0.95, 1.04 } } };  // 180
+
+// A light racing boat of 11 m and 3.5 t
+const Curves<15, 9> planingCurves = {
+    {        1,   4,    6,    8,   10,   12,   16,   20,   24 },
+    { 0, 25, 30, 35, 40, 45, 52, 60, 75, 90, 110, 120, 135, 150, 180 },
+    { {    0,     0,    0,    0,    0,    0,    0,    0,    0 },      //   0
+      {    0,     0,    0,    0,    0,    0,    0,    0,    0 },      //  25
+      {    0,  0.14, 0.20, 0.28, 0.36, 0.42, 0.47, 0.48, 0.48 },      //  30
+      {    0,  0.30, 0.42, 0.56, 0.68, 0.75, 0.80, 0.80, 0.78 },      //  35
+      {    0,  0.44, 0.67, 0.86, 0.94, 0.97, 1.00, 1.01, 1.00 },      //  40
+      {    0,  0.53, 0.77, 0.92, 0.99, 1.02, 1.04, 1.05, 1.05 },      //  45
+      {    0,  0.60, 0.83, 0.98, 1.04, 1.07, 1.10, 1.12, 1.12 },      //  52
+      {    0,  0.64, 0.88, 1.01, 1.08, 1.11, 1.16, 1.18, 1.19 },      //  60
+      {    0,  0.68, 0.91, 1.03, 1.11, 1.18, 1.25, 1.29, 1.31 },      //  75
+      {    0,  0.66, 0.90, 1.03, 1.11, 1.20, 1.33, 1.42, 1.48 },      //  90
+      {    0,  0.64, 0.91, 1.06, 1.17, 1.24, 1.38, 1.53, 1.71 },      // 110
+      {    0,  0.62, 0.89, 1.06, 1.18, 1.30, 1.47, 1.64, 1.81 },      // 120
+      {    0,  0.55, 0.80, 1.00, 1.11, 1.23, 1.55, 1.85, 2.11 },      // 135
+      {    0,  0.46, 0.67, 0.85, 0.99, 1.10, 1.34, 1.72, 2.22 },      // 150
+      {    0,  0.33, 0.50, 0.66, 0.80, 0.92, 1.08, 1.25, 1.55 } } };  // 180
+
+// 0 up to the first value, 1 from the last one
+double between (double first, double last, double value)
+{
+    return std::clamp ((value - first) / (last - first), 0.0, 1.0);
+}
+
+} // namespace
+
+//---------------------------------------------------------------------------
+RoughBoat::RoughBoat (double waterlineLength, HullProfile profile, double efficiency)
+    : profile (profile),
+      // (the curves of the planing hull have their own speeds)
+      scale (efficiency * hullSpeed (waterlineLength, profile == HULL_PLANING
+                                                        ? 1 : hullFactor (profile)))
+{
+}
 double RoughBoat::speed (double twa, double tws) const
 {
-    static const struct {double angle, drive;} table [] = {
-        {  0, 0.00}, { 25, 0.00}, { 30, 0.18}, { 35, 0.36}, { 40, 0.52},
-        { 45, 0.66}, { 52, 0.79}, { 60, 0.88}, { 75, 0.97}, { 90, 1.00},
-        {110, 1.00}, {120, 0.97}, {135, 0.90}, {150, 0.72}, {165, 0.56},
-        {180, 0.48} };
-    const double windScale = 5.2;       // kt
-
     twa = std::clamp (twa, 0.0, 180.0);
-    size_t i = 1;
-    while (table [i].angle < twa)
-        i ++;
-    const double k = (twa - table [i-1].angle) / (table [i].angle - table [i-1].angle);
-    const double drive = table [i-1].drive + k*(table [i].drive - table [i-1].drive);
-    return vhull * (1 - std::exp (-drive * std::max (0.0, tws) / windScale));
+    double factor = 1;
+    double curveAngle = twa;
+    if (profile == HULL_CRUISING) {
+        // It points 5° less, and has no spinnaker.
+        curveAngle -= 5 * between (75, 60, twa);
+        factor *= 1 - 0.1 * between (90, 135, twa);
+    }
+    // Reefed sails and waves: they stop a boat more when it goes against them.
+    const double lossPerKnot = 0.02 - 0.01 * between (60, 120, twa);
+    factor *= std::max (0.6, 1 - lossPerKnot * std::max (0.0, tws - 25));
+    return scale * factor * (profile == HULL_PLANING
+                                ? planingCurves.at (curveAngle, tws)
+                                : displacementCurves.at (curveAngle, tws));
 }
 
 //===========================================================================
@@ -323,14 +408,21 @@ void Calculation::setSpeeds (Point &p, double heading) const
 {
     p.heading = normalized360 (heading);
     p.speed = plan.speed;
-    p.zigzag = false;
+    p.zigzag = p.engine = false;
     if (p.wind.known) {
         const double tws = p.wind.speed ();
         const double angle = normalized180 (p.wind.from () - p.heading);
         p.starboard = angle >= 0;
         p.twa = std::fabs (angle);
-        if (plan.speedFromWind)
-            p.speed = boat.progress (p.twa, tws, &p.zigzag);
+        if (plan.propulsion == Plan::CONSTANT_SPEED)
+            return;
+        const double sailing = boat.progress (p.twa, tws, &p.zigzag);
+        p.engine = plan.propulsion == Plan::SAIL_AND_ENGINE
+                    && sailing < std::min (plan.engineBelow, plan.speed);
+        if (p.engine)
+            p.zigzag = false;
+        else
+            p.speed = sailing;
     }
 }
 
@@ -385,7 +477,7 @@ Point Calculation::look (const Position &position, double time, double course) c
         p.sail = pointOfSail (p.twa);
         p.expectedSpeed = boat.speed (p.twa, tws);
         p.vmg = p.expectedSpeed * std::cos (rad (p.twa));
-        p.advice = headingAdvice (boat, p.twa, tws);
+        p.advice = p.engine ? 0 : headingAdvice (boat, p.twa, tws);
     }
     return p;
 }
@@ -445,6 +537,11 @@ void Calculation::follow ()
             route.hoursWithoutWind += dt/3600;
         if (current && ! p.current.known)
             route.hoursWithoutCurrent += dt/3600;
+        if (p.engine)
+            route.hoursOfEngine += dt/3600;
+        else if (p.wind.known && plan.propulsion != Plan::CONSTANT_SPEED
+                 && p.speed < becalmedSpeed)
+            route.hoursBecalmed += dt/3600;
         const double step = p.speedOverGround * dt/3600;
         miles = last ? length : miles + step;
         seconds += dt;
@@ -539,7 +636,7 @@ Route Calculation::run ()
     }
     else if (plan.hours <= 0)
         return route;
-    if (plan.speed <= 0 && ! plan.speedFromWind)
+    if (plan.speed <= 0 && plan.propulsion != Plan::SAIL)
         return route;
 
     follow ();

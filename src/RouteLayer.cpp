@@ -37,6 +37,7 @@ const double MOUSE_DISTANCE = 9;            // pixels
 
 const QColor COLOR_LINE        (200, 0, 130);
 const QColor COLOR_INEFFICIENT (255, 120, 0);
+const QColor COLOR_ENGINE      (10, 30, 170);
 const QColor COLOR_NO_WIND     (110, 110, 110);
 const QColor COLOR_COMPARISON  (0, 50, 90);
 
@@ -71,12 +72,14 @@ void forEachTurn (const Projection *proj, const SailRoute::Route &route,
 }
 
 //---------------------------------------------------------------------------
-enum Section { NORMAL, INEFFICIENT, WITHOUT_WIND };
+enum Section { NORMAL, INEFFICIENT, ENGINE, WITHOUT_WIND };
 
 Section sectionOf (const Point &p, bool fileHasWind)
 {
     if (! p.wind.known)
         return fileHasWind ? WITHOUT_WIND : NORMAL;
+    if (p.engine)
+        return ENGINE;
     return p.sail == SailRoute::SAIL_NO_GO || p.sail == SailRoute::SAIL_DEAD_RUN
                 ? INEFFICIENT : NORMAL;
 }
@@ -158,7 +161,8 @@ void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) 
         while (i + 1 < line.size () && sectionOf (route.track [i], fileHasWind) == section)
             part << line [++i];
         QPen pen (section == NORMAL ? COLOR_LINE
-                    : section == INEFFICIENT ? COLOR_INEFFICIENT : COLOR_NO_WIND, 2.8);
+                    : section == INEFFICIENT ? COLOR_INEFFICIENT
+                    : section == ENGINE ? COLOR_ENGINE : COLOR_NO_WIND, 2.8);
         pen.setJoinStyle (Qt::RoundJoin);
         pen.setCapStyle (Qt::FlatCap);
         if (section == WITHOUT_WIND)

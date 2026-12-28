@@ -36,7 +36,8 @@ Changes in version 1.3.0 (release candidate)
     "API keys..." button
 - Route projection (menu Sea): rhumb line or great circle projected in time over
   the forecast wind of any file, with waypoints, wind angles, rough speed and
-  VMG, and the drift of the sea currents.
+  VMG for four kinds of hull, under sail, with the engine or at a constant
+  speed, and the drift of the sea currents.
 - Seabed (menu Sea): depths and isobaths of EMODnet Bathymetry and GEBCO,
   seamarks of OpenSeaMap. For guidance only, not for navigation.
 - Download progress is now two bars: overall (file count, never jumps

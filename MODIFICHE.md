@@ -1,17 +1,42 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Velocità della barca: vela, motore, tipo di carena
+Nel pannello "Proiezione rotta":
+
+- **Propulsione**, tre scelte:
+  - *Solo vela*: la velocità viene sempre dal vento previsto. Senza vento la barca si
+    ferma e aspetta, e il risultato dice per quante ore resta in bonaccia.
+  - *Vela e motore*: il motore si accende dove le vele darebbero meno della velocità
+    scritta in "Motore sotto". Il risultato dà le ore di motore, in blu sulla mappa.
+  - *Velocità costante*: quella scritta, qualunque sia il vento (come prima).
+- Dove il file non ha vento, per esempio dopo la fine della previsione, vale la
+  velocità scritta: ora il pannello lo dice.
+- **Quattro carene con curve proprie**: crociera (stringe 5° meno il vento e non ha lo
+  spinnaker), crociera-regata, regata, e regata leggera, che plana e supera di molto
+  la velocità critica. Le curve ricalcano le polari pubblicate dall'ORC.
+- **Poco vento**: sotto i 4 nodi la velocità cala in fretta e a 1 nodo è zero. Prima
+  la barca andava quanto il vento anche con 1 o 2 nodi.
+- **Tanto vento**: oltre i 25 nodi la barca rallenta, soprattutto controvento (vele
+  ridotte e onde). È una correzione indicativa: le onde previste non sono usate.
+- **Resa**: 100 % è un equipaggio da regata con mare piatto e carena pulita. Parte da
+  90 %; confrontandola con il proprio giornale di bordo si adatta alla barca vera.
+- **Da A a B** si sceglie la linea: ortodromica (più breve) o lossodromica (prua
+  costante), con l'altra tratteggiata per confronto.
+
+Restano fuori: il tempo perso nelle virate, lo scarroccio, la deriva durante la
+bonaccia da A a B, e la ricerca della rotta con il vento migliore.
+
 ## Proiezione rotta
 Menu "Mare", voce "Proiezione rotta" (Ctrl+R): apre un pannello a destra della
 mappa. Usa il vento del file aperto, qualunque sia il modello.
 
 - **Dati barca**: lunghezza (LOA o LWL) e carena. La velocità critica è
   2,43 x √LWL, con LWL = 0,85 x LOA, per 0,85 (crociera), 1 (standard) o 1,1
-  (performante).
-- **Rotta**: "Prua e durata" (lossodromica) oppure "Da A a B" (ortodromica, con la
-  lossodromica tratteggiata per confronto). I punti si scelgono con un clic sulla
+  (regata).
+- **Rotta**: "Prua e durata" (navigazione stimata, a prua costante) oppure "Da A a B"
+  (partenza e arrivo fissi). I punti si scelgono con un clic sulla
   mappa o si scrivono: sono letti tutti i modi usuali (43°30.5'N, 43 30 30 N,
   43.5084, -9.25).
-- **Velocità**: quella scritta, oppure stimata dal vento previsto lungo la rotta.
 - **Waypoint di verifica**: un numero di tratte, oppure uno ogni tante ore o miglia. Hanno
   un'etichetta sulla mappa e una riga nella tabella del pannello.
 - **Passando il mouse sulla rotta**: ora UTC e locale, miglia fatte e da fare,
@@ -27,7 +52,7 @@ mappa. Usa il vento del file aperto, qualunque sia il modello.
   modello e giorni già scelti: ICON-EU in Europa, ECMWF in Atlantico o per rotte
   oltre i cinque giorni. Le scelte del download solito non cambiano.
 
-La velocità stimata viene da una curva semplificata, non dalla polare della barca:
+La velocità a vela viene da una curva semplificata, non dalla polare della barca:
 serve per farsi un'idea, non per la navigazione. Il calcolo sta in
 `src/SailRoute`, separato dal resto, dove una polare vera potrà prendere il suo
 posto.
