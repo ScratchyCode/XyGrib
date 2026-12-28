@@ -1,7 +1,7 @@
 # XyGrib
 
-**Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source per
-preparare la navigazione a vela. Presentazione con immagini:
+**Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
+preparare la navigazione a vela con un approccio "venimo facenno". Presentazione con immagini:
 **https://scratchycode.github.io/XyGrib/**
 
 ![Rotta da Genova a Palma sul vento previsto](docs/immagini/rotta-mediterraneo.jpg)
