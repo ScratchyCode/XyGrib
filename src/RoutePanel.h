@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "LandMap.h"
 #include "RouteLayer.h"
 #include "SailRoute.h"
+#include "ShoalMap.h"
 
 class QAction;
 class QCheckBox;
@@ -34,6 +35,7 @@ class QDateTimeEdit;
 class QDoubleSpinBox;
 class QGroupBox;
 class QLabel;
+class QNetworkAccessManager;
 class QPushButton;
 class QSpinBox;
 class QStackedWidget;
@@ -58,9 +60,14 @@ class RoutePanel : public QDockWidget
         RouteLayer *routeLayer () {return &layer;}
         const SailRoute::Route &currentRoute () const {return route;}
         const std::vector<LandMap::Stretch> &landOnTheRoute () const {return land;}
+        const ShoalMap::Result &shoalsOnTheRoute () const {return shoals;}
 
         // The data open. nullptr: none, or about to be deleted.
         void setPlotter (GriddedPlotter *plotter);
+
+        // To look for the shoals on the route, see ShoalMap. Without it nothing is
+        // told about them.
+        void setNetwork (QNetworkAccessManager *manager, const QString &cacheDirectory);
 
         // The boat at the point of the route under the mouse, that is also
         // marked on the map. Empty: the mouse is not on the route.
@@ -95,6 +102,8 @@ class RoutePanel : public QDockWidget
         LandMap          landMap;           // read with the first route
         QString          landFile;
         std::vector<LandMap::Stretch> land; // where the route is on land
+        ShoalMap        *shoalMap = nullptr;
+        ShoalMap::Result shoals;            // where there is little water
         QTimer           timerUpdate;       // many changes, one calculation
 
         qint64 departure = 0;               // UTC
@@ -155,14 +164,19 @@ class RoutePanel : public QDockWidget
         double waterlineLength () const;
         SailRoute::RoughBoat boat () const;
         SailRoute::Plan plan () const;
+        SailRoute::Sampler current () const;        // empty: none, or not wanted
+        bool endsInHarbour () const;
         void setDeparture (qint64 date);
         void setDepartureOfMap ();
         void changed ();
         void updateFields ();
         void updateRoute ();
         void updateLand ();
+        void updateShoals ();
         void updateMarks ();
-        void updateSummary (bool hasWind, bool hasCurrent);
+        void updateSummary ();
+        QStringList shoalWarning () const;
+        QStringList shoalNotes () const;
         void updateTable ();
         void updateModel ();
         QStringList vmgLines (const SailRoute::Point &point) const;

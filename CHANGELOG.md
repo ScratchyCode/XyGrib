@@ -2,6 +2,19 @@
 
 In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.6.1
+- Route projection: a warning when the route passes over a shoal (less than 5 m of water, or
+  a rock), apart from that of the land. The depths of EMODnet are downloaded along the
+  route, and the panel tells for how many miles they are not known. A cell of 115 m has the
+  mean of its depths: a rock can be missing.
+- Seabed: isobaths of 5, 10, 20 and 30 m when the map is enlarged, drawn by the program from
+  the grid of EMODnet. Those ready made begin at 50 m.
+- Seabed: where EMODnet has no detailed data the depths come from the latest GEBCO grid
+  (GEBCO_2026, a value each 15"), in the same colours, instead of a map with an older
+  edition. The next editions will come without changing the program. In the European seas,
+  the Canary Islands and the Lesser Antilles EMODnet stays: it is four times finer.
+- A tile that a map server refuses for a moment is asked again after a few seconds.
+
 Changes in version 1.6.0
 - Route projection:
   - The arrival was too optimistic against a fresh wind. Above 10 kt the speed close

@@ -4983,12 +4983,48 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>Con bordi o strambate: &lt;b&gt;%1&lt;/b&gt;</translation>
     </message>
     <message>
-        <source>The land is checked only on the line drawn. Where the boat tacks or gybes (%1) it leaves that line and the check is not valid: look at the nautical chart.</source>
-        <translation>La terra è controllata solo sulla linea disegnata. Dove si va a bordi o si stramba (%1) la barca se ne allontana e il controllo non vale: guarda la carta nautica.</translation>
-    </message>
-    <message>
         <source>It has nothing between %1 and %2: with more than %3 hours from a time to the next one the wind would be made up.</source>
         <translation>Non ha niente tra %1 e %2: con più di %3 ore da un orario all&apos;altro il vento sarebbe inventato.</translation>
+    </message>
+    <message>
+        <source>Danger: shoals</source>
+        <translation>Pericolo secche</translation>
+    </message>
+    <message>
+        <source>less than %1 m of water, or rocks, for %2 NM</source>
+        <translation>meno di %1 m d&apos;acqua, o scogli, per %2 NM</translation>
+    </message>
+    <message>
+        <source>less than %1 m of water, or rocks, for %2 NM, in %3 places</source>
+        <translation>meno di %1 m d&apos;acqua, o scogli, per %2 NM, in %3 punti</translation>
+    </message>
+    <message>
+        <source>Shoals: the depths are arriving, %1 NM still to be checked.</source>
+        <translation>Secche: i fondali stanno arrivando, restano da controllare %1 NM.</translation>
+    </message>
+    <message>
+        <source>Shoals not checked for %1 NM: EMODnet has no depths there.</source>
+        <translation>Secche non controllate per %1 NM: lì EMODnet non ha fondali.</translation>
+    </message>
+    <message>
+        <source>Shoals: less than %1 m never found on the line, but a rock can be missing (depths of EMODnet, the mean of 115 m). Look at the nautical chart.</source>
+        <translation>Secche: sulla linea non risultano fondali sotto i %1 m, ma uno scoglio può mancare (fondali di EMODnet, medie di 115 m). Guarda la carta nautica.</translation>
+    </message>
+    <message>
+        <source>The depths are those of EMODnet, the mean of 115 m: a rock can be missing. Look at the nautical chart.</source>
+        <translation>I fondali sono quelli di EMODnet, medie di 115 m: uno scoglio può mancare. Guarda la carta nautica.</translation>
+    </message>
+    <message>
+        <source>Land and shoals are checked only on the line drawn. Where the boat tacks or gybes (%1) it leaves that line and the check is not valid: look at the nautical chart.</source>
+        <translation>Terra e secche sono controllate solo sulla linea disegnata. Dove si va a bordi o si stramba (%1) la barca se ne allontana e il controllo non vale: guarda la carta nautica.</translation>
+    </message>
+    <message>
+        <source>Danger: shoals here, less than %1 m of water, or rocks</source>
+        <translation>Qui pericolo secche: meno di %1 m d&apos;acqua, o scogli</translation>
+    </message>
+    <message>
+        <source>Shoals not checked for %1 NM: the depths do not arrive. They need the Internet, and are asked again from time to time.</source>
+        <translation>Secche non controllate per %1 NM: i fondali non arrivano. Serve Internet; vengono richiesti ogni tanto.</translation>
     </message>
 </context>
 </TS>

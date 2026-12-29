@@ -1,5 +1,39 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.6.1
+Pericolo secche e fondali più dettagliati:
+
+- **Pericolo secche**: se la rotta passa dove risultano meno di 5 metri d'acqua, o a meno
+  di 200 metri da lì, il pannello avvisa, con le miglia e il punto dove comincia. Sulla
+  mappa il tratto è magenta e nero, con un triangolo. L'avviso è separato da quello della
+  terra, e vede anche isolotti che le coste della mappa non hanno.
+  Dove i fondali non si conoscono il pannello lo scrive, con le miglia non controllate.
+- I fondali per questo controllo si scaricano da soli lungo la rotta, anche se sulla mappa
+  sono spenti: pochi secondi per qualche centinaio di miglia. Poi restano sul disco e
+  l'avviso funziona anche senza rete.
+- **Isobate di 5, 10, 20 e 30 metri**, ingrandendo la mappa. Prima la linea meno profonda
+  era quella dei 50, perché EMODnet le pubblica solo da lì in giù. Queste le disegna il
+  programma, dalle profondità della griglia di EMODnet. Ci sono in tutto il Mediterraneo e
+  dove EMODnet arriva. Quella dei 5 metri è magenta, come le secche sulla rotta.
+- **GEBCO 2026** al posto di un'edizione di qualche anno fa, in tutto il mondo dove EMODnet
+  non arriva: Atlantico aperto, Bahamas, Pacifico, Oceano Indiano. Ha un valore ogni 15
+  secondi d'arco (463 metri al massimo). La 2027 non è ancora uscita: quando GEBCO la
+  pubblicherà il programma la userà da solo, senza aggiornamenti.
+- **EMODnet resta dove c'è**, cioè nei mari europei, alle Canarie, nelle Piccole Antille
+  e in parte di Capo Verde: ha un valore ogni 115 metri circa, quattro volte più fine di
+  GEBCO 2026.
+- I colori sono gli stessi: tra una fonte e l'altra lo stacco si nota appena.
+- Con la mappa molto larga si vede ancora la carta di prima: a quella scala il dettaglio in
+  più non si distingue.
+- Se il server rifiuta un riquadro per un momento, il programma lo richiede dopo pochi
+  secondi e intanto mostra la carta di prima.
+
+I fondali restano indicativi: anche EMODnet e GEBCO avvertono di non usare i loro dati per
+navigare. Ogni valore di EMODnet è la media di un quadrato di 115 metri: una secca larga si
+vede, uno scoglio isolato può mancare. L'avviso non guarda il primo miglio e l'ultimo, per i
+porti, e non vale dove si va a bordi. Se non c'è, la rotta va controllata lo stesso sulla
+carta nautica.
+
 ## Versione 1.6.0
 Nella "Proiezione rotta":
 
@@ -172,8 +206,8 @@ posto.
 ## Fondali, isobate e segnalamenti
 - Menu "Mare", "Fondali e isobate (open)", oppure la casella nel pannello della
   rotta. Si accendono e si spengono da soli, senza toccare vento e isobare.
-- Dati di EMODnet Bathymetry, che fuori dall'Europa contengono GEBCO. Le isobate
-  coprono l'Europa e l'Atlantico fino alle Azzorre, dai 50 metri in giù.
+- Dati di EMODnet Bathymetry e, dove non arriva, di GEBCO (vedi la versione 1.6.1). Le
+  isobate ci sono dove arriva EMODnet, dai 5 metri in giù.
 - Sopra i colori del vento i fondali diventano un'ombra sul mare, più scura dove è
   più profondo: i colori si leggono ancora.
 - "Segnalamenti marittimi (OpenSeaMap)": fari, boe e pericoli, ingrandendo la mappa.

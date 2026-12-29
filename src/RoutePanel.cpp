@@ -47,6 +47,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "GriddedReader.h"
 #include "Projection.h"
 #include "RouteWeather.h"
+#include "ShallowIsobaths.h"
 #include "Util.h"
 
 using SailRoute::Plan;
@@ -770,33 +771,44 @@ void RoutePanel::updateRoute ()
 
     GriddedReader *reader = plotter && plotter->isReaderOk () ? plotter->getReader () : nullptr;
     const SailRoute::Sampler wind = RouteWeather::wind (reader);
-    const SailRoute::Sampler current = RouteWeather::current (reader);
-    chkCurrent->setEnabled (bool (current));
-    const bool drifting = current && chkCurrent->isChecked ();
+    chkCurrent->setEnabled (bool (RouteWeather::current (reader)));
+    const SailRoute::Sampler current = this->current ();
 
     // Nothing stays on the map once the panel is closed.
     if (! isHidden () && hasFrom && (hasTo || mode () == Plan::BY_HEADING)) {
         const SailRoute::RoughBoat boat = this->boat ();
         const SailRoute::Sampler noCurrent;
         const Plan p = plan ();
-        route = SailRoute::compute (p, boat, wind, drifting ? current : noCurrent);
+        route = SailRoute::compute (p, boat, wind, current);
         Plan other = p;
         other.waypoints = Plan::NO_WAYPOINTS;
         if (p.mode == Plan::BY_HEADING) {
-            if (drifting && route.driftMiles > 0.05)
+            if (current && route.driftMiles > 0.05)
                 comparison = SailRoute::compute (other, boat, wind, noCurrent);
         }
         else if (chkOtherPath->isChecked ()) {
             other.path = p.path == Plan::RHUMB_LINE ? Plan::GREAT_CIRCLE : Plan::RHUMB_LINE;
-            comparison = SailRoute::compute (other, boat, wind, drifting ? current : noCurrent);
+            comparison = SailRoute::compute (other, boat, wind, current);
         }
         updateLand ();
         updateMarks ();
     }
-    updateSummary (bool (wind), drifting);
+    updateShoals ();
+    updateSummary ();
     updateTable ();
     updateModel ();
     emit routeChanged ();
+}
+
+//---------------------------------------------------------------------------
+SailRoute::Sampler RoutePanel::current () const
+{
+    return chkCurrent->isChecked () && plotter && plotter->isReaderOk ()
+                ? RouteWeather::current (plotter->getReader ()) : SailRoute::Sampler ();
+}
+bool RoutePanel::endsInHarbour () const
+{
+    return mode () == Plan::TO_DESTINATION && route.end == Route::COMPLETE;
 }
 
 //---------------------------------------------------------------------------
@@ -809,7 +821,30 @@ void RoutePanel::updateLand ()
         landFile = file;
         landMap.load (file);
     }
-    land = landMap.along (route, mode () == Plan::TO_DESTINATION && route.end == Route::COMPLETE);
+    land = landMap.along (route, endsInHarbour ());
+}
+
+//---------------------------------------------------------------------------
+// The depths arrive a little at a time.
+//---------------------------------------------------------------------------
+void RoutePanel::setNetwork (QNetworkAccessManager *manager, const QString &cacheDirectory)
+{
+    delete shoalMap;
+    shoalMap = new ShoalMap (manager, cacheDirectory, this);
+    connect (shoalMap, &ShoalMap::changed, this, [this] {
+        if (route.empty ())
+            return;
+        updateShoals ();
+        updateSummary ();
+        emit routeChanged ();
+    });
+    changed ();
+}
+void RoutePanel::updateShoals ()
+{
+    // (without a route it forgets what it was asking)
+    shoals = shoalMap ? shoalMap->along (route, endsInHarbour (), land) : ShoalMap::Result ();
+    layer.setShoals (shoals.shoals);
 }
 
 //---------------------------------------------------------------------------
@@ -819,9 +854,8 @@ void RoutePanel::updateMarks ()
         return;
     std::vector<RouteLayer::Mark> marks;
     marks.push_back ({ route.track.front (), tr ("Departure") });
-    const bool arrives = mode () == Plan::TO_DESTINATION && route.end == Route::COMPLETE;
     const auto endLabel = [&] {
-        return (arrives ? tr ("Arrival") : tr ("End")) + " " + shortDuration (route.hours);
+        return (endsInHarbour () ? tr ("Arrival") : tr ("End")) + " " + shortDuration (route.hours);
     };
     for (size_t i = 0; i < route.waypoints.size (); i++) {
         const Point &p = route.waypoints [i];
@@ -835,7 +869,56 @@ void RoutePanel::updateMarks ()
 }
 
 //---------------------------------------------------------------------------
-void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
+// A warning apart from that of the land, and never silent where nothing is known:
+// no warning would seem a good one.
+//---------------------------------------------------------------------------
+QStringList RoutePanel::shoalWarning () const
+{
+    if (shoals.shoals.empty ())
+        return {};
+    double miles = 0;
+    for (const LandMap::Stretch &stretch : shoals.shoals)
+        miles += stretch.miles ();
+    const LandMap::Stretch &first = shoals.shoals.front ();
+    const QString howMuch = number (std::max (0.1, miles));
+    return { QString ("<b style='background-color:%1; color:#ffffff'>&nbsp;\u26a0 ")
+                    .arg (QColor (ShallowIsobaths::DANGER_COLOR).name ())
+                + tr ("Danger: shoals") + "&nbsp;</b> "
+             + (shoals.shoals.size () == 1
+                    ? tr ("less than %1 m of water, or rocks, for %2 NM")
+                            .arg (ShallowIsobaths::DANGER).arg (howMuch)
+                    : tr ("less than %1 m of water, or rocks, for %2 NM, in %3 places")
+                            .arg (ShallowIsobaths::DANGER).arg (howMuch).arg (shoals.shoals.size ()))
+             + ", " + tr ("beginning %1 NM from the departure (%2).")
+                        .arg (number (first.from), positionText (first.first)) };
+}
+QStringList RoutePanel::shoalNotes () const
+{
+    QStringList notes;
+    if (! shoalMap)
+        return notes;
+    if (shoals.missing > 0.05)
+        notes << (shoals.loading
+                ? tr ("Shoals: the depths are arriving, %1 NM still to be checked.")
+                        .arg (number (std::max (0.1, shoals.missing)))
+                : "<b>" + tr ("Shoals not checked for %1 NM: the depths do not arrive. They need "
+                              "the Internet, and are asked again from time to time.")
+                        .arg (number (std::max (0.1, shoals.missing))) + "</b>");
+    if (! shoals.shoals.empty ())
+        notes << tr ("The depths are those of EMODnet, the mean of 115 m: a rock can be missing. "
+                     "Look at the nautical chart.");
+    else if (shoals.known > 0.05 && shoals.missing <= 0.05)
+        notes << tr ("Shoals: less than %1 m never found on the line, but a rock can be missing "
+                     "(depths of EMODnet, the mean of 115 m). Look at the nautical chart.")
+                    .arg (ShallowIsobaths::DANGER);
+    if (shoals.outside > 0.05)
+        notes << tr ("Shoals not checked for %1 NM: EMODnet has no depths there.")
+                    .arg (number (std::max (0.1, shoals.outside)));
+    return notes;
+}
+
+//---------------------------------------------------------------------------
+void RoutePanel::updateSummary ()
 {
     if (route.empty ()) {
         lbSummary->setText (! hasFrom ? tr ("Choose the departure on the map.")
@@ -843,6 +926,9 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
             : tr ("Departure and destination are the same place."));
         return;
     }
+    const bool hasWind = plotter && plotter->isReaderOk ()
+                                 && RouteWeather::wind (plotter->getReader ());
+    const bool hasCurrent = bool (current ());
     const bool toDestination = mode () == Plan::TO_DESTINATION;
     const Point &end = route.track.back ();
     QStringList lines, notes;
@@ -861,6 +947,7 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
                             .arg (number (first.from), positionText (first.first))
                  + " " + tr ("Move the departure or the destination, or sail it in more legs.");
     }
+    lines << shoalWarning ();
     lines << tr ("<b>%1 NM</b> in <b>%2</b>").arg (number (route.miles), durationText (route.hours));
     lines << (toDestination && route.end == Route::COMPLETE ? tr ("Arrival:") : tr ("End:"))
                 + " " + utcAndLocal (end.time);
@@ -908,9 +995,7 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
         sailing.propulsion = Plan::SAIL;
         sailing.waypoints = Plan::NO_WAYPOINTS;
         const Route r = SailRoute::compute (sailing, boat (),
-                                RouteWeather::wind (plotter->getReader ()),
-                                hasCurrent ? RouteWeather::current (plotter->getReader ())
-                                           : SailRoute::Sampler ());
+                                RouteWeather::wind (plotter->getReader ()), current ());
         if (r.end == Route::COMPLETE && r.hoursWithoutWind == 0 && r.hours > 0)
             lines << (toDestination
                 ? tr ("With the sails only: %1, %2 kt on average")
@@ -955,12 +1040,13 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     if (route.hoursBecalmed > 0.01)
         notes << tr ("Becalmed, slower than %1 kt, for %2.")
                     .arg (number (SailRoute::becalmedSpeed, 0), durationText (route.hoursBecalmed));
-    // The land is known only under the line drawn
+    notes << shoalNotes ();
+    // They are known only under the line drawn
     const double notStraight = hoursOf [RouteLayer::TACKING]
                              + hoursOf [RouteLayer::WIND_AHEAD_OR_BEHIND];
     if (notStraight > 0.01)
-        notes << tr ("The land is checked only on the line drawn. Where the boat tacks or gybes "
-                     "(%1) it leaves that line and the check is not valid: "
+        notes << tr ("Land and shoals are checked only on the line drawn. Where the boat tacks or "
+                     "gybes (%1) it leaves that line and the check is not valid: "
                      "look at the nautical chart.")
                     .arg (durationText (notStraight));
     // Where the wind is not known
@@ -1150,6 +1236,12 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
     for (const LandMap::Stretch &stretch : land)
         if (p.miles >= stretch.from && p.miles <= stretch.to) {
             lines << "<b>\u26a0 " + tr ("Here the route is on land") + "</b>";
+            break;
+        }
+    for (const LandMap::Stretch &stretch : shoals.shoals)
+        if (p.miles >= stretch.from && p.miles <= stretch.to) {
+            lines << "<b>\u26a0 " + tr ("Danger: shoals here, less than %1 m of water, or rocks")
+                                        .arg (ShallowIsobaths::DANGER) + "</b>";
             break;
         }
 

@@ -31,6 +31,9 @@ class TestRoutePanel : public QObject
         void eachPropulsionHasItsColour ();
         void tellsWhereItCanNotKnow ();
         void warnsAboutTheLand ();
+        void warnsAboutTheShoals ();
+        void tellsWhereTheShoalsAreNotKnown ();
+        void shoalsAreOnlyThoseOfTheRoute ();
         void isAsItWasTheLastTime ();
         void currentIsDrawnApart ();
         void tellsWhatIsUnderTheMouse ();
@@ -40,6 +43,13 @@ class TestRoutePanel : public QObject
         void depthsAreInTheirPlace_data ();
         void depthsAreInTheirPlace ();
         void depthsAreAskedOnlyWhenShown ();
+        void gebcoColoursTellTheDepth ();
+        void gebcoCellsAreAskedOneByOne ();
+        void gebcoNeedsAllItsColours ();
+        void gebcoIsWhereEmodnetIsNot ();
+        void gebcoIsAskedAgain ();
+        void shallowIsobathsAreInTheirPlace ();
+        void smallShoalsHaveTheirIsobath ();
         void nothingIsSaidWithoutANetwork ();
         void closesDuringADownload ();
         void tilesStayOnTheDisk ();

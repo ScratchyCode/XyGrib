@@ -28,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "Font.h"
 #include "Projection.h"
+#include "ShallowIsobaths.h"
 
 using SailRoute::Point;
 
@@ -38,6 +39,7 @@ const double MOUSE_DISTANCE = 9;            // pixels
 const QColor COLOR_MARK       (40, 40, 55);
 const QColor COLOR_COMPARISON (0, 50, 90);
 const QColor COLOR_LAND       (255, 215, 0);
+const QColor COLOR_SHOAL      (ShallowIsobaths::DANGER_COLOR);
 
 //---------------------------------------------------------------------------
 // Fractions of a pixel, unlike Projection::map2screen: the lines are smooth.
@@ -143,6 +145,7 @@ void RouteLayer::setRoute (const SailRoute::Route &newRoute,
     comparison = newComparison;
     marks = newMarks;
     land = newLand;
+    shoals.clear ();
 }
 void RouteLayer::clear ()
 {
@@ -170,9 +173,10 @@ void RouteLayer::draw (QPainter &pnt, const Projection *proj, double date) const
     });
     forEachTurn (proj, route, [&] (double turn) {
         drawLines (pnt, proj, turn);
-        drawLand (pnt, proj, turn);
+        const std::vector<Triangle> triangles = drawDangers (pnt, proj, turn);
         drawBoat (pnt, proj, turn, date);
         drawMarks (pnt, proj, turn);
+        drawTriangles (pnt, triangles);         // nothing hides them
     });
     pnt.restore ();
 }
@@ -222,13 +226,14 @@ void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) 
 }
 
 //---------------------------------------------------------------------------
-// Where the route is on land. A stretch can be shorter than a pixel: a
-// triangle shows it at any scale.
+// Where the route is on land, or over a shoal. A stretch can be shorter than a
+// pixel: a triangle shows it at any scale. Those of the land are over the others.
 //---------------------------------------------------------------------------
-void RouteLayer::drawLand (QPainter &pnt, const Projection *proj, double turn) const
+std::vector<RouteLayer::Triangle> RouteLayer::drawDangers (QPainter &pnt,
+                                        const Projection *proj, double turn) const
 {
-    std::vector<QPointF> triangles;
-    for (const LandMap::Stretch &stretch : land) {
+    std::vector<Triangle> triangles;
+    const auto drawStretch = [&] (const LandMap::Stretch &stretch, bool isLand) {
         QPolygonF line;
         line << screenPoint (proj, stretch.first, turn);
         for (const Point &p : route.track)
@@ -239,25 +244,35 @@ void RouteLayer::drawLand (QPainter &pnt, const Projection *proj, double turn) c
         pen.setCapStyle (Qt::FlatCap);
         pnt.setPen (pen);
         pnt.drawPolyline (line);
-        pen = QPen (COLOR_LAND, 6);
+        pen = QPen (isLand ? COLOR_LAND : COLOR_SHOAL, 6);
         pen.setCapStyle (Qt::FlatCap);
         pen.setDashPattern ({1.4, 1.2});
         pnt.setPen (pen);
         pnt.drawPolyline (line);
 
         const QPointF middle = line [line.size () / 2];
-        if (std::none_of (triangles.begin (), triangles.end (), [&] (const QPointF &p) {
-                return QLineF (p, middle).length () < 20;}))
-            triangles.push_back (middle);
-    }
-    for (const QPointF &p : triangles) {
+        if (std::none_of (triangles.begin (), triangles.end (), [&] (const Triangle &t) {
+                return QLineF (t.place, middle).length () < 20;}))
+            triangles.push_back ({middle, isLand});
+    };
+    for (const LandMap::Stretch &stretch : land)
+        drawStretch (stretch, true);
+    for (const LandMap::Stretch &stretch : shoals)
+        drawStretch (stretch, false);
+    return triangles;
+}
+
+//---------------------------------------------------------------------------
+void RouteLayer::drawTriangles (QPainter &pnt, const std::vector<Triangle> &triangles) const
+{
+    for (const auto &[p, isLand] : triangles) {
         const QPolygonF triangle { p + QPointF (0, -11), p + QPointF (11, 8), p + QPointF (-11, 8) };
         QPen pen (Qt::black, 1.8);
         pen.setJoinStyle (Qt::RoundJoin);
         pnt.setPen (pen);
-        pnt.setBrush (COLOR_LAND);
+        pnt.setBrush (isLand ? COLOR_LAND : COLOR_SHOAL);
         pnt.drawPolygon (triangle);
-        pnt.setPen (QPen (Qt::black, 2.4, Qt::SolidLine, Qt::RoundCap));
+        pnt.setPen (QPen (isLand ? Qt::black : Qt::white, 2.4, Qt::SolidLine, Qt::RoundCap));
         pnt.drawLine (p + QPointF (0, -3.5), p + QPointF (0, 1.5));
         pnt.drawPoint (p + QPointF (0, 5.2));
     }

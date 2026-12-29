@@ -392,6 +392,9 @@ Five pieces, so that each can change alone:
   detailed ones if installed). A place is on land when the coastlines around it are odd;
   along the route it changes at every coastline crossed. Only the pieces of coast of the
   1° cells near the route are looked at, so it costs nothing at every change.
+- `ShoalMap` — where a route passes over less than 5 m of water. It reads every cell of the
+  grid of EMODnet under the line and the 8 around it, from the same squares of
+  `ShallowIsobaths` (level 9, the first with all the cells), that it asks by itself.
 - `RouteLayer` — draws the route and finds its point under the mouse. It is drawn over the
   finished map (`Terrain::drawOverlay`), so that a change does not redraw the weather.
 - `RoutePanel` — the dock. The route is on the map only while the panel is open.
@@ -420,12 +423,17 @@ Rules to keep:
   that one. Show the first one, that is the one on the map, and say when they differ.
 - Colours (`RouteLayer::colorOf`, used by the panel too): green under sail, orange
   where the speed is that of tacking or gybing, red head to wind or dead run (whatever the
-  speed), violet engine, dashed grey without a forecast, yellow and black on land.
+  speed), violet engine, dashed grey without a forecast, yellow and black on land, magenta
+  and black on the shoals.
   They are also colours of the wind: the white and dark borders of the line are needed.
   Change them together with `docs/`.
 - The warning of the land ignores the first mile, and the last one before a destination
-  (`LandMap::harbourMiles`). It knows no rocks or small islands, and it looks only at the
-  line drawn, not at the tacks: never call a route safe.
+  (`LandMap::harbourMiles`), and that of the shoals too. The land has no rocks or small
+  islands, the shoals can miss a rock, and both look only at the line drawn, not at the
+  tacks: never call a route safe.
+- The panel always tells for how many miles the shoals were not checked (depths that are
+  arriving, that do not arrive, or that EMODnet does not have). No warning must not seem a
+  good one.
 - Directions (course, heading, wind, tacks) are in degrees from true north, never "right" or
   "left". Only the TWA is from the bow, and the panel says so.
 - The best VMG (`betterVmg`) comes from the boat model, and is shown only when the boat
@@ -444,8 +452,10 @@ no message is shown.
 
 | Layer | Address | Notes |
 |---|---|---|
-| depths, world | `tiles.emodnet-bathymetry.eu/2020/baselayer` | GEBCO outside Europe, levels 0-8 |
-| depths, Europe | `tiles.emodnet-bathymetry.eu/latest/mean_atlas_land` | levels 7-11 |
+| depths, detail | `tiles.emodnet-bathymetry.eu/latest/mean_atlas_land` | cells of 1/16', about 115 m: Europe, Canary Islands, part of Cape Verde, Lesser Antilles; levels 7-11 |
+| depths, world | `wms.gebco.net`, `GEBCO_LATEST_2` | cells of 15", 463 m: where EMODnet has nothing; levels 6-8 of 512 pixels |
+| depths, wide map | `tiles.emodnet-bathymetry.eu/2020/baselayer` | GEBCO of some years ago, levels 0-8; also under the others until they arrive |
+| isobaths, 5, 10, 20, 30 m | `ows.emodnet-bathymetry.eu/wms`, `emodnet:mean` with our style | drawn by `ShallowIsobaths`, levels 8-12 of 512 pixels |
 | isobaths | `ows.emodnet-bathymetry.eu/wms`, `emodnet:contours` | Europe, west to the Azores; 50, 100, 200, 500, 1000, 2000 m |
 | seamarks | `tiles.openseamap.org/seamark` | levels 9-18, asked again after 30 days |
 
@@ -453,6 +463,26 @@ no message is shown.
 - Over a colour map only a shadow is drawn (`shadowOfTheDepths`): mixing the colours of the
   depths with those of the wind made the wind unreadable.
 - Requests stop with the layer: nothing is asked while it is off.
+- `DepthLayer::renderDepths` goes from the best data to the worst, and stops when the map is
+  full: near Europe GEBCO is not even asked. Do not put GEBCO over EMODnet, it is four times
+  coarser.
+- `GEBCO_LATEST_2` is always the latest edition (GEBCO_2026 since August 2026; a new one comes
+  each spring). Its tiles are asked again after 180 days.
+- GEBCO gives only a picture in its own colours. `GebcoGrid` asks one pixel for each cell,
+  reads the elevation from the colour (the table comes from `GetFeatureInfo`), and draws the
+  relief with the colours of EMODnet. If they ever change their colours,
+  `gebcoColoursTellTheDepth` has the values to compare with new answers of the server.
+- `ShallowIsobaths` asks the depths of EMODnet as shades of grey (`SLD_BODY`, 0.4 m each
+  shade), one pixel for each cell, and draws the lines. `GridCells` has the cells under a
+  tile, for it and for `GebcoGrid`. The lines come from a smoothed grid, except that of 5 m:
+  the mean with the deep water around it would hide a shoal of one cell.
+- The server of EMODnet answers 502 when it has too many requests at the same time:
+  `ShoalMap` makes 3, and a crossing of the Atlantic needs about 40 squares.
+- The server of GEBCO often answers 200 with a `ServiceException`: it can't write its
+  temporary files. `TileCache` asks again after two seconds, then after the double, and
+  `GebcoGrid::address` every other time asks `format=image/png; mode=8bit`, that needs no
+  file. It has at most 256 colours: enough for the open sea, but with land and sea the bottom
+  would get false steps, and that answer is not used.
 
 ## Conventions
 

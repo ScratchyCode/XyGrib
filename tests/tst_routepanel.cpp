@@ -11,11 +11,15 @@
 #include "DepthLayer.h"
 #include "FakeNetwork.h"
 #include "Font.h"
+#include "GebcoGrid.h"
 #include "GribPlot.h"
+#include "GridCells.h"
 #include "GribReader.h"
 #include "Projection.h"
 #include "RoutePanel.h"
 #include "Settings.h"
+#include "ShallowIsobaths.h"
+#include "ShoalMap.h"
 #include "TileCache.h"
 #include "Util.h"
 #include "tst_routepanel.h"
@@ -69,13 +73,56 @@ void choose (RoutePanel &panel, double lon, double lat, bool destination = false
 
 //---------------------------------------------------------------------------
 // Web maps whose colours tell the place: red grows towards east, green towards
-// south, the whole world from 0 to 255.
+// south, the whole world from 0 to 255. GEBCO: land north of 33.8° S, and south
+// of it 5069 m of depth west of 151.6° E, 219 m east. EMODnet, in shades of grey:
+// land west of 9.3° E, then a metre more each 0.001°.
 //---------------------------------------------------------------------------
 class TileNetwork : public QNetworkAccessManager
 {
     public:
         QStringList asked;
         int  status = 200;          // 0: no network
+        bool emodnetIsHere = true;  // or its detailed depths are elsewhere
+        int  refusals = 0;          // of GEBCO, before it answers
+
+        qsizetype askedTo (const QString &server) const
+        {
+            return asked.filter (server).size ();
+        }
+
+    private:
+        QImage shallow (const QUrlQuery &query) const
+        {
+            const QStringList box = query.queryItemValue ("bbox").split (',');
+            const double west = box [1].toDouble (), east = box [3].toDouble ();
+            QImage image (query.queryItemValue ("width").toInt (),
+                          query.queryItemValue ("height").toInt (), QImage::Format_ARGB32);
+            image.fill (Qt::transparent);
+            for (int i = 0; emodnetIsHere && i < image.width (); i++) {
+                const double lon = west + (i + 0.5) * (east-west) / image.width ();
+                const int grey = qBound (0, int (255 * (1 - 1000*(lon-9.3) / 51)), 255) / 2 * 2;
+                for (int j = 0; j < image.height (); j++)
+                    image.setPixel (i, j, lon < 9.3 ? qRgb (255, 0, 0) : qRgb (grey, grey, grey));
+            }
+            return image;
+        }
+        static QImage gebco (const QUrlQuery &query)
+        {
+            const QStringList box = query.queryItemValue ("bbox").split (',');
+            const double south = box [0].toDouble (), west = box [1].toDouble ();
+            const double north = box [2].toDouble (), east = box [3].toDouble ();
+            QImage image (query.queryItemValue ("width").toInt (),
+                          query.queryItemValue ("height").toInt (), QImage::Format_RGB32);
+            for (int j = 0; j < image.height (); j++)
+                for (int i = 0; i < image.width (); i++) {
+                    const double lon = west + (i + 0.5) * (east-west) / image.width ();
+                    const double lat = north - (j + 0.5) * (north-south) / image.height ();
+                    image.setPixel (i, j, lat > -33.8 ? qRgb (188, 227, 146)
+                                        : lon < 151.6 ? qRgb (14, 68, 133)
+                                                      : qRgb (136, 240, 236));
+                }
+            return image;
+        }
 
     protected:
         QNetworkReply * createRequest (Operation, const QNetworkRequest &request,
@@ -89,7 +136,16 @@ class TileNetwork : public QNetworkAccessManager
             const QRegularExpressionMatch m = place.match (url);
             QImage image (256, 256, QImage::Format_ARGB32);
             image.fill (Qt::transparent);           // isobaths: none here
-            if (m.hasMatch ()) {
+            if (url.contains ("wms.gebco.net")) {
+                if (refusals > 0) {
+                    refusals --;
+                    return new FakeReply (request, 200, "<ServiceExceptionReport>", this);
+                }
+                image = gebco (QUrlQuery (request.url ()));
+            }
+            else if (url.contains ("SLD_BODY"))
+                image = shallow (QUrlQuery (request.url ()));
+            else if (m.hasMatch () && (emodnetIsHere || ! url.contains ("mean_atlas_land"))) {
                 const double count = 1 << m.captured (1).toInt ();
                 for (int j = 0; j < 256; j++)
                     for (int i = 0; i < 256; i++) {
@@ -508,7 +564,7 @@ void TestRoutePanel::tellsWhereItCanNotKnow ()
         return text;
     };
     const char *hole = "It has nothing between ";
-    const char *land = "The land is checked only on the line drawn";
+    const char *land = "Land and shoals are checked only on the line drawn";
     const QString across = told ("sailing_hole.grb", 90, Plan::SAIL);
     QVERIFY2 (across.contains (hole) && across.contains ("with more than 6 hours"), qPrintable (across));
     QVERIFY (across.contains ("The file has no wind for 8 h 50 min"));
@@ -556,6 +612,168 @@ void TestRoutePanel::warnsAboutTheLand ()
     QTRY_VERIFY (panel.landOnTheRoute ().empty ());
     QCOMPARE (panel.currentRoute ().track.front ().position.lat, 41.73);
     QVERIFY (! texts (&panel).contains ("The route touches land"));
+}
+
+//---------------------------------------------------------------------------
+// The sea north of Corsica, where the network of the tests has land west of 9.3° E
+// and less than 5 m until 9.305° E.
+//---------------------------------------------------------------------------
+void TestRoutePanel::warnsAboutTheShoals ()
+{
+    TileNetwork network;
+    QTemporaryDir disk;
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    panel.setNetwork (&network, disk.path ());
+    comboWith (&panel, "From A to B")->setCurrentIndex (1);
+    choose (panel, 9.6, 43.5);
+    panel.pointPicked (9.1, 43.5);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (panel.shoalsOnTheRoute ().loading);
+    QVERIFY (texts (&panel).contains ("the depths are arriving"));
+    QVERIFY (! texts (&panel).contains ("never found"));
+
+    QTRY_COMPARE (panel.shoalsOnTheRoute ().missing, 0.0);
+    const std::vector<LandMap::Stretch> shoals = panel.shoalsOnTheRoute ().shoals;
+    QCOMPARE (shoals.size (), size_t (1));
+    // (with the cells beside them, one is 0.001°)
+    QVERIFY (close (shoals [0].first.lon, 9.306, 0.0012));
+    QVERIFY (close (shoals [0].from, (9.6 - 9.306) * 60 * std::cos (43.5 * M_PI/180), 0.06));
+    QVERIFY (close (shoals [0].to, panel.currentRoute ().miles, 0.01));
+    QVERIFY (texts (&panel).contains ("Danger: shoals"));
+    QVERIFY (texts (&panel).contains ("less than 5 m of water"));
+    QVERIFY (! texts (&panel).contains ("never found"));
+    QVERIFY (! texts (&panel).contains ("not checked"));
+    QVERIFY (panel.landOnTheRoute ().empty ());         // the two are not the same
+    QVERIFY (! texts (&panel).contains ("The route touches land"));
+    QVERIFY (network.asked.size () <= 3);
+    QCOMPARE (network.asked.removeDuplicates (), 0);
+
+    // On the map with its own colour, and under the mouse
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 0, 0, 1000);
+    proj.setMapPointInScreen (9.35, 43.5, mapSize.width ()/2, mapSize.height ()/2);
+    const auto pixelsOfDanger = [&] {
+        QImage image (mapSize, QImage::Format_ARGB32_Premultiplied);
+        image.fill (Qt::white);
+        QPainter pnt (&image);
+        panel.routeLayer ()->draw (pnt, &proj, 0);
+        int nb = 0;
+        for (int j = 0; j < image.height (); j++)
+            for (int i = 0; i < image.width (); i++)
+                nb += image.pixel (i, j) == ShallowIsobaths::DANGER_COLOR;
+        return nb;
+    };
+    QVERIFY (pixelsOfDanger () > 100);
+    int i, j;
+    proj.map2screen (9.25, 43.5, &i, &j);
+    QVERIFY (panel.textUnderMouse (&proj, QPointF (i, j)).contains ("shoals here"));
+    proj.map2screen (9.42, 43.5, &i, &j);
+    const QString away = panel.textUnderMouse (&proj, QPointF (i, j));
+    QVERIFY2 (! away.isEmpty () && ! away.contains ("shoals"), qPrintable (away));
+
+    // Always in deep water. The same squares are not asked again.
+    choose (panel, 9.35, 43.5, true);
+    QTRY_VERIFY (texts (&panel).contains ("never found on the line"));
+    QVERIFY (panel.shoalsOnTheRoute ().shoals.empty ());
+    QVERIFY (! texts (&panel).contains ("Danger: shoals"));
+    QCOMPARE (pixelsOfDanger (), 0);
+    QCOMPARE (network.asked.removeDuplicates (), 0);
+}
+
+//---------------------------------------------------------------------------
+// No warning is not the same as no shoals.
+//---------------------------------------------------------------------------
+void TestRoutePanel::tellsWhereTheShoalsAreNotKnown ()
+{
+    const struct {int status; bool emodnetIsHere; double lon; const char *text; int asked;} cases [] = {
+        {0,   true,  9.6, "the depths do not arrive", 3},           // no network
+        {502, true,  9.6, "the depths do not arrive", 3},
+        {200, false, 9.6, "EMODnet has no depths there", 3},
+        {200, true,  -45, "EMODnet has no depths there", 0}};       // in the ocean
+    for (const auto &c : cases) {
+        TileNetwork network;
+        network.status = c.status;
+        network.emodnetIsHere = c.emodnetIsHere;
+        QTemporaryDir disk;
+        QMainWindow window;
+        RoutePanel panel (&window);
+        window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+        window.show ();
+        panel.show ();
+        panel.setNetwork (&network, disk.path ());
+        comboWith (&panel, "From A to B")->setCurrentIndex (1);
+        choose (panel, c.lon, 43.5);
+        choose (panel, c.lon - 0.5, 43.5, true);
+        QTest::qWait (50);                              // not the route of before
+        QTRY_VERIFY2 (texts (&panel).contains (c.text), c.text);
+        const ShoalMap::Result &result = panel.shoalsOnTheRoute ();
+        QVERIFY (result.shoals.empty ());
+        QCOMPARE (result.known, 0.0);
+        QVERIFY (close (result.missing + result.outside, panel.currentRoute ().miles, 0.01));
+        QVERIFY (! texts (&panel).contains ("never found"));
+        QTest::qWait (700);                             // it does not insist
+        QVERIFY2 (network.asked.size () <= c.asked, qPrintable (network.asked.join ('\n')));
+        QVERIFY (c.asked == 0 || ! network.asked.isEmpty ());
+
+        // Nothing more without a route
+        const qsizetype nb = network.asked.size ();
+        panel.hide ();
+        QTRY_VERIFY (panel.currentRoute ().empty ());
+        QCOMPARE (panel.shoalsOnTheRoute ().missing, 0.0);
+        QCOMPARE (network.asked.size (), nb);
+    }
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::shoalsAreOnlyThoseOfTheRoute ()
+{
+    TileNetwork network;
+    QTemporaryDir disk;
+    ShoalMap map (&network, disk.path ());
+    const auto routeBetween = [] (double from, double to) {
+        Plan plan;
+        plan.mode = Plan::TO_DESTINATION;
+        plan.propulsion = Plan::CONSTANT_SPEED;
+        plan.speed = 6;
+        plan.from.lon = from;
+        plan.to.lon = to;
+        plan.from.lat = plan.to.lat = 43.5;
+        return compute (plan, RoughBoat (10, HULL_CRUISING), Sampler (), Sampler ());
+    };
+    const auto shoalsOf = [&] (const Route &route, bool harbour,
+                               const std::vector<LandMap::Stretch> &land = {}) {
+        QSignalSpy changes (&map, &ShoalMap::changed);
+        ShoalMap::Result result = map.along (route, harbour, land);
+        while (result.missing > 0 && changes.wait (3000))
+            result = map.along (route, harbour, land);
+        return result.shoals;
+    };
+    // Out of a harbour, into it, or stopped just there
+    const Route out = routeBetween (9.303, 9.5), in = routeBetween (9.5, 9.303);
+    QVERIFY (out.miles > 8);
+    QVERIFY (shoalsOf (out, true).empty ());
+    QVERIFY (shoalsOf (in, true).empty ());
+    QCOMPARE (shoalsOf (in, false).size (), size_t (1));
+    // The shoal goes on for more than the mile of the harbour
+    QCOMPARE (shoalsOf (routeBetween (9.27, 9.5), true).size (), size_t (1));
+
+    // Where the land is already a warning
+    const Route across = routeBetween (9.5, 9.1);
+    const auto all = shoalsOf (across, true);
+    QCOMPARE (all.size (), size_t (1));
+    LandMap::Stretch land;
+    land.from = all [0].from - 0.1;
+    land.to = across.miles;
+    QVERIFY (shoalsOf (across, true, {land}).empty ());
+    land.from = all [0].from + 0.4;
+    land.to = all [0].from + 2.4;
+    const auto beside = shoalsOf (across, true, {land});
+    QCOMPARE (beside.size (), size_t (2));
+    QVERIFY (close (beside [0].miles (), 0.4, 0.05));
+    QVERIFY (close (beside [1].from, land.to, 0.05));
 }
 
 //---------------------------------------------------------------------------
@@ -838,7 +1056,7 @@ void TestRoutePanel::depthsAreAskedOnlyWhenShown ()
     depths.setDepths (true);
     QVERIFY (! isEmpty (drawnAtLast (depths, &proj, network)));
     QVERIFY (depths.credits ().contains ("EMODnet"));
-    const qsizetype nb = network.asked.size ();
+    qsizetype nb = network.asked.size ();
     QVERIFY (nb > 0 && nb < 60);
     for (const QString &url : network.asked)
         QVERIFY2 (url.contains ("emodnet-bathymetry.eu"), qPrintable (url));
@@ -850,6 +1068,14 @@ void TestRoutePanel::depthsAreAskedOnlyWhenShown ()
     QTest::qWait (100);
     QCOMPARE (network.asked.size (), nb);
 
+    // Close to the coast the detailed ones of EMODnet are enough.
+    Projection_ZYGRIB close (mapSize.width (), mapSize.height (), 0, 0, 400);
+    close.setMapPointInScreen (9.3, 41.3, mapSize.width ()/2, mapSize.height ()/2);
+    drawnAtLast (depths, &close, network);
+    QVERIFY (network.askedTo ("mean_atlas_land") > 0);
+    QCOMPARE (network.askedTo ("gebco"), 0);
+    nb = network.asked.size ();
+
     // Over the weather, only a shadow.
     const QImage shadow = drawn (depths, &proj, true);
     QVERIFY (! isEmpty (shadow));
@@ -860,6 +1086,203 @@ void TestRoutePanel::depthsAreAskedOnlyWhenShown ()
     drawnAtLast (depths, &proj, network);
     QCOMPARE (network.asked.size (), nb);
     QVERIFY (depths.credits ().contains ("OpenSeaMap"));
+}
+
+//---------------------------------------------------------------------------
+// Elevations told by the server for some of its colours.
+//---------------------------------------------------------------------------
+void TestRoutePanel::gebcoColoursTellTheDepth ()
+{
+    const struct {int elevation, r, g, b;} asked [] = {
+        {-6505, 0, 25, 78}, {-5607, 6, 53, 112}, {-4460, 19, 81, 154}, {-3478, 23, 112, 184},
+        {-2562, 22, 148, 203}, {-1525, 37, 183, 221}, {-1068, 51, 196, 228}, {-715, 72, 213, 239},
+        {-388, 106, 231, 242}, {-251, 130, 239, 237}, {-173, 152, 245, 236}, {-102, 184, 254, 236},
+        {-49, 202, 255, 237}, {-8, 217, 255, 237}, {137, 101, 212, 118}, {307, 211, 225, 159},
+        {877, 245, 206, 148}, {1417, 232, 186, 96}, {3671, 160, 130, 16}};
+    for (const auto &a : asked) {
+        const double z = GebcoGrid::elevation (qRgb (a.r, a.g, a.b));
+        QVERIFY2 (std::fabs (z - a.elevation) < 5 + std::abs (a.elevation) * 0.03,
+                  qPrintable (QString ("%1 m: %2").arg (a.elevation).arg (z)));
+        QCOMPARE (z < 0, a.elevation < 0);
+    }
+    QVERIFY (GebcoGrid::elevation (qRgb (51, 204, 102)) > 0);        // low land
+}
+
+//---------------------------------------------------------------------------
+// One pixel for each cell of 15" (or one out of two), or the relief gets stripes.
+//---------------------------------------------------------------------------
+void TestRoutePanel::gebcoCellsAreAskedOneByOne ()
+{
+    const struct {int level, x, y;} tiles [] = {
+        {6, 0, 0}, {6, 63, 63}, {6, 20, 31}, {7, 0, 40}, {7, 127, 64}, {8, 0, 200}, {8, 235, 153}};
+    for (const auto &t : tiles) {
+        const QUrlQuery query (QUrl (GebcoGrid::address (t.level, t.x, t.y)));
+        const QStringList box = query.queryItemValue ("bbox").split (',');
+        QCOMPARE (box.size (), 4);
+        const double south = box [0].toDouble (), west = box [1].toDouble ();
+        const double north = box [2].toDouble (), east = box [3].toDouble ();
+        const int width = query.queryItemValue ("width").toInt ();
+        const int height = query.queryItemValue ("height").toInt ();
+        const int step = t.level == 6 ? 2 : 1;
+        QVERIFY (std::fabs ((east-west) * 240 - width*step) < 1e-3);
+        QVERIFY (std::fabs ((north-south) * 240 - height*step) < 1e-3);
+        const double cell = (west + (east-west)/width/2 + 180) * 240 - 0.5;
+        QVERIFY (std::fabs (cell - std::round (cell)) < 1e-3);      // its centre
+        QVERIFY (west >= -180 && east <= 360 && south > -90 && north < 90);
+        QVERIFY (width < 700 && height < 700);
+        // What is not of that size is not used
+        QVERIFY (GebcoGrid::tile (QImage (width+1, height, QImage::Format_RGB32),
+                                  t.level, t.x, t.y).isNull ());
+    }
+}
+
+//---------------------------------------------------------------------------
+// With 256 colours only what did not need more of them.
+//---------------------------------------------------------------------------
+void TestRoutePanel::gebcoNeedsAllItsColours ()
+{
+    const QUrlQuery query (QUrl (GebcoGrid::address (8, 235, 153, 1)));
+    QVERIFY (query.queryItemValue ("format", QUrl::FullyDecoded).contains ("8bit"));
+    QVERIFY (! GebcoGrid::address (8, 235, 153).contains ("8bit"));
+    QImage image (query.queryItemValue ("width").toInt (),
+                  query.queryItemValue ("height").toInt (), QImage::Format_Indexed8);
+    image.fill (0);
+    for (int colours : { 100, 256 }) {
+        image.setColorTable (QList<QRgb> (colours, qRgb (22, 90, 168)));
+        QCOMPARE (GebcoGrid::tile (image, 8, 235, 153).isNull (), colours == 256);
+    }
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::gebcoIsWhereEmodnetIsNot ()
+{
+    for (double scale : { 100.0, 200.0, 400.0, 3000.0 }) {
+        TileNetwork network;
+        network.emodnetIsHere = false;
+        QTemporaryDir disk;
+        DepthLayer depths (&network, disk.path ());
+        depths.setDepths (true);
+        const int w = mapSize.width (), h = mapSize.height ();
+        Projection_ZYGRIB proj (w, h, 0, 0, scale);
+        proj.setMapPointInScreen (151.6, -33.8, w/2, h/2);
+        const QImage image = drawnAtLast (depths, &proj, network);
+        QVERIFY (network.askedTo ("wms.gebco.net") > 0);
+        QVERIFY (network.askedTo ("wms.gebco.net") < 30);
+        // Far enough from the limits: two cells, smoothed
+        const int d = 3 + int (scale * 2 / 240);
+        for (int i : { 5, w/2 - d, w/2 + d, w - 5 }) {
+            const QRgb land = image.pixel (i, h/2 - d);
+            QVERIFY2 (qRed (land) > qBlue (land) + 8, qPrintable (QString::number (scale)));
+            const QRgb sea = image.pixel (i, h/2 + d + 2);
+            QVERIFY2 (qBlue (sea) > qRed (sea) + 40, qPrintable (QString::number (scale)));
+        }
+        const QRgb deep = image.pixel (w/2 - d - 2, h - 10), low = image.pixel (w/2 + d + 2, h - 10);
+        QVERIFY2 (std::abs (qRed (deep) - 124) < 8 && std::abs (qRed (low) - 164) < 8,
+                  qPrintable (QString ("%1: %2 %3").arg (scale).arg (qRed (deep)).arg (qRed (low))));
+    }
+}
+
+//---------------------------------------------------------------------------
+// Its server often has a problem for a moment. The older edition is there until then.
+//---------------------------------------------------------------------------
+void TestRoutePanel::gebcoIsAskedAgain ()
+{
+    TileNetwork network;
+    network.emodnetIsHere = false;
+    network.refusals = 1000;
+    QTemporaryDir disk;
+    DepthLayer depths (&network, disk.path ());
+    depths.setDepths (true);
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 0, 0, 400);
+    proj.setMapPointInScreen (151.6, -33.8, mapSize.width ()/2, mapSize.height ()/2);
+    const QImage before = drawnAtLast (depths, &proj, network);
+    QVERIFY (! isEmpty (before));
+    const qsizetype nb = network.askedTo ("wms.gebco.net");
+    QVERIFY (nb > 0);
+    QCOMPARE (1000 - network.refusals, int (nb));   // once each, for the moment
+
+    QCOMPARE (network.askedTo ("8bit"), 0);
+
+    network.refusals = 0;                           // now with fewer colours
+    QObject::connect (&depths, &DepthLayer::changed, &depths, [&] {drawn (depths, &proj);});
+    QTRY_VERIFY_WITH_TIMEOUT (network.askedTo ("wms.gebco.net") >= 2*nb, 8000);
+    QCOMPARE (network.askedTo ("8bit"), nb);
+    QVERIFY (drawnAtLast (depths, &proj, network) != before);
+}
+
+//---------------------------------------------------------------------------
+// Whole, from a tile to the other, and nothing where EMODnet has no depths.
+//---------------------------------------------------------------------------
+void TestRoutePanel::shallowIsobathsAreInTheirPlace ()
+{
+    const QImage none (GridCells (960, 9, 10, 538, 382).width,
+                       GridCells (960, 9, 10, 538, 382).height, QImage::Format_ARGB32);
+    QImage empty = none;
+    empty.fill (Qt::transparent);
+    QVERIFY (isEmpty (ShallowIsobaths::tile (empty, 10, 538, 382)));
+    QVERIFY (ShallowIsobaths::tile (empty.copy (0, 0, 20, 20), 10, 538, 382).isNull ());
+
+    TileNetwork network;
+    QTemporaryDir disk;
+    DepthLayer depths (&network, disk.path ());
+    depths.setDepths (true);
+    const int w = mapSize.width (), h = mapSize.height ();
+    for (double scale : { 1000.0, 3000.0, 9000.0 }) {
+        Projection_ZYGRIB proj (w, h, 0, 0, scale);
+        proj.setMapPointInScreen (9.32, 41.3, w/2, h/2);
+        const QImage image = drawnAtLast (depths, &proj, network);
+        for (double lon : { 9.310, 9.320, 9.330 }) {
+            int i = 0, j = 0, found = 0, away = 0;
+            proj.map2screen (lon, 41.3, &i, &j);
+            for (int y = 0; y < h; y++) {
+                const auto isDark = [&] (int x) {return qGray (image.pixel (x, y)) < 75;};
+                found += isDark (i-1) || isDark (i) || isDark (i+1) || isDark (i+2) || isDark (i-2);
+                away += isDark (i-6) && isDark (i+6);
+            }
+            // (all, except for the numbers and their white border)
+            QVERIFY2 (found > h - 90, qPrintable (QString ("%1 %2: %3").arg (scale).arg (lon).arg (found)));
+            QVERIFY (away < 60);
+        }
+        // That of 5 metres, with its colour
+        int i = 0, j = 0, found = 0;
+        proj.map2screen (9.305, 41.3, &i, &j);
+        for (int y = 0; y < h; y++) {
+            bool red = false;
+            for (int x = i-2; x <= i+2; x++) {
+                const QRgb c = image.pixel (x, y);
+                red = red || (qRed (c) > 150 && qGreen (c) < 90 && qBlue (c) > 80);
+            }
+            found += red;
+        }
+        QVERIFY2 (found > h - 90, qPrintable (QString ("%1: %2").arg (scale).arg (found)));
+    }
+    QVERIFY (network.askedTo ("SLD_BODY") > 0);
+    QCOMPARE (network.askedTo ("gebco"), 0);
+}
+
+//---------------------------------------------------------------------------
+// One cell of 3 metres in water of 30: its mean with the others is not shallow.
+//---------------------------------------------------------------------------
+void TestRoutePanel::smallShoalsHaveTheirIsobath ()
+{
+    const GridCells cells = ShallowIsobaths::cellsOf (11, 1076, 764);
+    QImage answer (cells.width, cells.height, QImage::Format_ARGB32);
+    const auto shade = [] (double depth) {
+        const int grey = int (255 * (1 - depth/51));
+        return qRgb (grey, grey, grey);
+    };
+    answer.fill (shade (30.5));
+    const auto dangers = [&] {
+        const QImage tile = ShallowIsobaths::tile (answer, 11, 1076, 764);
+        int nb = 0;
+        for (int j = 0; j < tile.height (); j++)
+            for (int i = 0; i < tile.width (); i++)
+                nb += tile.pixel (i, j) == ShallowIsobaths::DANGER_COLOR;
+        return nb;
+    };
+    QCOMPARE (dangers (), 0);
+    answer.setPixel (cells.width/2, cells.height/2, shade (3));
+    QVERIFY (dangers () > 10);
 }
 
 //---------------------------------------------------------------------------
@@ -944,7 +1367,7 @@ void TestRoutePanel::diskIsNotFilled ()
     cache.maxDiskSize = 10000;
     TileCache::Source source;
     source.name = "new";
-    source.address = [] (int level, int x, int y) {
+    source.address = [] (int level, int x, int y, int) {
         return QString ("http://tiles.test/%1/%2/%3.png").arg (level).arg (x).arg (y);
     };
     QSignalSpy arrived (&cache, &TileCache::arrived);

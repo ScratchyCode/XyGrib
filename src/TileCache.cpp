@@ -32,10 +32,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace {
 
-const int MAX_RUNNING = 8;
 const int TIMEOUT = 30*1000;                    // ms
 const int PAUSE_MIN = 15, PAUSE_MAX = 300;      // seconds, without a network
 const int RETRY_FAILED = 60;                    // seconds, for one tile
+const int RETRY_OVERLOADED = 10;                // the first time, then the double
+const int RETRY_REFUSED = 2;                    // the first time, then the double
 const int RETRY_MISSING = 24*3600;              // the server does not have it
 
 qint64 now () {return QDateTime::currentMSecsSinceEpoch ();}
@@ -74,19 +75,24 @@ QString TileCache::fileOf (const QString &key) const
 QImage TileCache::tile (const Source &source, int level, int x, int y, bool ask)
 {
     const QString key = QString ("%1/%2/%3_%4").arg (source.name).arg (level).arg (x).arg (y);
+    const auto adapted = [adapt = source.adapt, level, x, y] (const QImage &image) {
+        return adapt && ! image.isNull () ? adapt (image, level, x, y) : image;
+    };
     const auto request = [&] {
-        if (ask && notBefore.value (key) <= now ())
-            waiting << Request {key, source.address (level, x, y), source.adapt};
+        const qint64 delay = notBefore.value (key) - now ();
+        if (ask && delay <= 0)
+            waiting << Request {key, source.address (level, x, y, refusals.value (key)),
+                                adapted};
+        else if (ask && delay <= 3600*1000)
+            retryIn (int (delay / 1000) + 1);
     };
     if (const QImage *image = memory.object (key))
         return *image;
 
     const QFileInfo file (fileOf (key));
     if (file.exists ()) {
-        QImage image (file.filePath ());
+        const QImage image = adapted (QImage (file.filePath ()));
         if (! image.isNull ()) {
-            if (source.adapt)
-                image = source.adapt (image);
             memory.insert (key, new QImage (image), qMax (1, int (image.sizeInBytes () / 1024)));
             if (source.days > 0 && file.lastModified ().daysTo (QDateTime::currentDateTime ())
                                         > source.days)
@@ -96,6 +102,16 @@ QImage TileCache::tile (const Source &source, int level, int x, int y, bool ask)
     }
     request ();
     return QImage ();
+}
+
+//---------------------------------------------------------------------------
+bool TileCache::isLoading (const Source &source) const
+{
+    const auto isOfIt = [name = source.name + "/"] (const Request &r) {
+        return r.key.startsWith (name);
+    };
+    return std::any_of (waiting.cbegin (), waiting.cend (), isOfIt)
+        || std::any_of (running.cbegin (), running.cend (), isOfIt);
 }
 
 //---------------------------------------------------------------------------
@@ -112,7 +128,7 @@ void TileCache::startRequests ()
 {
     if (! manager || now () < pausedUntil)
         return;
-    while (running.size () < MAX_RUNNING && ! waiting.isEmpty ()) {
+    while (running.size () < maxRunning && ! waiting.isEmpty ()) {
         const Request request = waiting.takeFirst ();
         const bool already = std::any_of (running.cbegin (), running.cend (),
                                 [&] (const Request &r) {return r.key == request.key;});
@@ -135,21 +151,22 @@ void TileCache::finished (QNetworkReply *reply)
     reply->deleteLater ();
     const int status = reply->attribute (QNetworkRequest::HttpStatusCodeAttribute).toInt ();
     const QByteArray data = reply->readAll ();
-    QImage image;
-    if (reply->error () == QNetworkReply::NoError && status == 200)
-        image.loadFromData (data);
+    QImage sent, image;
+    if (reply->error () == QNetworkReply::NoError && status == 200) {
+        sent = QImage::fromData (data);
+        image = request.adapt (sent);
+    }
 
     if (! image.isNull ()) {
         pause = 0;
         notBefore.remove (request.key);
+        refusals.remove (request.key);
         const QString file = fileOf (request.key);
         QDir ().mkpath (QFileInfo (file).path ());
         QSaveFile f (file);
         if (f.open (QIODevice::WriteOnly) && f.write (data) == data.size ())
             f.commit ();
         limitDiskSize ();
-        if (request.adapt)
-            image = request.adapt (image);
         memory.insert (request.key, new QImage (image),
                        qMax (1, int (image.sizeInBytes () / 1024)));
         emit arrived ();
@@ -161,6 +178,19 @@ void TileCache::finished (QNetworkReply *reply)
         waiting.clear ();
         retryIn (pause);
     }
+    else if (! sent.isNull () || (status == 200 && data.contains ("ServiceException"))) {
+        // Not good, or the server of a map (WMS) has a problem: often a moment
+        // later it works.
+        const int seconds = RETRY_REFUSED << qMin (refusals [request.key] ++, 9);
+        notBefore.insert (request.key, now () + seconds * qint64 (1000));
+        retryIn (seconds);
+    }
+    else if (status >= 502 && status <= 504) {
+        // Too many requests, of anybody
+        const int seconds = RETRY_OVERLOADED << qMin (refusals [request.key] ++, 5);
+        notBefore.insert (request.key, now () + seconds * qint64 (1000));
+        retryIn (seconds);
+    }
     else {
         const bool missing = status == 200 || status == 204 || status == 404;
         notBefore.insert (request.key, now ()
@@ -169,12 +199,14 @@ void TileCache::finished (QNetworkReply *reply)
             retryIn (RETRY_FAILED);
     }
     startRequests ();
+    if (! isLoading ())
+        emit allAnswered ();
 }
 
 //---------------------------------------------------------------------------
 void TileCache::retryIn (int seconds)
 {
-    if (! timerRetry.isActive ())
+    if (! timerRetry.isActive () || timerRetry.remainingTime () > seconds*1000 + 100)
         timerRetry.start (seconds*1000 + 100);
 }
 

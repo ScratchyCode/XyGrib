@@ -32,7 +32,7 @@ class Projection;
 
 //---------------------------------------------------------------------------
 // The seabed: shaded depths, isobaths and, apart, the seamarks. Open data from
-// the web maps of EMODnet Bathymetry (with GEBCO beyond Europe) and
+// the web maps of EMODnet Bathymetry, GEBCO (where EMODnet has nothing) and
 // OpenSeaMap. For guidance only: they are not nautical charts.
 //
 // The weather keeps its place: on the colours of a wind map the depths only
@@ -74,20 +74,25 @@ class DepthLayer : public QObject
         };
 
         TileCache tiles;
-        TileCache::Source world;        // shaded depths
-        TileCache::Source europe;       // the same, in detail
-        TileCache::Source isobaths;
+        TileCache::Source europe;       // shaded depths in detail, and the Caribbean
+        TileCache::Source gebco;        // where it has nothing: see GebcoGrid
+        TileCache::Source world;        // on a wide map, or without the others
+        TileCache::Source isobaths;     // from 50 m
+        TileCache::Source shallow;      // 5 to 30 m: see ShallowIsobaths
         TileCache::Source marks;
         bool    showDepths = false;
         bool    showSeamarks = false;
         int     revision = 0;           // changes when tiles arrive
+        bool    postponed = false;      // waits to know if the best one is enough
         Picture shading;
         Picture darkness;               // the same over the weather
         Picture lines;
         QTimer  timerChanged;           // many tiles, one drawing
 
         QImage render (const Projection *proj, double ratio,
-                       const QList<const TileCache::Source *> &sources, double sharpness);
+                       const QList<const TileCache::Source *> &sources, double sharpness,
+                       bool ask = true);
+        QImage renderDepths (const Projection *proj, double ratio);
         void update ();
 };
 

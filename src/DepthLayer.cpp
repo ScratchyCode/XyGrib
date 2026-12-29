@@ -23,7 +23,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QtMath>
 #include <cmath>
 
+#include "GebcoGrid.h"
 #include "Projection.h"
+#include "ShallowIsobaths.h"
 
 namespace {
 
@@ -42,7 +44,7 @@ double mercator (double lat)
 }
 
 //---------------------------------------------------------------------------
-QString isobathsAddress (int level, int x, int y)
+QString isobathsAddress (int level, int x, int y, int)
 {
     const double side = 2*MERCATOR_HALF / (1 << level);
     const auto metres = [] (double v) {return QString::number (v, 'f', 3);};
@@ -56,7 +58,7 @@ QString isobathsAddress (int level, int x, int y)
 // They come white, with white numbers on dark labels: hard to see on shallow
 // waters and on light colours. The opposite, in dark blue.
 //---------------------------------------------------------------------------
-QImage darkIsobaths (const QImage &source)
+QImage darkIsobaths (const QImage &source, int, int, int)
 {
     QImage image = source.convertToFormat (QImage::Format_ARGB32);
     const int r = 15, g = 25, b = 85;
@@ -91,12 +93,24 @@ QImage shadowOfTheDepths (const QImage &shading)
 }
 
 //---------------------------------------------------------------------------
+bool isOpaque (const QImage &image)
+{
+    for (int j = 0; j < image.height (); j++) {
+        const auto *line = reinterpret_cast<const QRgb *> (image.constScanLine (j));
+        for (int i = 0; i < image.width (); i++)
+            if (qAlpha (line [i]) < 255)
+                return false;
+    }
+    return ! image.isNull ();
+}
+
+//---------------------------------------------------------------------------
 TileCache::Source newSource (const QString &name, const QString &address, int maxLevel)
 {
     TileCache::Source s;
     s.name = name;
     s.maxLevel = maxLevel;
-    s.address = [address] (int level, int x, int y) {
+    s.address = [address] (int level, int x, int y, int) {
         return QString (address).replace ("{z}", QString::number (level))
                                 .replace ("{x}", QString::number (x))
                                 .replace ("{y}", QString::number (y));
@@ -123,6 +137,13 @@ DepthLayer::DepthLayer (QNetworkAccessManager *manager, const QString &cacheDire
 {
     world = newSource ("emodnet-world",
             "https://tiles.emodnet-bathymetry.eu/2020/baselayer/web_mercator/{z}/{x}/{y}.png", 8);
+    gebco.name = "gebco";
+    gebco.size = GebcoGrid::TILE_SIZE;
+    gebco.minLevel = GebcoGrid::MIN_LEVEL;
+    gebco.maxLevel = GebcoGrid::MAX_LEVEL;
+    gebco.days = 180;                   // there is a new edition each year
+    gebco.address = GebcoGrid::address;
+    gebco.adapt = GebcoGrid::tile;
     europe = newSource ("emodnet-europe",
             "https://tiles.emodnet-bathymetry.eu/latest/mean_atlas_land/web_mercator/{z}/{x}/{y}.png", 11);
     europe.minLevel = 7;                // before, the other one is enough
@@ -132,6 +153,7 @@ DepthLayer::DepthLayer (QNetworkAccessManager *manager, const QString &cacheDire
     isobaths.maxLevel = 12;
     isobaths.address = isobathsAddress;
     isobaths.adapt = darkIsobaths;
+    shallow = ShallowIsobaths::source ();
     marks = newSource ("openseamap",
             "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", 18);
     marks.minLevel = 9;                 // nothing in them before
@@ -144,6 +166,12 @@ DepthLayer::DepthLayer (QNetworkAccessManager *manager, const QString &cacheDire
         revision ++;
         if (! isEmpty () && ! timerChanged.isActive ())
             timerChanged.start ();
+    });
+    connect (&tiles, &TileCache::allAnswered, this, [this] {
+        if (postponed && showDepths && ! timerChanged.isActive ()) {
+            revision ++;
+            timerChanged.start ();
+        }
     });
 }
 
@@ -173,7 +201,7 @@ QString DepthLayer::credits () const
 {
     QStringList list;
     if (showDepths)
-        list << "EMODnet Bathymetry, GEBCO";
+        list << "EMODnet Bathymetry, GEBCO Grid";
     if (showSeamarks)
         list << "© OpenSeaMap, © OpenStreetMap contributors";
     return isEmpty () ? QString ()
@@ -194,11 +222,10 @@ void DepthLayer::draw (QPainter &pnt, const Projection *proj, bool overWeather)
             + ' ' + QByteArray::number (ratio) + ' ' + QByteArray::number (revision);
     if (shading.key != key) {
         tiles.beginAsking ();
-        // The shades can be enlarged, the lines and the symbols are read.
-        shading.image = showDepths ? render (proj, ratio, {&world, &europe}, 0.75) : QImage ();
+        shading.image = showDepths ? renderDepths (proj, ratio) : QImage ();
         QList<const TileCache::Source *> sources;
         if (showDepths)
-            sources << &isobaths;
+            sources << &shallow << &isobaths;
         if (showSeamarks)
             sources << &marks;
         lines.image = render (proj, ratio, sources, 1.0);
@@ -221,12 +248,41 @@ void DepthLayer::draw (QPainter &pnt, const Projection *proj, bool overWeather)
 }
 
 //---------------------------------------------------------------------------
+// The best data first, the others under them where there is nothing. They are
+// asked only when it is known that EMODnet is not enough: until then, those
+// already here are shown. GEBCO is slower: its older edition does not wait for it.
+//---------------------------------------------------------------------------
+QImage DepthLayer::renderDepths (const Projection *proj, double ratio)
+{
+    QImage result;
+    bool wait = false;
+    postponed = false;
+    for (const TileCache::Source *source : {&europe, &gebco, &world}) {
+        // The shades can be enlarged, the lines and the symbols are read.
+        const QImage layer = render (proj, ratio, {source}, 0.75, ! wait);
+        postponed = wait;
+        if (result.isNull ())
+            result = layer;
+        else if (! layer.isNull ()) {
+            QPainter pnt (&result);
+            pnt.setCompositionMode (QPainter::CompositionMode_DestinationOver);
+            pnt.drawImage (0, 0, layer);
+        }
+        if (isOpaque (result))
+            break;
+        wait = wait || (source == &europe && tiles.isLoading (europe));
+    }
+    return result;
+}
+
+//---------------------------------------------------------------------------
 // The tiles that cover the map, put together and then adapted to the
 // projection. All the projections are cylindrical: the columns stay the same,
 // only the height of the rows changes.
 //---------------------------------------------------------------------------
 QImage DepthLayer::render (const Projection *proj, double ratio,
-                           const QList<const TileCache::Source *> &sources, double sharpness)
+                           const QList<const TileCache::Source *> &sources, double sharpness,
+                           bool ask)
 {
     const int W = proj->getW (), H = proj->getH ();
     double west = 0, east = 0, lat = 0;
@@ -272,7 +328,8 @@ QImage DepthLayer::render (const Projection *proj, double ratio,
                     const QRectF place ((column-x0)*size, (y-y0)*size, size, size);
                     // In the meantime, the part of a wider one
                     for (int up = 0; up <= 5 && level - up >= source->minLevel; up++) {
-                        const QImage tile = tiles.tile (*source, level-up, x >> up, y >> up, up == 0);
+                        const QImage tile = tiles.tile (*source, level-up, x >> up, y >> up,
+                                                          ask && up == 0);
                         if (tile.isNull ())
                             continue;
                         const double part = double (tile.width ()) / (1 << up);

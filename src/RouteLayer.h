@@ -52,11 +52,14 @@ class RouteLayer
         static QColor  colorOf (Section section);
 
         // comparison: dashed line, can be empty. marks: the departure first.
-        // land: the stretches on land, yellow and black.
+        // land: the stretches on land, yellow and black. Without shoals.
         void setRoute (const SailRoute::Route &route,
                        const SailRoute::Route &comparison,
                        const std::vector<Mark> &marks,
                        const std::vector<LandMap::Stretch> &land = {});
+        // The stretches over the shoals (see ShoalMap), that are known later:
+        // the colour of the isobath of 5 metres.
+        void setShoals (const std::vector<LandMap::Stretch> &newShoals) {shoals = newShoals;}
         void clear ();
         bool isEmpty () const {return route.empty ();}
 
@@ -75,10 +78,14 @@ class RouteLayer
         SailRoute::Route comparison;
         std::vector<Mark> marks;
         std::vector<LandMap::Stretch> land;
+        std::vector<LandMap::Stretch> shoals;
         const SailRoute::Point *highlighted = nullptr;      // one of the above
 
         void drawLines (QPainter &pnt, const Projection *proj, double turn) const;
-        void drawLand  (QPainter &pnt, const Projection *proj, double turn) const;
+        struct Triangle {QPointF place; bool isLand;};
+        std::vector<Triangle> drawDangers (QPainter &pnt, const Projection *proj,
+                                           double turn) const;
+        void drawTriangles (QPainter &pnt, const std::vector<Triangle> &triangles) const;
         void drawMarks (QPainter &pnt, const Projection *proj, double turn) const;
         void drawBoat  (QPainter &pnt, const Projection *proj, double turn,
                         double date) const;

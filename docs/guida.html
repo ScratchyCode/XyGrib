@@ -109,6 +109,7 @@
     di 6 ore tra un orario e l'altro. Lì vale la velocità scritta in «Senza
     previsione» (o in «A motore»), quindi l'orario di arrivo è solo un'ipotesi.</dd>
     <dt>Tratti gialli e neri, con un triangolo</dt><dd>«La rotta tocca terra»: vedi <a href="#terra">qui sotto</a>.</dd>
+    <dt>Tratti magenta e neri, con un triangolo</dt><dd>«Pericolo secche», meno di 5 metri d'acqua: vedi <a href="#secche">qui sotto</a>.</dd>
     <dt>Barca gialla</dt><dd>Dove saresti all'ora mostrata. Sposta il cursore del tempo e la vedi andare incontro
     al meteo.</dd>
   </dl>
@@ -156,13 +157,31 @@
   un punto al largo del capo da doppiare, poi da lì all'arrivo.</p>
   <p>Il controllo usa le coste della mappa, precise a circa un chilometro, 200 metri con le «Mappe ad alta
   risoluzione». Non guarda il primo miglio dalla partenza e l'ultimo prima dell'arrivo, dove ci sono i porti,
-  e non conosce scogli, secche e isole piccole. Guarda solo la linea disegnata: dove si va a bordi la barca se ne
-  allontana, e lì il controllo non vale. Se l'avviso non c'è, la rotta va controllata lo stesso sulla
-  carta nautica.</p>
+  e non conosce scogli e isole piccole: per quelli c'è l'avviso delle secche. Guarda solo la linea disegnata:
+  dove si va a bordi la barca se ne allontana, e lì il controllo non vale. Se l'avviso non c'è, la rotta va
+  controllata lo stesso sulla carta nautica.</p>
   <figure>
     <img loading="lazy" src="immagini/rotta-terra.jpg" width="1047" height="916" alt="Rotta da Genova a Palma: un triangolo giallo su Maiorca e l'avviso nel pannello">
     <figcaption>Da Genova a Palma in linea retta si attraversa Maiorca.</figcaption>
   </figure>
+
+  <h3 id="secche">Pericolo secche</h3>
+  <p>Se la rotta passa dove risultano meno di 5 metri d'acqua, o a meno di 200 metri da lì, il pannello avvisa e
+  sulla mappa il tratto diventa magenta e nero, con un triangolo. È lo stesso colore dell'isobata dei 5 metri,
+  che si vede accendendo i fondali e ingrandendo la mappa. L'avviso è separato da quello della terra, e vede anche
+  isolotti che le coste della mappa non hanno.</p>
+  <figure>
+    <img loading="lazy" src="immagini/rotta-secche.jpg" width="1047" height="916" alt="Rotta da Genova a Livorno: un triangolo magenta sulle secche della Meloria e l'avviso nel pannello">
+    <figcaption>Da Genova a Livorno in linea retta si passa sulle secche della Meloria.</figcaption>
+  </figure>
+  <p>I fondali sono quelli di EMODnet, riferiti al livello della marea più bassa. Il programma li scarica lungo la
+  rotta anche se non li mostri sulla mappa, e poi restano sul computer: prepara la rotta in porto e l'avviso
+  funziona anche al largo. Se mancano, il pannello scrive per quante miglia il controllo non è stato fatto.
+  Coprono i mari europei, le isole atlantiche fino a parte di Capo Verde e i Caraibi orientali.</p>
+  <p>Ogni valore è la media di un quadrato di circa 115 metri. Una secca larga si vede, uno scoglio isolato può
+  mancare. Il primo miglio e l'ultimo non contano, come per la terra, e il controllo non vale dove si va a
+  bordi. I 5 metri sono fissi: se peschi molto, o con onda, tieniti più al largo. Serve sempre la carta
+  nautica.</p>
 </section>
 
 <section id="bolina">
@@ -270,8 +289,8 @@
   <div class="limiti">
     <h2>Prima di fidarti</h2>
     <p>XyGrib aiuta a preparare la navigazione. Non sostituisce le carte nautiche ufficiali, i bollettini, gli
-    avvisi ai naviganti e gli strumenti di bordo. I fondali sono indicativi. L'avviso della terra non vede
-    scogli, secche e isole piccole, e non vale dove si va a bordi.</p>
+    avvisi ai naviganti e gli strumenti di bordo. I fondali sono indicativi. Gli avvisi della terra
+    e delle secche possono non vedere uno scoglio isolato, e non valgono dove si va a bordi.</p>
   </div>
 </section>
 
@@ -281,7 +300,8 @@
   senza alcuna garanzia. Questa versione è curata da ScratchyCode e deriva da
   <a href="https://github.com/tizbac/XyGrib">XyGrib di tizbac</a>, da
   <a href="https://github.com/opengribs/XyGrib">XyGrib di OpenGribs</a> e da zyGrib di Jacques Zaninetti.</p>
-  <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO, OpenSeaMap.
+  <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO Compilation Group (2026) GEBCO 2026 Grid
+  (<a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa</a>), OpenSeaMap.
   Questi enti non hanno partecipato al programma e non ne rispondono.</p>
 </footer>
 </body>

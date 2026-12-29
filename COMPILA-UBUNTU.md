@@ -47,7 +47,7 @@ cmake -S . -B build-deb -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DGNU_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build-deb
 (cd build-deb && cpack -G DEB)
-sudo apt install ./build-deb/xygrib-1.6.0-Linux.deb
+sudo apt install ./build-deb/xygrib-1.6.1-Linux.deb
 ```
 
 ## Rimuovere XyGrib

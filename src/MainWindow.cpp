@@ -569,8 +569,10 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     this->splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
     routePanel->hide ();
 
-    depthLayer = new DepthLayer (networkManager,
-            QStandardPaths::writableLocation (QStandardPaths::CacheLocation) + "/tiles", this);
+    const QString tilesDir = QStandardPaths::writableLocation (QStandardPaths::CacheLocation)
+                                + "/tiles";
+    depthLayer = new DepthLayer (networkManager, tilesDir, this);
+    routePanel->setNetwork (networkManager, tilesDir);
     
     //--------------------------------------------------
     setMenuBar   (menuBar);

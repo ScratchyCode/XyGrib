@@ -32,9 +32,13 @@ GribCropper.h
 GribProvider.h
 ModelRuns.h
 DepthLayer.h
+GebcoGrid.h
+GridCells.h
+ShallowIsobaths.h
 TileCache.h
 RouteLayer.h
 LandMap.h
+ShoalMap.h
 RoutePanel.h
 RouteWeather.h
 SailRoute.h
@@ -106,9 +110,12 @@ GribCropper.cpp
 GribProvider.cpp
 ModelRuns.cpp
 DepthLayer.cpp
+GebcoGrid.cpp
+ShallowIsobaths.cpp
 TileCache.cpp
 RouteLayer.cpp
 LandMap.cpp
+ShoalMap.cpp
 RoutePanel.cpp
 RouteWeather.cpp
 SailRoute.cpp

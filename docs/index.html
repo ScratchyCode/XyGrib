@@ -25,7 +25,7 @@
     <a href="guida.html">Guida</a>
     <a href="https://github.com/ScratchyCode/XyGrib">Codice sorgente</a>
   </div>
-  <p class="nota"><strong id="versione">Versione 1.6.0 del 29 dicembre 2026</strong>
+  <p class="nota"><strong id="versione">Versione 1.6.1 del 29 dicembre 2026</strong>
   (<a href="https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md">novità</a>).
   Windows 10 e 11 a 64 bit: un solo file, niente da installare.</p>
   <p class="nota">Rispetto agli altri XyGrib aggiunge la rotta proiettata sul vento previsto, le correnti marine, i
@@ -45,7 +45,7 @@
     <div><h3>Proiettare la rotta</h3><p>A sola vela, a vela e motore o a velocità costante. Per ogni punto: orario, vento, andatura, velocità stimata.</p></div>
     <div><h3>Scegliere tra molti modelli</h3><p>ICON-EU, ICON-2I per l'Italia, ECMWF, GFS, Arome e Arpege (con una chiave gratuita) e i modelli delle onde. Vedi prima quali corse sono pronte.</p></div>
     <div><h3>Tenere conto della corrente</h3><p>Le correnti marine previste spostano la barca, correggono la prua per restare in rotta e cambiano il vento che la barca sente.</p></div>
-    <div><h3>Vedere i fondali</h3><p>Profondità, isobate dai 50 metri in giù e segnalamenti, da accendere sopra o sotto il meteo.</p></div>
+    <div><h3>Vedere i fondali</h3><p>Profondità, isobate dai 5 metri in giù e segnalamenti, da accendere sopra o sotto il meteo. Se la rotta passa sulle secche, un avviso.</p></div>
     <div><h3>Navigare senza rete</h3><p>Quello che hai scaricato in porto resta sul computer e si consulta al largo.</p></div>
     <div><h3>Adattarlo alla tua barca</h3><p>Lunghezza, tipo di carena e resa. Se nella realtà vai più piano, abbassi la resa e la stima ti segue.</p></div>
   </div>
@@ -107,9 +107,9 @@ sha256sum XyGrib-Ubuntu.deb</pre>
     <h2>Cosa non fa</h2>
     <ul>
       <li>Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti di bordo.</li>
-      <li>I fondali sono indicativi: non usarli sotto costa, vicino agli scogli o in acque basse.</li>
+      <li>I fondali sono indicativi: hanno un valore ogni 115 metri, e uno scoglio isolato può mancare. Non usarli sotto costa o in acque basse.</li>
       <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca. Di bolina con vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste non sono usate.</li>
-      <li>La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma non vede scogli, secche e isole piccole, non controlla i bordi e non cerca il percorso migliore.</li>
+      <li>La rotta è una linea tra due punti: il programma avvisa se tocca terra o passa sulle secche, ma non controlla i bordi e non cerca il percorso migliore. Se l'avviso non c'è, la rotta va controllata lo stesso sulla carta nautica.</li>
       <li>Una previsione resta una previsione: più è lontana nel tempo, meno è affidabile.</li>
     </ul>
   </div>
@@ -131,7 +131,8 @@ sha256sum XyGrib-Ubuntu.deb</pre>
   senza alcuna garanzia. Questa versione è curata da ScratchyCode e deriva da
   <a href="https://github.com/tizbac/XyGrib">XyGrib di tizbac</a>, da
   <a href="https://github.com/opengribs/XyGrib">XyGrib di OpenGribs</a> e da zyGrib di Jacques Zaninetti.</p>
-  <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO, OpenSeaMap.
+  <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO Compilation Group (2026) GEBCO 2026 Grid
+  (<a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa</a>), OpenSeaMap.
   Questi enti non hanno partecipato al programma e non ne rispondono.</p>
 </footer>
 <script>

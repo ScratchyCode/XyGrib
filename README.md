@@ -3,7 +3,7 @@
 **Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
 preparare la navigazione a vela con un approccio "venimo facenno".
 
-**Versione 1.6.0 del 29 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
+**Versione 1.6.1 del 29 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
 proiettata sul vento previsto, le correnti marine, i fondali, l'avviso se la rotta tocca terra e la guida in italiano.
 
 **[Presentazione](https://scratchycode.github.io/XyGrib/)** ·
@@ -56,7 +56,7 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 - Scarica le previsioni direttamente dai servizi meteo: ICON-EU, ICON-2I per l'Italia, ECMWF, GFS e
   i modelli delle onde. Arome e Arpege con una chiave gratuita di Météo-France.
 - Proietta la rotta sul vento previsto: orari, andature, velocità stimata, ore di motore o di bonaccia.
-- Avvisa se la rotta tocca terra.
+- Avvisa se la rotta tocca terra e, a parte, se passa sulle secche: meno di 5 metri d'acqua.
 - Tiene conto delle correnti marine e mostra fondali, isobate e segnalamenti.
 - Funziona senza rete con quello che hai già scaricato.
 
@@ -64,8 +64,8 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 
 - Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti
   di bordo.
-- I fondali sono indicativi. La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma
-  non vede scogli, secche e isole piccole, e non controlla i bordi.
+- I fondali sono indicativi: hanno un valore ogni 115 metri, e uno scoglio isolato può mancare. La rotta è
+  una linea tra due punti: gli avvisi della terra e delle secche non valgono dove si va a bordi.
 - La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca. Di bolina con
   vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste non sono usate.
 

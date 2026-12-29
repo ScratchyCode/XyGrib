@@ -51,8 +51,10 @@ class TileCache : public QObject
             int     minLevel = 0;       // the level n has 2^n x 2^n tiles
             int     maxLevel = 20;
             int     days = 0;           // then a tile is asked again; 0: never
-            std::function<QString (int level, int x, int y)> address;
-            std::function<QImage (const QImage &)> adapt;       // optional
+            // refusals: how many times it was asked in vain, see finished ()
+            std::function<QString (int level, int x, int y, int refusals)> address;
+            // Optional, from what the server gives to the tile. Null: not good.
+            std::function<QImage (const QImage &, int level, int x, int y)> adapt;
         };
 
         TileCache (QNetworkAccessManager *manager, const QString &directory,
@@ -68,11 +70,15 @@ class TileCache : public QObject
         void endAsking ();
 
         bool isLoading () const {return ! running.isEmpty () || ! waiting.isEmpty ();}
+        bool isLoading (const Source &source) const;
+        bool isOffline () const {return pause > 0;}     // the last one had no answer
 
         qint64 maxDiskSize = 300 * 1024 * 1024;
+        int    maxRunning = 8;          // requests at the same time
 
     signals:
         void arrived ();                // or it is time to ask again
+        void allAnswered ();            // well or badly: nothing more is coming
 
     private:
         struct Request {QString key; QString url; std::function<QImage (const QImage &)> adapt;};
@@ -83,6 +89,7 @@ class TileCache : public QObject
         QList<Request> waiting;
         QHash<QNetworkReply *, Request> running;
         QHash<QString, qint64> notBefore;       // failed: when to ask again, ms
+        QHash<QString, int> refusals;           // one after the other
         qint64 pausedUntil = 0;                 // no network
         int    pause = 0;                       // seconds
         QTimer timerRetry;
