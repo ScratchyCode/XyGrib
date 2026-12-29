@@ -33,11 +33,18 @@ class TestSailRoute : public QObject
 
         void currentCarriesTheBoat ();
         void headingAgainstTheCurrent ();
+        void sailsWithTheWindOverTheWater ();
         void currentTooStrong ();
 
         void readsTheWindOfTheFile ();
         void readsTheCurrentOfTheFile ();
         void nothingWithoutAFile ();
+
+        void landIsInsideTheCoastlines ();
+        void landLikeThatOfTheMap ();
+        void landAlongTheRoute ();
+        void harboursAreNotLand ();
+        void damagedCoastlines ();
 };
 
 #endif

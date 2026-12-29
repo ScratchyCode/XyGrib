@@ -148,6 +148,12 @@ double Flow::towards () const
 {
     return normalized360 (deg (std::atan2 (east, north)));
 }
+Flow windOverWater (const Flow &wind, const Flow &current)
+{
+    if (! wind.known || ! current.known)
+        return wind;
+    return Flow::fromComponents (wind.east - current.east, wind.north - current.north);
+}
 
 //===========================================================================
 // Boat
@@ -410,8 +416,8 @@ void Calculation::setSpeeds (Point &p, double heading) const
     p.speed = plan.speed;
     p.zigzag = p.engine = false;
     if (p.wind.known) {
-        const double tws = p.wind.speed ();
-        const double angle = normalized180 (p.wind.from () - p.heading);
+        const double tws = p.windOnWater.speed ();
+        const double angle = normalized180 (p.windOnWater.from () - p.heading);
         p.starboard = angle >= 0;
         p.twa = std::fabs (angle);
         if (plan.propulsion == Plan::CONSTANT_SPEED)
@@ -440,6 +446,7 @@ Point Calculation::look (const Position &position, double time, double course) c
         p.wind = wind (position, time);
     if (current)
         p.current = current (position, time);
+    p.windOnWater = windOverWater (p.wind, p.current);
     const double east  = p.current.known ? p.current.east : 0;
     const double north = p.current.known ? p.current.north : 0;
 
@@ -473,7 +480,7 @@ Point Calculation::look (const Position &position, double time, double course) c
     }
 
     if (p.wind.known) {
-        const double tws = p.wind.speed ();
+        const double tws = p.windOnWater.speed ();
         p.sail = pointOfSail (p.twa);
         p.expectedSpeed = boat.speed (p.twa, tws);
         p.vmg = p.expectedSpeed * std::cos (rad (p.twa));

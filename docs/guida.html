@@ -6,7 +6,7 @@
 <title>Guida a XyGrib per chi va a vela</title>
 <meta name="description" content="Scaricare le previsioni, scegliere il modello, proiettare la rotta e tarare la stima sulla propria barca.">
 <meta property="og:title" content="Guida a XyGrib per chi va a vela">
-<meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-mediterraneo.jpg">
+<meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-tirreno.jpg">
 <link rel="icon" href="immagini/icona.png">
 <link rel="stylesheet" href="stile.css">
 </head>
@@ -80,7 +80,8 @@
     <li>In «Dati barca» scrivi la lunghezza e scegli la carena. Per una barca da crociera carica, «Crociera».</li>
     <li>Scegli «Da A a B» e indica partenza e destinazione con «Scegli su mappa». «Prua e durata» serve invece
     per la navigazione stimata: dove sarai dopo tante ore con quella prua.</li>
-    <li>Controlla l'ora di partenza, che è in UTC. «Ora della mappa» prende quella che stai guardando.</li>
+    <li>Controlla l'ora di partenza, che è in UTC: in Italia è un'ora in meno di quella dell'orologio, due con
+    l'ora legale. «Ora della mappa» prende quella che stai guardando.</li>
     <li>Scegli la propulsione:
       <ul>
         <li>«Solo vela»: decide il vento. In bonaccia la barca aspetta.</li>
@@ -95,18 +96,48 @@
 <section id="risultato">
   <h2>Leggere il risultato</h2>
   <dl>
-    <dt>Tratti blu</dt><dd>Si va a motore.</dd>
-    <dt>Tratti arancioni</dt><dd>Vento in prua o in poppa piena: dovrai bordeggiare o strambare, e la linea vera
+    <dt>Tratti verdi</dt><dd>Si va a vela con un buon angolo al vento.</dd>
+    <dt>Tratti rossi</dt><dd>Vento in prua o in poppa piena: dovrai bordeggiare o strambare, e la linea vera
     non sarà quella disegnata.</dd>
+    <dt>Tratti viola</dt><dd>Si va a motore.</dd>
     <dt>Tratti grigi tratteggiati</dt><dd>Il file non ha più previsione. Lì vale la velocità scritta in «Senza
     previsione» (o in «A motore»), quindi l'orario di arrivo è solo un'ipotesi.</dd>
+    <dt>Tratti gialli e neri, con un triangolo</dt><dd>«La rotta tocca terra»: vedi <a href="#terra">qui sotto</a>.</dd>
     <dt>Barca gialla</dt><dd>Dove saresti all'ora mostrata. Sposta il cursore del tempo e la vedi andare incontro
     al meteo.</dd>
   </dl>
-  <p>Passa il mouse sulla rotta per leggere, punto per punto, ora, vento, andatura, velocità e corrente.</p>
+  <p>Il pannello ripete i colori con le ore di ogni tratto. Passa il mouse sulla rotta per leggere, punto per
+  punto, ora, vento, andatura, velocità e corrente. L'arrivo è scritto in UTC e nell'ora del tuo computer.</p>
   <figure>
-    <img loading="lazy" src="immagini/rotta-mediterraneo.jpg" width="1004" height="916" alt="Rotta da Genova a Palma con tratti blu, arancioni e grigi, e il pannello con il risultato">
-    <figcaption>Da Genova a Palma: i tre colori nella stessa rotta.</figcaption>
+    <img loading="lazy" src="immagini/rotta-tirreno.jpg" width="1047" height="916" alt="Rotta da Ostia alle Bocche di Bonifacio con tratti viola, verdi e rossi, e il pannello con il risultato">
+    <figcaption>Da Ostia alle Bocche di Bonifacio: si esce a motore, poi si va a vela, e nelle ultime ore il
+    vento gira in prua e si bordeggia.</figcaption>
+  </figure>
+
+  <h3>Il vento della mappa e quello che incontri</h3>
+  <p>La mappa mostra il vento di un momento solo, quello scritto in alto. «Vento incontrato» è un'altra cosa:
+  per ogni punto della rotta prende il vento previsto all'ora in cui la barca ci passa. Se parti con il
+  maestrale su un mare che attraverserai domani, sulla mappa vedi 30 nodi e nel pannello magari 15, perché nel
+  frattempo sarà calato. Cambia l'ora della mappa: la barca gialla avanza e sotto di lei c'è il vento di
+  quell'ora.</p>
+
+  <h3>Vento e corrente</h3>
+  <p>Le previsioni danno il vento rispetto al fondo, ma la barca naviga in quello rispetto all'acqua. Con
+  6 nodi di vento e 2 di corrente contraria al vento ne senti 8, con la corrente a favore ne senti 4. Se il
+  file ha le correnti e «Tieni conto della corrente» è attivo, l'angolo al vento e la velocità usano il vento
+  sull'acqua. Passando il mouse sulla rotta leggi tutti e due.</p>
+
+  <h3 id="terra">La rotta tocca terra</h3>
+  <p>La rotta è una linea tra due punti e può passare sopra un'isola. In quel caso il pannello lo dice, con le
+  miglia e il punto dove comincia. Sposta la partenza o la destinazione, oppure dividi la rotta: prima fino a
+  un punto al largo del capo da doppiare, poi da lì all'arrivo.</p>
+  <p>Il controllo usa le coste della mappa, precise a circa un chilometro, 200 metri con le «Mappe ad alta
+  risoluzione». Non guarda il primo miglio dalla partenza e l'ultimo prima dell'arrivo, dove ci sono i porti,
+  e non conosce scogli, secche e isole piccole. Se l'avviso non c'è, la rotta va controllata lo stesso sulla
+  carta nautica.</p>
+  <figure>
+    <img loading="lazy" src="immagini/rotta-terra.jpg" width="1047" height="916" alt="Rotta da Genova a Palma: due triangoli gialli su Maiorca e l'avviso nel pannello">
+    <figcaption>Da Genova a Palma in linea retta si attraversa Maiorca.</figcaption>
   </figure>
 </section>
 
@@ -167,8 +198,8 @@
   <div class="limiti">
     <h2>Prima di fidarti</h2>
     <p>XyGrib aiuta a preparare la navigazione. Non sostituisce le carte nautiche ufficiali, i bollettini, gli
-    avvisi ai naviganti e gli strumenti di bordo. I fondali sono indicativi e la rotta non evita terra, scogli
-    o pericoli.</p>
+    avvisi ai naviganti e gli strumenti di bordo. I fondali sono indicativi. L'avviso della terra non vede
+    scogli, secche e isole piccole.</p>
   </div>
 </section>
 

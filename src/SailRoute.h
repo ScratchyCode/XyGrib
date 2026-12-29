@@ -73,6 +73,12 @@ struct Flow
 };
 using Sampler = std::function<Flow (const Position &, double time)>;
 
+// The forecast gives the wind over the ground; a boat sails with that over the
+// water, that moves with the current. Drifting with a current of 2 kt in a flat
+// calm, there are 2 kt of wind from ahead. Without a known current they are the
+// same.
+Flow windOverWater (const Flow &wind, const Flow &current);
+
 //---------------------------------------------------------------------------
 // Boat
 //---------------------------------------------------------------------------
@@ -84,7 +90,7 @@ double hullFactor (HullProfile profile);
 double waterlineLength (double lengthOverall);              // metres
 double hullSpeed (double waterlineLength, double factor = 1);
 
-// Speed of a boat with a given true wind: angle from the bow (0-180) and
+// Speed of a boat with a given true wind (over the water): angle from the bow (0-180) and
 // speed. RoughBoat is an estimate; a class that reads a real polar (.pol) only
 // has to provide speed().
 class BoatModel
@@ -177,9 +183,10 @@ struct Point
     double speed = 0;               // through the water
     bool   engine = false;          // that of the engine, not of the sails
     double speedOverGround = 0;
-    Flow   wind;
+    Flow   wind;                    // of the forecast, over the ground
     Flow   current;
     // With a known wind only
+    Flow   windOnWater;             // see windOverWater()
     double twa = 0;                 // 0-180
     bool   starboard = true;        // side the wind comes from
     PointOfSail sail = SAIL_NO_GO;

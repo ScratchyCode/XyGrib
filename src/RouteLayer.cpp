@@ -35,11 +35,9 @@ namespace {
 
 const double MOUSE_DISTANCE = 9;            // pixels
 
-const QColor COLOR_LINE        (200, 0, 130);
-const QColor COLOR_INEFFICIENT (255, 120, 0);
-const QColor COLOR_ENGINE      (10, 30, 170);
-const QColor COLOR_NO_WIND     (110, 110, 110);
-const QColor COLOR_COMPARISON  (0, 50, 90);
+const QColor COLOR_MARK       (40, 40, 55);
+const QColor COLOR_COMPARISON (0, 50, 90);
+const QColor COLOR_LAND       (255, 215, 0);
 
 //---------------------------------------------------------------------------
 // Fractions of a pixel, unlike Projection::map2screen: the lines are smooth.
@@ -72,19 +70,6 @@ void forEachTurn (const Projection *proj, const SailRoute::Route &route,
 }
 
 //---------------------------------------------------------------------------
-enum Section { NORMAL, INEFFICIENT, ENGINE, WITHOUT_WIND };
-
-Section sectionOf (const Point &p, bool fileHasWind)
-{
-    if (! p.wind.known)
-        return fileHasWind ? WITHOUT_WIND : NORMAL;
-    if (p.engine)
-        return ENGINE;
-    return p.sail == SailRoute::SAIL_NO_GO || p.sail == SailRoute::SAIL_DEAD_RUN
-                ? INEFFICIENT : NORMAL;
-}
-
-//---------------------------------------------------------------------------
 double distanceToSegment (const QPointF &p, const QPointF &a, const QPointF &b)
 {
     const QPointF ab = b - a;
@@ -95,17 +80,65 @@ double distanceToSegment (const QPointF &p, const QPointF &a, const QPointF &b)
     return std::hypot (d.x (), d.y ());
 }
 
+//---------------------------------------------------------------------------
+bool crosses (const QPolygonF &line, const QRectF &box)
+{
+    for (int i = 0; i + 1 < line.size (); i++) {
+        // The part of the segment that is inside: from first to last
+        const QPointF a = line [i], d = line [i+1] - a;
+        double first = 0, last = 1;
+        const auto cut = [&] (double start, double step, double low, double high) {
+            if (step == 0) {
+                if (start < low || start > high)
+                    last = -1;
+                return;
+            }
+            const double k0 = (low - start) / step, k1 = (high - start) / step;
+            first = std::max (first, std::min (k0, k1));
+            last  = std::min (last,  std::max (k0, k1));
+        };
+        cut (a.x (), d.x (), box.left (), box.right ());
+        cut (a.y (), d.y (), box.top (), box.bottom ());
+        if (first <= last)
+            return true;
+    }
+    return false;
+}
+
 } // namespace
+
+//---------------------------------------------------------------------------
+RouteLayer::Section RouteLayer::sectionOf (const Point &p)
+{
+    if (! p.wind.known)
+        return WITHOUT_WIND;
+    if (p.engine)
+        return ENGINE;
+    return p.sail == SailRoute::SAIL_NO_GO || p.sail == SailRoute::SAIL_DEAD_RUN
+                ? WIND_AHEAD_OR_BEHIND : SAILING;
+}
+// Different in lightness too, for those who do not tell red from green.
+QColor RouteLayer::colorOf (Section section)
+{
+    switch (section) {
+        case SAILING:              return QColor (0, 175, 65);
+        case WIND_AHEAD_OR_BEHIND: return QColor (205, 0, 0);
+        case ENGINE:               return QColor (140, 40, 225);
+        default:                   return QColor (110, 110, 110);
+    }
+}
 
 //---------------------------------------------------------------------------
 void RouteLayer::setRoute (const SailRoute::Route &newRoute,
                            const SailRoute::Route &newComparison,
-                           const std::vector<Mark> &newMarks)
+                           const std::vector<Mark> &newMarks,
+                           const std::vector<LandMap::Stretch> &newLand)
 {
     highlighted = nullptr;
     route = newRoute;
     comparison = newComparison;
     marks = newMarks;
+    land = newLand;
 }
 void RouteLayer::clear ()
 {
@@ -133,6 +166,7 @@ void RouteLayer::draw (QPainter &pnt, const Projection *proj, double date) const
     });
     forEachTurn (proj, route, [&] (double turn) {
         drawLines (pnt, proj, turn);
+        drawLand (pnt, proj, turn);
         drawBoat (pnt, proj, turn, date);
         drawMarks (pnt, proj, turn);
     });
@@ -142,27 +176,28 @@ void RouteLayer::draw (QPainter &pnt, const Projection *proj, double date) const
 //---------------------------------------------------------------------------
 void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) const
 {
-    // The whole line on a light border, that makes it visible on any colour
+    // The whole line on a light border and a dark one: the wind has the same
+    // colours as the sections, and they must not be lost on it.
     QPolygonF line;
     for (const Point &p : route.track)
         line << screenPoint (proj, p.position, turn);
     pnt.setBrush (Qt::NoBrush);
-    pnt.setPen (QPen (QColor (255, 255, 255, 210), 5.5, Qt::SolidLine,
-                      Qt::RoundCap, Qt::RoundJoin));
-    pnt.drawPolyline (line);
+    for (const QPen &border : { QPen (QColor (20, 20, 30), 8.4), QPen (Qt::white, 6.8) }) {
+        QPen pen (border);
+        pen.setCapStyle (Qt::RoundCap);
+        pen.setJoinStyle (Qt::RoundJoin);
+        pnt.setPen (pen);
+        pnt.drawPolyline (line);
+    }
 
     // Each section with its colour
-    const bool fileHasWind = std::any_of (route.track.begin (), route.track.end (),
-                                          [] (const Point &p) {return p.wind.known;});
     for (int i = 0; i + 1 < line.size (); ) {
-        const Section section = sectionOf (route.track [i], fileHasWind);
+        const Section section = sectionOf (route.track [i]);
         QPolygonF part;
         part << line [i];
-        while (i + 1 < line.size () && sectionOf (route.track [i], fileHasWind) == section)
+        while (i + 1 < line.size () && sectionOf (route.track [i]) == section)
             part << line [++i];
-        QPen pen (section == NORMAL ? COLOR_LINE
-                    : section == INEFFICIENT ? COLOR_INEFFICIENT
-                    : section == ENGINE ? COLOR_ENGINE : COLOR_NO_WIND, 2.8);
+        QPen pen (colorOf (section), 4.4);
         pen.setJoinStyle (Qt::RoundJoin);
         pen.setCapStyle (Qt::FlatCap);
         if (section == WITHOUT_WIND)
@@ -174,11 +209,53 @@ void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) 
     // The points, when there is room for them
     const QPointF first = screenPoint (proj, route.points.front ().position, turn);
     const QPointF last  = screenPoint (proj, route.points.back ().position, turn);
-    if (QLineF (first, last).length () > 12.0 * route.points.size ()) {
+    if (QLineF (first, last).length () > 18.0 * route.points.size ()) {
         pnt.setPen (Qt::NoPen);
-        pnt.setBrush (QColor (60, 0, 40));
+        pnt.setBrush (QColor (20, 20, 30));
         for (const Point &p : route.points)
-            pnt.drawEllipse (screenPoint (proj, p.position, turn), 2.2, 2.2);
+            pnt.drawEllipse (screenPoint (proj, p.position, turn), 1.8, 1.8);
+    }
+}
+
+//---------------------------------------------------------------------------
+// Where the route is on land. A stretch can be shorter than a pixel: a
+// triangle shows it at any scale.
+//---------------------------------------------------------------------------
+void RouteLayer::drawLand (QPainter &pnt, const Projection *proj, double turn) const
+{
+    std::vector<QPointF> triangles;
+    for (const LandMap::Stretch &stretch : land) {
+        QPolygonF line;
+        line << screenPoint (proj, stretch.first, turn);
+        for (const Point &p : route.track)
+            if (p.miles > stretch.from && p.miles < stretch.to)
+                line << screenPoint (proj, p.position, turn);
+        line << screenPoint (proj, stretch.last, turn);
+        QPen pen (Qt::black, 8.4);
+        pen.setCapStyle (Qt::FlatCap);
+        pnt.setPen (pen);
+        pnt.drawPolyline (line);
+        pen = QPen (COLOR_LAND, 6);
+        pen.setCapStyle (Qt::FlatCap);
+        pen.setDashPattern ({1.4, 1.2});
+        pnt.setPen (pen);
+        pnt.drawPolyline (line);
+
+        const QPointF middle = line [line.size () / 2];
+        if (std::none_of (triangles.begin (), triangles.end (), [&] (const QPointF &p) {
+                return QLineF (p, middle).length () < 20;}))
+            triangles.push_back (middle);
+    }
+    for (const QPointF &p : triangles) {
+        const QPolygonF triangle { p + QPointF (0, -11), p + QPointF (11, 8), p + QPointF (-11, 8) };
+        QPen pen (Qt::black, 1.8);
+        pen.setJoinStyle (Qt::RoundJoin);
+        pnt.setPen (pen);
+        pnt.setBrush (COLOR_LAND);
+        pnt.drawPolygon (triangle);
+        pnt.setPen (QPen (Qt::black, 2.4, Qt::SolidLine, Qt::RoundCap));
+        pnt.drawLine (p + QPointF (0, -3.5), p + QPointF (0, 1.5));
+        pnt.drawPoint (p + QPointF (0, 5.2));
     }
 }
 
@@ -232,13 +309,16 @@ void RouteLayer::drawMarks (QPainter &pnt, const Projection *proj, double turn) 
         if (! screen.contains (places [i]))
             continue;
         const bool isDeparture = i == 0, isEnd = i + 1 == marks.size ();
-        pnt.setPen (QPen (isDeparture ? QColor (0, 110, 40) : COLOR_LINE, 2.4));
+        pnt.setPen (QPen (COLOR_MARK, 2.4));
         pnt.setBrush (Qt::white);
         if (isEnd && ! isDeparture)
             pnt.drawRect (QRectF (places [i] - QPointF (5, 5), QSizeF (10, 10)));
         else
             pnt.drawEllipse (places [i], 5.5, 5.5);
     }
+    QPolygonF line;
+    for (const Point &p : route.track)
+        line << screenPoint (proj, p.position, turn);
     // A label where there is room for it. The first ones and the last one are
     // the most important; those that do not fit appear when zooming in.
     std::vector<size_t> order;
@@ -253,6 +333,8 @@ void RouteLayer::drawMarks (QPainter &pnt, const Projection *proj, double turn) 
                            metrics.height () + 2);
         const QPointF p = places [i];
         const double w = size.width (), h = size.height ();
+        // Beside the line if possible, otherwise on it
+        QRectF place;
         for (const QPointF &corner : { p + QPointF (10, -h/2), p + QPointF (-10-w, -h/2),
                                        p + QPointF (-w/2, -10-h), p + QPointF (-w/2, 10),
                                        p + QPointF (8, -8-h), p + QPointF (8, 8),
@@ -263,13 +345,19 @@ void RouteLayer::drawMarks (QPainter &pnt, const Projection *proj, double turn) 
                             [&box] (const QRectF &r) {return r.intersects (box);});
             if (! free)
                 continue;
-            used.push_back (box);
+            const bool onTheLine = crosses (line, box);
+            if (! onTheLine || place.isEmpty ())
+                place = box;
+            if (! onTheLine)
+                break;
+        }
+        if (! place.isEmpty ()) {
+            used.push_back (place);
             pnt.setPen (Qt::NoPen);
             pnt.setBrush (QColor (255, 255, 255, 225));
-            pnt.drawRoundedRect (box, 3, 3);
+            pnt.drawRoundedRect (place, 3, 3);
             pnt.setPen (Qt::black);
-            pnt.drawText (box, Qt::AlignCenter, marks [i].label);
-            break;
+            pnt.drawText (place, Qt::AlignCenter, marks [i].label);
         }
     }
 

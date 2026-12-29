@@ -10,7 +10,15 @@ Apri il terminale e scrivi:
 curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
 ```
 
-Scarica l'ultima versione, la compila e la installa. Lo stesso comando la aggiorna.
+Scarica il pacchetto `XyGrib-Ubuntu.deb` dell'ultima versione pubblicata e lo installa. Se
+su questo computer il pacchetto non va bene, scarica i sorgenti della stessa versione e li
+compila. Lo stesso comando la aggiorna.
+
+Per compilarla comunque sul proprio computer:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash -s -- --compila
+```
 
 ## Dallo ZIP
 
@@ -39,7 +47,7 @@ cmake -S . -B build-deb -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DGNU_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build-deb
 (cd build-deb && cpack -G DEB)
-sudo apt install ./build-deb/xygrib-1.4.1-Linux.deb
+sudo apt install ./build-deb/xygrib-1.5.0-Linux.deb
 ```
 
 ## Rimuovere XyGrib

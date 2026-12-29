@@ -377,7 +377,7 @@ error naming the missing piece.
 
 ## Route projection
 
-Four pieces, so that each can change alone:
+Five pieces, so that each can change alone:
 
 - `SailRoute` — the calculations: no widgets, no GRIB, only functions. Wind and current
   are `Sampler`s (place, time → `Flow`), the boat is a `BoatModel`. **A real polar goes
@@ -385,6 +385,10 @@ Four pieces, so that each can change alone:
 - `RouteWeather` — the samplers made from the file open, for every way a file can have the
   wind (components or speed and direction, 10 m or another level). The interpolation in
   time is on the components, never on degrees: between 350° and 10° there is north.
+- `LandMap` — where a route crosses the land, from the coastlines `gshhs_*.rim` (the
+  detailed ones if installed). A place is on land when the coastlines around it are odd;
+  along the route it changes at every coastline crossed. Only the pieces of coast of the
+  1° cells near the route are looked at, so it costs nothing at every change.
 - `RouteLayer` — draws the route and finds its point under the mouse. It is drawn over the
   finished map (`Terrain::drawOverlay`), so that a change does not redraw the weather.
 - `RoutePanel` — the dock. The route is on the map only while the panel is open.
@@ -401,6 +405,15 @@ Rules to keep:
 - `Plan::speed` is the constant speed, that of the engine, and that where the wind is not
   known: the panel changes its label. An engine speed is never lower than that of the
   sails, and its hours are counted only where the wind is known.
+- `Point::wind` is the wind of the forecast, over the ground. The boat is given
+  `Point::windOnWater`, that is wind minus current: angle, speed, VMG and advice come from
+  that one. Show the first one, that is the one on the map, and say when they differ.
+- Colours (`RouteLayer::colorOf`, used by the panel too): green under sail, violet engine,
+  red head to wind or dead run, dashed grey without a forecast, yellow and black on land.
+  They are also colours of the wind: the white and dark borders of the line are needed.
+  Change them together with `docs/`.
+- The warning of the land ignores the first mile, and the last one before a destination
+  (`LandMap::harbourMiles`). It knows no rocks or small islands: never call a route safe.
 - Angles are true. The "best" angles of the advice come from the boat model, in steps of 5°,
   because the curve is a rough one.
 - `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added.
@@ -445,10 +458,13 @@ no message is shown.
 
 - `.github/workflows/ci.yml` — compile + offscreen smoke test on push/PR
   (ubuntu-24.04, Qt6 from apt).
-- `.github/workflows/release.yml` — on `v*` tags builds the Windows program and puts it
-  in a **draft** release: try it, then publish it by hand. Its text is
-  `packaging/note-di-rilascio.md`; the link in `docs/index.html` needs the name of the file
-  to stay `XyGrib-Windows.exe`.
+- `.github/workflows/release.yml` — on `v*` tags builds the Windows program and the .deb
+  for Ubuntu, and puts them in a **draft** release: try it, then publish it by hand. Its
+  text is `packaging/note-di-rilascio.md`; the links in `docs/index.html` and `installa.sh`
+  need the names of the files to stay `XyGrib-Windows.exe` and `XyGrib-Ubuntu.deb`.
+  - The .deb is built on Ubuntu 24.04 by `installa-ubuntu.sh --solo-deb`. In 26.04 the
+    libraries of Qt have lost the `t64` of their names: `packaging/linux/deb-per-tutti.sh`
+    accepts both. It is then installed and started in clean containers of both.
   - MSYS2 **UCRT64** (MinGW GCC + Qt6 + every dependency from pacman). `windeployqt`
     deploys Qt, then `packaging/windows/collect_dlls.sh` walks the PE import tables and
     copies the transitive non-Qt DLLs (PROJ drags in curl/sqlite/tiff/...). Plain MSVC
@@ -461,8 +477,9 @@ no message is shown.
 - `docs/` is the web site (GitHub Pages, branch `master`): `index.html`, and `guida.html`,
   which "Help" opens when the program is in Italian. Its words in quotes are those of
   `data/tr/xyGrib_it.ts`: change them together.
-- `installa.sh` — the one-line install for Ubuntu: downloads `master` and runs
-  `installa-ubuntu.sh`. What is pushed to `master` is what people install.
+- `installa.sh` — the one-line install for Ubuntu: installs the .deb of the latest
+  **published** release. Where `apt` says that it does not fit, it compiles the source of
+  that release with `installa-ubuntu.sh`. The script itself is read from `master`.
 - `packaging/appimage` and `packaging/arch` still work, but nothing runs them by itself.
   `packaging/linux` has the desktop file and the icon that the .deb installs (CPack).
 - The Qt5-era installers and `debian/` were removed in 1.4.1; they are in the git history.

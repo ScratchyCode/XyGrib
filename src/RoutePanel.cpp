@@ -39,6 +39,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QVBoxLayout>
+#include <array>
 #include <cmath>
 
 #include "AngleSpinBox.h"
@@ -474,6 +475,11 @@ QGroupBox *RoutePanel::createResultBox ()
     tableWaypoints->verticalHeader ()->hide ();
     tableWaypoints->verticalHeader ()->setDefaultSectionSize (fontMetrics ().height () + 6);
     tableWaypoints->horizontalHeader ()->setSectionResizeMode (QHeaderView::ResizeToContents);
+    tableWaypoints->horizontalHeaderItem (3)->setToolTip (
+                tr ("Of the forecast, at the time the boat is there"));
+    tableWaypoints->horizontalHeaderItem (4)->setToolTip (
+                tr ("Angle between the bow and the wind. When the current is taken into account "
+                    "it is that of the wind over the water, the one the boat feels."));
     lay->addWidget (tableWaypoints);
 
     lbModel = wrappedLabel ();
@@ -758,6 +764,7 @@ void RoutePanel::updateRoute ()
     layer.clear ();
     route = Route ();
     comparison = Route ();
+    land.clear ();
 
     GriddedReader *reader = plotter && plotter->isReaderOk () ? plotter->getReader () : nullptr;
     const SailRoute::Sampler wind = RouteWeather::wind (reader);
@@ -781,12 +788,26 @@ void RoutePanel::updateRoute ()
             other.path = p.path == Plan::RHUMB_LINE ? Plan::GREAT_CIRCLE : Plan::RHUMB_LINE;
             comparison = SailRoute::compute (other, boat, wind, drifting ? current : noCurrent);
         }
+        updateLand ();
         updateMarks ();
     }
     updateSummary (bool (wind), drifting);
     updateTable ();
     updateModel ();
     emit routeChanged ();
+}
+
+//---------------------------------------------------------------------------
+// The detailed coastlines can be downloaded while the panel is open.
+//---------------------------------------------------------------------------
+void RoutePanel::updateLand ()
+{
+    const QString file = LandMap::bestFile ();
+    if (file != landFile) {
+        landFile = file;
+        landMap.load (file);
+    }
+    land = landMap.along (route, mode () == Plan::TO_DESTINATION && route.end == Route::COMPLETE);
 }
 
 //---------------------------------------------------------------------------
@@ -808,7 +829,7 @@ void RoutePanel::updateMarks ()
     }
     if (route.waypoints.empty ())
         marks.push_back ({ route.track.back (), endLabel () });
-    layer.setRoute (route, comparison, marks);
+    layer.setRoute (route, comparison, marks, land);
 }
 
 //---------------------------------------------------------------------------
@@ -824,6 +845,20 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     const Point &end = route.track.back ();
     QStringList lines, notes;
 
+    if (! land.empty ()) {
+        double miles = 0;
+        for (const LandMap::Stretch &stretch : land)
+            miles += stretch.miles ();
+        const LandMap::Stretch &first = land.front ();
+        const QString howMuch = number (std::max (0.1, miles));
+        lines << "<b style='background-color:#ffd700; color:#000000'>&nbsp;\u26a0 "
+                    + tr ("The route touches land") + "&nbsp;</b> "
+                 + (land.size () == 1 ? tr ("for %1 NM").arg (howMuch)
+                        : tr ("for %1 NM, in %2 places").arg (howMuch).arg (land.size ()))
+                 + ", " + tr ("beginning %1 NM from the departure (%2).")
+                            .arg (number (first.from), positionText (first.first))
+                 + " " + tr ("Move the departure or the destination, or sail it in more legs.");
+    }
     lines << tr ("<b>%1 NM</b> in <b>%2</b>").arg (number (route.miles), durationText (route.hours));
     lines << (toDestination && route.end == Route::COMPLETE ? tr ("Arrival:") : tr ("End:"))
                 + " " + utcAndLocal (end.time);
@@ -836,25 +871,35 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     else
         lines << tr ("Position: %1").arg (positionText (end.position));
 
-    // Wind along the route
-    double weakest = 1e9, strongest = 0, inefficientHours = 0;
+    // Wind along the route, and what moves the boat: the colours of the line
+    double weakest = 1e9, strongest = 0;
+    std::array<double, 4> hoursOf {};
     for (size_t i = 0; i < route.track.size (); i++) {
         const Point &p = route.track [i];
-        if (! p.wind.known)
-            continue;
-        weakest = std::min (weakest, p.wind.speed ());
-        strongest = std::max (strongest, p.wind.speed ());
-        if (i + 1 < route.track.size () && (p.sail == SailRoute::SAIL_NO_GO
-                                            || p.sail == SailRoute::SAIL_DEAD_RUN)
-                                          && ! p.engine)
-            inefficientHours += route.track [i+1].hours - p.hours;
+        if (p.wind.known) {
+            weakest = std::min (weakest, p.wind.speed ());
+            strongest = std::max (strongest, p.wind.speed ());
+        }
+        if (i + 1 < route.track.size ())
+            hoursOf [RouteLayer::sectionOf (p)] += route.track [i+1].hours - p.hours;
     }
     if (weakest <= strongest)
-        lines << tr ("Wind between %1 and %2 kt").arg (number (weakest, 0), number (strongest, 0));
-    if (hasWind && propulsion () == Plan::SAIL_AND_ENGINE)
-        lines << (route.hoursOfEngine > 0.01
-                    ? tr ("Engine: <b>%1</b> (blue on the map)").arg (durationText (route.hoursOfEngine))
-                    : tr ("Engine: not needed"));
+        lines << tr ("Wind that the boat meets: %1 to %2 kt, in each place at the time it gets there")
+                    .arg (number (weakest, 0), number (strongest, 0));
+    const auto addSection = [&] (RouteLayer::Section section, const QString &text) {
+        if (hoursOf [section] > 0.01)
+            lines << QString ("<span style='background-color:#ffffff; color:%1'>&nbsp;\u25a0\u25a0&nbsp;</span> ")
+                            .arg (RouteLayer::colorOf (section).name ())
+                     + text.arg (durationText (hoursOf [section]));
+    };
+    addSection (RouteLayer::SAILING, propulsion () == Plan::CONSTANT_SPEED
+                                        ? tr ("At constant speed: <b>%1</b>")
+                                        : tr ("Under sail: <b>%1</b>"));
+    addSection (RouteLayer::WIND_AHEAD_OR_BEHIND, tr ("Wind ahead or right behind: <b>%1</b>"));
+    addSection (RouteLayer::ENGINE, tr ("Engine: <b>%1</b>"));
+    addSection (RouteLayer::WITHOUT_WIND, tr ("Without a forecast: <b>%1</b>"));
+    if (hasWind && propulsion () == Plan::SAIL_AND_ENGINE && route.hoursOfEngine < 0.01)
+        lines << tr ("Engine: not needed");
     if (hasWind && propulsion () != Plan::SAIL && route.hoursWithoutWind == 0) {
         Plan sailing = plan ();
         sailing.propulsion = Plan::SAIL;
@@ -904,9 +949,6 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     else if (route.end == Route::TOO_LONG)
         notes << tr ("Longer than %1 days: the rest is not calculated.")
                     .arg (int (SailRoute::maxHours / 24));
-    if (inefficientHours > 0.01)
-        notes << tr ("%1 with the wind ahead or right behind (orange on the map).")
-                    .arg (durationText (inefficientHours));
     if (route.hoursBecalmed > 0.01)
         notes << tr ("Becalmed, slower than %1 kt, for %2.")
                     .arg (number (SailRoute::becalmedSpeed, 0), durationText (route.hoursBecalmed));
@@ -921,7 +963,7 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
                         .arg (number (sbSpeed->value ())));
     else if (route.hoursWithoutWind > 0.01
              && RouteWeather::windPeriod (plotter->getReader (), &first, &last)) {
-        QString note = tr ("The file has no wind for %1 of the route (grey on the map).")
+        QString note = tr ("The file has no wind for %1 of the route.")
                             .arg (durationText (route.hoursWithoutWind));
         if (route.track.back ().time > last)
             note += " " + tr ("Its forecast ends on %1.").arg (Util::formatDateTimeShort (last));
@@ -929,6 +971,10 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
             note += " " + tr ("Its forecast starts on %1.").arg (Util::formatDateTimeShort (first));
         notes << note + speedThere;
     }
+    // It is easy to compare them with the arrows of the map
+    if (weakest <= strongest && route.hours >= 3)
+        notes << tr ("The map shows the wind of one moment only. Change its time: the boat moves "
+                     "along the route, with the wind of that hour.");
     for (const QString &note : notes)
         lines << "• " + note;
     lbSummary->setText (lines.join ("<br>"));
@@ -1045,6 +1091,12 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
     lines << distance;
     lines << positionText (p.position);
 
+    for (const LandMap::Stretch &stretch : land)
+        if (p.miles >= stretch.from && p.miles <= stretch.to) {
+            lines << "<b>\u26a0 " + tr ("Here the route is on land") + "</b>";
+            break;
+        }
+
     const bool hasCurrent = p.current.known && p.current.speed () > 0.005;
     QString speed = tr ("Heading %1, speed %2 kt").arg (angleText (p.heading), number (p.speed));
     if (p.engine)
@@ -1053,6 +1105,9 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
         speed += p.twa < 90 ? " " + tr ("made good by tacking") : " " + tr ("made good by gybing");
     if (p.wind.known) {
         lines << tr ("Wind: %1 at %2 kt").arg (angleText (p.wind.from ()), number (p.wind.speed ()));
+        if (hasCurrent)
+            lines << tr ("Over the water, with the current: %1 at %2 kt")
+                        .arg (angleText (p.windOnWater.from ()), number (p.windOnWater.speed ()));
         lines << tr ("TWA %1° %2: <b>%3</b>")
                     .arg (number (p.twa, 0), p.starboard ? tr ("starboard") : tr ("port"),
                           pointOfSailName (p.sail));

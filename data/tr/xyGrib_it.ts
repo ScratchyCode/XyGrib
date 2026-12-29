@@ -4607,10 +4607,6 @@ Procedere ?</translation>
         <translation>Posizione: %1</translation>
     </message>
     <message>
-        <source>Wind between %1 and %2 kt</source>
-        <translation>Vento tra %1 e %2 kt</translation>
-    </message>
-    <message>
         <source>Current: carries the boat %1 NM towards %2 (dashed: without current)</source>
         <translation>Corrente: porta la barca %1 NM verso %2 (tratteggiata: senza corrente)</translation>
     </message>
@@ -4631,16 +4627,8 @@ Procedere ?</translation>
         <translation>Più lunga di %1 giorni: il resto non è calcolato.</translation>
     </message>
     <message>
-        <source>%1 with the wind ahead or right behind (orange on the map).</source>
-        <translation>%1 con il vento in prua o in poppa piena (in arancione sulla mappa).</translation>
-    </message>
-    <message>
         <source>Open a file with the wind to see its angles and the estimated speeds.</source>
         <translation>Apri un file con il vento per vedere le andature e le velocità stimate.</translation>
-    </message>
-    <message>
-        <source>The file has no wind for %1 of the route (grey on the map).</source>
-        <translation>Il file non ha il vento per %1 della rotta (in grigio sulla mappa).</translation>
     </message>
     <message>
         <source>Its forecast ends on %1.</source>
@@ -4786,7 +4774,7 @@ Da A a B: i due punti sono fissi, gli orari vengono calcolati.</translation>
     </message>
     <message>
         <source>Show the other line too</source>
-        <translation>Mostra anche l'altra linea</translation>
+        <translation>Mostra anche l&apos;altra linea</translation>
     </message>
     <message>
         <source>Dashed, to compare the great circle and the rhumb line</source>
@@ -4843,10 +4831,6 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>Prua %1</translation>
     </message>
     <message>
-        <source>Engine: &lt;b&gt;%1&lt;/b&gt; (blue on the map)</source>
-        <translation>Motore: &lt;b&gt;%1&lt;/b&gt; (in blu sulla mappa)</translation>
-    </message>
-    <message>
         <source>Engine: not needed</source>
         <translation>Motore: non serve</translation>
     </message>
@@ -4885,6 +4869,74 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>with the engine</source>
         <translation>a motore</translation>
+    </message>
+    <message>
+        <source>Of the forecast, at the time the boat is there</source>
+        <translation>Quello della previsione, all&apos;ora in cui la barca è lì</translation>
+    </message>
+    <message>
+        <source>Angle between the bow and the wind. When the current is taken into account it is that of the wind over the water, the one the boat feels.</source>
+        <translation>Angolo tra la prua e il vento. Quando si tiene conto della corrente è quello del vento rispetto all&apos;acqua, che è il vento che la barca sente.</translation>
+    </message>
+    <message>
+        <source>The route touches land</source>
+        <translation>La rotta tocca terra</translation>
+    </message>
+    <message>
+        <source>for %1 NM</source>
+        <translation>per %1 NM</translation>
+    </message>
+    <message>
+        <source>for %1 NM, in %2 places</source>
+        <translation>per %1 NM, in %2 punti</translation>
+    </message>
+    <message>
+        <source>beginning %1 NM from the departure (%2).</source>
+        <translation>a partire da %1 NM dalla partenza (%2).</translation>
+    </message>
+    <message>
+        <source>Move the departure or the destination, or sail it in more legs.</source>
+        <translation>Sposta la partenza o la destinazione, oppure dividi la rotta in più tratte.</translation>
+    </message>
+    <message>
+        <source>Wind that the boat meets: %1 to %2 kt, in each place at the time it gets there</source>
+        <translation>Vento incontrato: da %1 a %2 kt, in ogni punto all&apos;ora in cui la barca ci passa</translation>
+    </message>
+    <message>
+        <source>At constant speed: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>A velocità costante: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Under sail: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>A vela: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Wind ahead or right behind: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Vento in prua o in poppa piena: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Engine: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>A motore: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Without a forecast: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Senza previsione: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The file has no wind for %1 of the route.</source>
+        <translation>Il file non ha il vento per %1 della rotta.</translation>
+    </message>
+    <message>
+        <source>The map shows the wind of one moment only. Change its time: the boat moves along the route, with the wind of that hour.</source>
+        <translation>La mappa mostra il vento di un momento solo. Cambia la sua ora: la barca avanza sulla rotta, con il vento di quell&apos;ora.</translation>
+    </message>
+    <message>
+        <source>Here the route is on land</source>
+        <translation>Qui la rotta è sulla terra</translation>
+    </message>
+    <message>
+        <source>Over the water, with the current: %1 at %2 kt</source>
+        <translation>Rispetto all&apos;acqua, con la corrente: da %1 a %2 kt</translation>
     </message>
 </context>
 </TS>

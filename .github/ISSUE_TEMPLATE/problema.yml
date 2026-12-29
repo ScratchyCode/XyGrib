@@ -24,4 +24,4 @@ body:
     attributes:
       label: Versione
       description: Si legge in "Aiuto", "Informazioni su XyGrib".
-      placeholder: 1.4.1
+      placeholder: 1.5.0

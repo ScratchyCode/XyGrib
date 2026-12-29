@@ -1,5 +1,32 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.5.0
+Nella "Proiezione rotta":
+
+- **La rotta tocca terra**: se la linea passa sulla terra il pannello avvisa, con le miglia
+  e il punto dove comincia, e sulla mappa il tratto è giallo e nero con un triangolo. Usa
+  le coste delle mappe, precise a circa 1 km (200 m con quelle ad alta risoluzione), e
+  non guarda il primo miglio dalla partenza e l'ultimo prima dell'arrivo, per i porti.
+  Scogli, secche e isole piccole non ci sono: se l'avviso manca, la rotta va comunque
+  controllata sulla carta nautica.
+- **Colori nuovi**: verde a vela, viola a motore, rosso con il vento in prua o in poppa
+  piena, grigio tratteggiato senza previsione. Il pannello ha la legenda, con le ore di
+  ogni tratto. Un bordo scuro tiene la linea leggibile anche sul vento forte.
+- **Vento e corrente**: angolo, velocità e consigli usano il vento rispetto all'acqua,
+  quello che la barca sente, e non più quello rispetto al fondo. Conta con poco vento e
+  corrente forte. Passando il mouse sulla rotta si leggono tutti e due.
+- **Vento incontrato**: il pannello spiega che è quello di ogni punto all'ora in cui la
+  barca ci passa, mentre la mappa mostra un momento solo.
+- Le etichette dei waypoint non coprono più la linea, se c'è posto accanto.
+
+Il resto:
+
+- **Ubuntu**: ogni versione ha anche il pacchetto `XyGrib-Ubuntu.deb`. Il comando unico
+  installa la versione pubblicata, non più l'ultima modifica della repo, e in pochi
+  secondi. Compila i sorgenti solo dove il pacchetto non va bene.
+- Pagina, guida e README con immagini nuove: da Ostia alle Bocche di Bonifacio e da
+  Lisbona a Terceira. Quelle di prima passavano su Maiorca e su São Jorge.
+
 ## Versione 1.4.1
 - **Windows**: icone nitide e pulsanti standard ("Annulla", "Salva") in italiano. Nella
   1.4.0 c'erano le vecchie icone e i pulsanti in inglese.
@@ -28,7 +55,7 @@ Nel pannello "Proiezione rotta":
   - *Solo vela*: la velocità viene sempre dal vento previsto. Senza vento la barca si
     ferma e aspetta, e il risultato dice per quante ore resta in bonaccia.
   - *Vela e motore*: il motore si accende dove le vele darebbero meno della velocità
-    scritta in "Motore sotto". Il risultato dà le ore di motore, in blu sulla mappa.
+    scritta in "Motore sotto". Il risultato dà le ore di motore.
   - *Velocità costante*: quella scritta, qualunque sia il vento (come prima).
 - Dove il file non ha vento, per esempio dopo la fine della previsione, vale la
   velocità scritta: ora il pannello lo dice.
@@ -63,9 +90,8 @@ mappa. Usa il vento del file aperto, qualunque sia il modello.
 - **Passando il mouse sulla rotta**: ora UTC e locale, miglia fatte e da fare,
   vento, TWA con il lato, andatura, velocità e VMG stimate, corrente, e il
   consiglio di poggiare o orzare quando la prua è inefficiente.
-- In arancione i tratti con il vento in prua o in poppa piena, in grigio
-  tratteggiato quelli oltre la fine della previsione: lì il vento non viene
-  inventato e il pannello lo dice.
+- In grigio tratteggiato i tratti oltre la fine della previsione: lì il vento non
+  viene inventato e il pannello lo dice. Gli altri colori sono spiegati sopra.
 - La barca gialla è dove si troverebbe all'ora mostrata sulla mappa: si muove
   insieme al meteo.
 - Ogni modifica ricalcola subito la rotta. Le scelte restano per la volta dopo.

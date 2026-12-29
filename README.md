@@ -7,7 +7,11 @@ preparare la navigazione a vela con un approccio "venimo facenno".
 **[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
 **[Segnala un problema](https://github.com/ScratchyCode/XyGrib/issues/new/choose)**
 
-![Rotta da Genova a Palma sul vento previsto](docs/immagini/rotta-mediterraneo.jpg)
+![Rotta da Ostia alle Bocche di Bonifacio sul vento previsto](docs/immagini/rotta-tirreno.jpg)
+
+*Da Ostia alle Bocche di Bonifacio: verde a vela, rosso con il vento in prua o in poppa piena, viola a
+motore. La mappa mostra il vento all'ora della partenza, il pannello quello che la barca incontra ora
+per ora.*
 
 ## Scaricarlo
 
@@ -16,12 +20,15 @@ preparare la navigazione a vela con un approccio "venimo facenno".
 e aprilo con un doppio clic. Non si installa nulla. Il file non ha una firma digitale: se compare
 "PC protetto da Windows", premi "Ulteriori informazioni" e poi "Esegui comunque".
 
-**Ubuntu 24.04 o più recente:** apri il terminale e incolla questo comando, che scarica, compila e
-installa. Lo stesso comando serve per aggiornare.
+**Ubuntu 24.04 o più recente:** apri il terminale e incolla questo comando, che scarica e installa
+l'ultima versione pubblicata. Lo stesso comando serve per aggiornare.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash
 ```
+
+Chi preferisce può scaricare il pacchetto
+[XyGrib-Ubuntu.deb](https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Ubuntu.deb).
 
 **Altri sistemi:** si compila seguendo [INSTALL.md](INSTALL.md).
 
@@ -41,6 +48,7 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 - Scarica le previsioni direttamente dai servizi meteo: ICON-EU, ICON-2I per l'Italia, ECMWF, GFS e
   i modelli delle onde. Arome e Arpege con una chiave gratuita di Météo-France.
 - Proietta la rotta sul vento previsto: orari, andature, velocità stimata, ore di motore o di bonaccia.
+- Avvisa se la rotta tocca terra.
 - Tiene conto delle correnti marine e mostra fondali, isobate e segnalamenti.
 - Funziona senza rete con quello che hai già scaricato.
 
@@ -48,7 +56,8 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 
 - Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti
   di bordo.
-- I fondali sono indicativi, e la rotta non evita terra, scogli o pericoli.
+- I fondali sono indicativi. La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma
+  non vede scogli, secche e isole piccole.
 - La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca.
 
 ## Raccontaci com'è andata

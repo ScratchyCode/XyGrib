@@ -1,7 +1,12 @@
 #include <QtTest>
+#include <QRandomGenerator>
+#include <QTemporaryDir>
+#include <QtEndian>
 #include <cmath>
 
 #include "GribReader.h"
+#include "GshhsReader.h"
+#include "LandMap.h"
 #include "RouteWeather.h"
 #include "SailRoute.h"
 #include "tst_sailroute.h"
@@ -60,6 +65,43 @@ time_t dateOf (int hour)
     return QDateTime (QDate (2026, 12, 24), QTime (0, 0),
                       QTimeZone::utc ()).toSecsSinceEpoch () + hour*3600;
 }
+
+//---------------------------------------------------------------------------
+// Coastlines like those of the files gshhs_*.rim
+//---------------------------------------------------------------------------
+QByteArray coastline (int level, const std::vector<Position> &points)
+{
+    QByteArray data;
+    const auto add = [&data] (qint32 value) {
+        char bytes [4];
+        qToLittleEndian (value, bytes);
+        data.append (bytes, 4);
+    };
+    add (0);
+    add (qint32 (points.size ()));
+    add (level);
+    for (int i = 0; i < 6; i++)     // limits, area, Greenwich and source
+        add (0);
+    for (const Position &p : points) {
+        add (qint32 (std::lround (p.lon * 1e6)));
+        add (qint32 (std::lround (p.lat * 1e6)));
+    }
+    return data;
+}
+QByteArray square (int level, double west, double south, double size)
+{
+    return coastline (level, { {west, south}, {west + size, south},
+                               {west + size, south + size}, {west, south + size} });
+}
+QString written (const QTemporaryDir &dir, const QByteArray &data)
+{
+    QFile file (dir.filePath ("gshhs_2.rim"));
+    if (! file.open (QIODevice::WriteOnly))
+        return QString ();
+    file.write (data);
+    return file.fileName ();
+}
+const QString mapOfTheProgram = XYGRIB_SOURCE_DIR "/data/maps/gshhs/gshhs_2.rim";
 
 } // namespace
 
@@ -564,13 +606,51 @@ void TestSailRoute::headingAgainstTheCurrent ()
         QVERIFY (close (p.heading, 360 - 36.87, 0.01));
         QVERIFY (close (normalized180 (p.course), 0, 1e-6));
         QVERIFY (close (p.speedOverGround, 4, 1e-6));
-        QVERIFY (close (p.twa, 36.87, 0.01));       // of the bow
+        // of the bow, in the wind over the water: from 16.7° at 10.4 kt
+        QVERIFY (close (p.wind.from (), 0, 1e-6));
+        QVERIFY (close (p.windOnWater.speed (), std::sqrt (109.0), 1e-6));
+        QVERIFY (close (p.twa, 36.87 + 16.70, 0.01));
     }
     // from behind and from ahead
     QVERIFY (close (compute (plan, boat, Sampler (),
                              steady (Flow::fromComponents (0, 1))).hours, 10, 1e-3));
     QVERIFY (close (compute (plan, boat, Sampler (),
                              steady (Flow::fromComponents (0, -1))).hours, 15, 1e-3));
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::sailsWithTheWindOverTheWater ()
+{
+    const Flow known = Flow::blowingFrom (0, 6);
+    QVERIFY (close (windOverWater (known, Flow::fromComponents (0, 2)).speed (), 8, 1e-9));
+    QVERIFY (close (windOverWater (known, Flow::fromComponents (0, -2)).speed (), 4, 1e-9));
+    const Flow across = windOverWater (known, Flow::fromComponents (3, 0));
+    QVERIFY (close (across.from (), 26.57, 0.01));      // it turns towards the current
+    QVERIFY (close (windOverWater (known, Flow ()).speed (), 6, 1e-9));
+    QVERIFY (! windOverWater (Flow (), Flow::fromComponents (3, 0)).known);
+
+    // 6 kt of wind on the beam, on a current of 2 kt against it or with it
+    Plan plan = headingPlan (90, 5, 1);
+    plan.propulsion = Plan::SAIL;
+    const Flow wind = Flow::blowingFrom (0, 6);
+    const auto speedWith = [&] (const Flow &current) {
+        const Route route = compute (plan, boat, steady (wind), steady (current));
+        // the forecast is told as it is
+        for (const Point &p : route.track)
+            if (! close (p.wind.speed (), 6, 1e-9) || ! close (p.wind.from (), 0, 1e-6))
+                return -1.0;
+        return route.track.front ().speed;
+    };
+    QVERIFY (close (speedWith (Flow::fromComponents (0, 2)),  boat.speed (90, 8), 1e-9));
+    QVERIFY (close (speedWith (Flow::fromComponents (0, -2)), boat.speed (90, 4), 1e-9));
+    QVERIFY (close (speedWith (Flow ()), boat.speed (90, 6), 1e-9));
+
+    // no wind over the water: the boat drifts with the wind and the current
+    const Route calm = compute (plan, boat, steady (wind),
+                                steady (Flow::fromComponents (0, -6)));
+    QVERIFY (close (calm.track.front ().speed, 0, 1e-9));
+    QVERIFY (close (calm.miles, 6, 1e-3));
+    QVERIFY (close (calm.hoursBecalmed, 1, 1e-6));
 }
 
 //---------------------------------------------------------------------------
@@ -658,3 +738,181 @@ void TestSailRoute::nothingWithoutAFile ()
 }
 
 QTEST_MAIN (TestSailRoute)
+
+//===========================================================================
+// Land
+//===========================================================================
+void TestSailRoute::landIsInsideTheCoastlines ()
+{
+    QTemporaryDir dir;
+    LandMap map;
+    QVERIFY (map.isEmpty ());
+    QVERIFY (! map.isLand ({0, 0}));
+    QVERIFY (map.load (written (dir,
+              square (1, 10, 40, 4)                 // an island with a lake,
+            + square (2, 11, 41, 2)                 // that has an island
+            + square (3, 11.5, 41.5, 1)
+            + square (1, 358, 10, 4)                // across Greenwich
+            + square (1, 178, -20, 4)               // and across the date line
+            + coastline (1, { {0, -70}, {120, -72}, {240, -72}, {360, -70} }))));
+    QVERIFY (map.isLand ({10.5, 40.5}));
+    QVERIFY (! map.isLand ({11.2, 41.2}));
+    QVERIFY (map.isLand ({12, 42}));
+    QVERIFY (! map.isLand ({9.9, 42}));
+    QVERIFY (! map.isLand ({12, 44.1}));
+    QVERIFY (! map.isLand ({12, 39.9}));
+    for (double lon : {-1.0, 0.0, 1.0, 359.0, 361.0})
+        QVERIFY (map.isLand ({lon, 12}));
+    QVERIFY (! map.isLand ({-3, 12}));
+    for (double lon : {179.0, 180.0, -179.0, 181.0})
+        QVERIFY (map.isLand ({lon, -18}));
+    for (double lon : {-180.0, -10.0, 0.0, 90.0, 200.0}) {
+        QVERIFY (map.isLand ({lon, -85}));
+        QVERIFY (! map.isLand ({lon, -60}));
+    }
+}
+
+//---------------------------------------------------------------------------
+// The same answer as the coastlines that are drawn, looked at one by one
+//---------------------------------------------------------------------------
+void TestSailRoute::landLikeThatOfTheMap ()
+{
+    LandMap map;
+    QVERIFY (map.load (mapOfTheProgram));
+    std::vector<std::unique_ptr<GshhsPolygon>> polygons;
+    ZUFILE *file = zu_open (qPrintable (mapOfTheProgram), "rb");
+    QVERIFY (file);
+    while (true) {
+        auto p = std::make_unique<GshhsPolygon> (file);
+        if (! p->isOk ())
+            break;
+        polygons.push_back (std::move (p));
+    }
+    zu_close (file);
+    QVERIFY (polygons.size () > 1000);
+    const auto isLand = [&polygons] (double lon, double lat) {
+        int around = 0;
+        for (const auto &p : polygons) {
+            if (lat < p->south || lat > p->north)
+                continue;
+            for (double x : {lon - 360, lon, lon + 360}) {
+                bool inside = false;
+                for (size_t i = 0, j = p->lsPoints.size () - 1; i < p->lsPoints.size (); j = i++) {
+                    const GshhsPoint &a = *p->lsPoints [i], &b = *p->lsPoints [j];
+                    if ((a.lat > lat) != (b.lat > lat)
+                            && x < (b.lon - a.lon) * (lat - a.lat) / (b.lat - a.lat) + a.lon)
+                        inside = ! inside;
+                }
+                around += inside;
+            }
+        }
+        return around % 2 == 1;
+    };
+    QRandomGenerator random (7);
+    int land = 0, wrong = 0;
+    for (int i = 0; i < 1500; i++) {
+        // half of them in Europe
+        const double lon = i%2 ? random.generateDouble () * 360 - 180
+                               : random.generateDouble () * 45 - 10;
+        const double lat = i%2 ? random.generateDouble () * 160 - 85
+                               : random.generateDouble () * 30 + 30;
+        const bool expected = isLand (lon, lat);
+        land += expected;
+        if (map.isLand ({lon, lat}) != expected) {
+            qWarning ("%f %f", lon, lat);
+            wrong ++;
+        }
+    }
+    QCOMPARE (wrong, 0);
+    QVERIFY (land > 400 && land < 1100);
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::landAlongTheRoute ()
+{
+    QTemporaryDir dir;
+    LandMap map;
+    QVERIFY (map.load (written (dir, square (1, 10, 40, 1) + square (1, 10, 41.5, 0.01))));
+    // North along 10.005: 60 miles of the first island, 0.6 of the second one
+    Plan plan = headingPlan (0, 6, 20);
+    plan.from = {10.005, 39.8};
+    const Route route = compute (plan, boat, Sampler ());
+    std::vector<LandMap::Stretch> land = map.along (route, false);
+    QCOMPARE (land.size (), size_t (2));
+    QVERIFY (close (land [0].from, 12, 1e-3));
+    QVERIFY (close (land [0].to, 72, 1e-3));
+    QVERIFY (close (land [0].first.lat, 40, 1e-5));
+    QVERIFY (close (land [0].last.lat, 41, 1e-5));
+    QVERIFY (close (land [1].from, 102, 1e-3));
+    QVERIFY (close (land [1].miles (), 0.6, 1e-3));
+
+    // exactly through a corner, along a side, and nothing at all
+    for (double lon : {10.0, 11.0}) {
+        plan.from.lon = lon;
+        const auto side = map.along (compute (plan, boat, Sampler ()), false);
+        for (const LandMap::Stretch &s : side)
+            QVERIFY (s.to < 103);           // it does not go on after the island
+    }
+    plan.from.lon = 9.9;
+    QVERIFY (map.along (compute (plan, boat, Sampler ()), false).empty ());
+    QVERIFY (map.along (Route (), false).empty ());
+
+    // With the coastlines of the program: the straight line from Genoa to
+    // Palma crosses Mallorca, that from Ostia to the Strait of Bonifacio is
+    // free, across the date line there is Fiji.
+    QVERIFY (map.load (mapOfTheProgram));
+    land = map.along (compute (destinationPlan ({8.92, 44.38}, {2.62, 39.53}, 6),
+                               boat, Sampler ()), true);
+    QVERIFY (! land.empty ());
+    double miles = 0;
+    for (const LandMap::Stretch &s : land)
+        miles += s.miles ();
+    QVERIFY2 (miles > 20 && miles < 35, qPrintable (QString::number (miles)));
+    land = map.along (compute (destinationPlan ({12.22, 41.73}, {9.35, 41.31}, 6),
+                               boat, Sampler ()), true);
+    QVERIFY (land.empty ());
+    land = map.along (compute (destinationPlan ({176, -16.6}, {-178, -16.6}, 6),
+                               boat, Sampler ()), true);
+    QVERIFY (! land.empty ());
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::harboursAreNotLand ()
+{
+    QTemporaryDir dir;
+    LandMap map;
+    QVERIFY (map.load (written (dir, square (1, 10, 40, 1) + square (1, 10, 42, 1))));
+    // From half a mile inside the first island to half a mile inside the second
+    const double half = 0.5/60;
+    const Route route = compute (destinationPlan ({10.5, 41 - half}, {10.5, 42 + half}, 6),
+                                 boat, Sampler ());
+    QVERIFY (map.along (route, true).empty ());
+    // A place on land reached by dead reckoning is no harbour
+    QCOMPARE (map.along (route, false).size (), size_t (1));
+    // Two miles inside are too many
+    const Route inside = compute (destinationPlan ({10.5, 41 - 4*half}, {10.5, 42 + 4*half}, 6),
+                                  boat, Sampler ());
+    const auto land = map.along (inside, true);
+    QCOMPARE (land.size (), size_t (2));
+    QCOMPARE (land [0].from, 0.0);
+    QVERIFY (close (land [1].to, inside.miles, 1e-9));
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::damagedCoastlines ()
+{
+    QTemporaryDir dir;
+    LandMap map;
+    QVERIFY (! map.load (QString ()));
+    QVERIFY (! map.load (dir.filePath ("missing")));
+    QVERIFY (! map.load (written (dir, "")));
+    QVERIFY (! map.load (written (dir, QByteArray (1000, '\xff'))));
+    // what comes before the damage is good
+    const QByteArray good = square (1, 10, 40, 1);
+    QVERIFY (map.load (written (dir, good + square (1, 20, 40, 1).left (50))));
+    QVERIFY (map.isLand ({10.5, 40.5}));
+    QVERIFY (! map.isLand ({20.5, 40.5}));
+    QVERIFY (! map.load (written (dir, good.left (30))));
+    QVERIFY (map.isEmpty ());
+    QVERIFY (! map.isLand ({10.5, 40.5}));
+}

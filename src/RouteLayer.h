@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QString>
 #include <vector>
 
+#include "LandMap.h"
 #include "SailRoute.h"
 
 class Projection;
@@ -43,11 +44,18 @@ class RouteLayer
             SailRoute::Point point;
             QString label;
         };
+        // What moves the boat: each one has its colour on the line, the same
+        // one in the results of the panel.
+        enum Section { SAILING, WIND_AHEAD_OR_BEHIND, ENGINE, WITHOUT_WIND };
+        static Section sectionOf (const SailRoute::Point &point);
+        static QColor  colorOf (Section section);
 
         // comparison: dashed line, can be empty. marks: the departure first.
+        // land: the stretches on land, yellow and black.
         void setRoute (const SailRoute::Route &route,
                        const SailRoute::Route &comparison,
-                       const std::vector<Mark> &marks);
+                       const std::vector<Mark> &marks,
+                       const std::vector<LandMap::Stretch> &land = {});
         void clear ();
         bool isEmpty () const {return route.empty ();}
 
@@ -65,9 +73,11 @@ class RouteLayer
         SailRoute::Route route;
         SailRoute::Route comparison;
         std::vector<Mark> marks;
+        std::vector<LandMap::Stretch> land;
         const SailRoute::Point *highlighted = nullptr;      // one of the above
 
         void drawLines (QPainter &pnt, const Projection *proj, double turn) const;
+        void drawLand  (QPainter &pnt, const Projection *proj, double turn) const;
         void drawMarks (QPainter &pnt, const Projection *proj, double turn) const;
         void drawBoat  (QPainter &pnt, const Projection *proj, double turn,
                         double date) const;

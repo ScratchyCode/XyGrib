@@ -417,6 +417,97 @@ void TestRoutePanel::sailsAndEngine ()
 }
 
 //---------------------------------------------------------------------------
+void TestRoutePanel::eachPropulsionHasItsColour ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ();
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 8.4, 42, 300);
+    // The line, away from its marks (the edges are smooth: a pixel near there)
+    const auto hasColour = [&] (RouteLayer::Section section) {
+        QImage image (mapSize, QImage::Format_ARGB32_Premultiplied);
+        image.fill (Qt::white);
+        QPainter pnt (&image);
+        panel.routeLayer ()->draw (pnt, &proj, 0);
+        pnt.end ();
+        const Position &p = panel.currentRoute ().track [15].position;
+        int x, y;
+        proj.map2screen (p.lon, p.lat, &x, &y);
+        for (int j = y-2; j <= y+2; j++)
+            for (int i = x-2; i <= x+2; i++)
+                if (image.pixelColor (i, j) == RouteLayer::colorOf (section))
+                    return true;
+        return false;
+    };
+    comboWith (&panel, "number of legs")->setCurrentIndex (0);      // no waypoints
+    choose (panel, 8, 42);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (texts (&panel).contains ("Without a forecast: <b>12 h"));
+
+    // Wind from 350° at the departure
+    QSpinBox *heading = nullptr;
+    for (QSpinBox *box : panel.findChildren<QSpinBox *> ())
+        if (box->suffix () == "°")
+            heading = box;
+    QVERIFY (heading);
+    plot->setCurrentDate (*plot->getListDates ()->begin ());
+    panel.setPlotter (plot.get ());
+    QTRY_VERIFY (panel.currentRoute ().track.front ().wind.known);
+    QVERIFY (hasColour (RouteLayer::SAILING));
+    QVERIFY (texts (&panel).contains ("Under sail: <b>"));
+    QVERIFY (texts (&panel).contains ("Wind that the boat meets: "));
+    for (int ahead : { 5, 190 }) {
+        heading->setValue (ahead);
+        QTRY_COMPARE (panel.currentRoute ().track.front ().heading, double (ahead));
+        QVERIFY (hasColour (RouteLayer::WIND_AHEAD_OR_BEHIND));
+        QVERIFY (texts (&panel).contains ("Wind ahead or right behind: <b>"));
+    }
+    QComboBox *propulsion = comboWith (&panel, "Sails and engine");
+    propulsion->setCurrentIndex (propulsion->findText ("Sails and engine"));
+    panel.findChild<QDoubleSpinBox *> ("engineBelow")->setValue (60);
+    panel.findChild<QDoubleSpinBox *> ("speed")->setValue (10);
+    QTRY_VERIFY (panel.currentRoute ().track.front ().engine);
+    QVERIFY (hasColour (RouteLayer::ENGINE));
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::warnsAboutTheLand ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    comboWith (&panel, "From A to B")->setCurrentIndex (1);
+    choose (panel, 8.92, 44.38);                    // Genoa
+    panel.pointPicked (2.62, 39.53);                // Palma, across Mallorca
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (! panel.landOnTheRoute ().empty ());
+    QVERIFY (texts (&panel).contains ("The route touches land"));
+
+    // On the line, over the island
+    Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), 2.9, 39.7, 1500);
+    const LandMap::Stretch &stretch = panel.landOnTheRoute ().front ();
+    const double middle = (stretch.from + stretch.to) / 2;
+    for (const Point &p : panel.currentRoute ().track)
+        if (p.miles >= middle) {
+            int i, j;
+            proj.map2screen (p.position.lon, p.position.lat, &i, &j);
+            QVERIFY (panel.textUnderMouse (&proj, QPointF (i, j)).contains ("is on land"));
+            break;
+        }
+
+    choose (panel, 12.22, 41.73);                   // Ostia
+    choose (panel, 9.35, 41.31, true);              // Strait of Bonifacio
+    QTRY_VERIFY (panel.landOnTheRoute ().empty ());
+    QCOMPARE (panel.currentRoute ().track.front ().position.lat, 41.73);
+    QVERIFY (! texts (&panel).contains ("The route touches land"));
+}
+
+//---------------------------------------------------------------------------
 void TestRoutePanel::isAsItWasTheLastTime ()
 {
     QMainWindow window;
@@ -487,7 +578,8 @@ void TestRoutePanel::tellsWhatIsUnderTheMouse ()
     int i, j;
     proj.map2screen (middle.position.lon, middle.position.lat, &i, &j);
     const QString text = panel.textUnderMouse (&proj, QPointF (i, j));
-    for (const char *part : {"UTC", "NM from the departure", "TWA", "kt"})
+    for (const char *part : {"UTC", "NM from the departure", "TWA", "kt",
+                             "Over the water, with the current: "})
         QVERIFY2 (text.contains (part), qPrintable (text));
     QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j + 60)), QString ());
     QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j - 60)), QString ());

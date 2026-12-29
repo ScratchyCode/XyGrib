@@ -4,7 +4,8 @@ This includes instructions to download sources and build XyGrib yourself.
 
 - Windows: `XyGrib-Windows.exe`, one file that needs no installation, from
   https://github.com/ScratchyCode/XyGrib/releases
-- Ubuntu 24.04 or later, one command that downloads, builds and installs it:
+- Ubuntu 24.04 or later, one command that installs the .deb of the latest release (or builds
+  its source where the package does not fit):
   `curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash`
 
 ## Prerequisites

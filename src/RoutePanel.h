@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDockWidget>
 #include <QTimer>
 
+#include "LandMap.h"
 #include "RouteLayer.h"
 #include "SailRoute.h"
 
@@ -56,6 +57,7 @@ class RoutePanel : public QDockWidget
         // The route as drawn on the map; empty when the panel is closed.
         RouteLayer *routeLayer () {return &layer;}
         const SailRoute::Route &currentRoute () const {return route;}
+        const std::vector<LandMap::Stretch> &landOnTheRoute () const {return land;}
 
         // The data open. nullptr: none, or about to be deleted.
         void setPlotter (GriddedPlotter *plotter);
@@ -90,6 +92,9 @@ class RoutePanel : public QDockWidget
         RouteLayer       layer;
         SailRoute::Route route;
         SailRoute::Route comparison;
+        LandMap          landMap;           // read with the first route
+        QString          landFile;
+        std::vector<LandMap::Stretch> land; // where the route is on land
         QTimer           timerUpdate;       // many changes, one calculation
 
         qint64 departure = 0;               // UTC
@@ -155,6 +160,7 @@ class RoutePanel : public QDockWidget
         void changed ();
         void updateFields ();
         void updateRoute ();
+        void updateLand ();
         void updateMarks ();
         void updateSummary (bool hasWind, bool hasCurrent);
         void updateTable ();

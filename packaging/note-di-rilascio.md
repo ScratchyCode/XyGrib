@@ -1,6 +1,6 @@
 **Windows (10 e 11, 64 bit):** scarica `XyGrib-Windows.exe` e aprilo con un doppio clic. Non si installa nulla e non servono permessi di amministratore. Il file non è firmato: se Windows mostra «PC protetto da Windows», premi «Ulteriori informazioni» e poi «Esegui comunque», ma solo se lo hai scaricato da questa pagina.
 
-**Ubuntu 24.04 o più recente:** apri il terminale e scrivi
+**Ubuntu 24.04 o più recente:** apri il terminale e scrivi il comando qui sotto, che installa questo pacchetto `XyGrib-Ubuntu.deb`. Lo stesso comando serve per aggiornare.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash

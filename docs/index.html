@@ -7,7 +7,7 @@
 <meta name="description" content="Programma gratuito e open source per preparare la navigazione a vela: previsioni del vento, correnti marine, fondali e proiezione della rotta.">
 <meta property="og:title" content="XyGrib: vento, correnti e rotta sulla stessa mappa">
 <meta property="og:description" content="Programma gratuito e open source per preparare la navigazione a vela.">
-<meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-mediterraneo.jpg">
+<meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-tirreno.jpg">
 <link rel="icon" href="immagini/icona.png">
 <link rel="stylesheet" href="stile.css">
 </head>
@@ -27,9 +27,10 @@
   </div>
   <p class="nota">Windows 10 e 11 a 64 bit. Un solo file, niente da installare.</p>
   <figure>
-    <img src="immagini/rotta-mediterraneo.jpg" width="1004" height="916" alt="Mappa del vento nel Mediterraneo occidentale con la rotta da Genova a Palma di Maiorca, i waypoint con gli orari e il pannello con i dati della barca">
-    <figcaption>Da Genova a Palma con il vento di ICON-EU: in blu i tratti a motore, in arancione quelli con
-    il vento in prua o in poppa piena, in grigio tratteggiato quelli oltre la fine della previsione.</figcaption>
+    <img src="immagini/rotta-tirreno.jpg" width="1047" height="916" alt="Mappa del vento nel Tirreno con la rotta da Ostia alle Bocche di Bonifacio, i waypoint con gli orari e il pannello con i dati della barca">
+    <figcaption>Da Ostia alle Bocche di Bonifacio con il vento di ICON-EU: in verde i tratti a vela, in viola
+    quelli a motore, in rosso quelli con il vento in prua o in poppa piena. La mappa mostra il vento all'ora
+    della partenza; «Vento incontrato», nel pannello, è quello che la barca trova strada facendo.</figcaption>
   </figure>
 </section>
 
@@ -38,14 +39,15 @@
   <div class="cose">
     <div><h3>Proiettare la rotta</h3><p>A sola vela, a vela e motore o a velocità costante. Per ogni punto: orario, vento, andatura, velocità stimata.</p></div>
     <div><h3>Scegliere tra molti modelli</h3><p>ICON-EU, ICON-2I per l'Italia, ECMWF, GFS, Arome e Arpege (con una chiave gratuita) e i modelli delle onde. Vedi prima quali corse sono pronte.</p></div>
-    <div><h3>Tenere conto della corrente</h3><p>Le correnti marine previste spostano la barca, oppure correggono la prua per restare in rotta.</p></div>
+    <div><h3>Tenere conto della corrente</h3><p>Le correnti marine previste spostano la barca, correggono la prua per restare in rotta e cambiano il vento che la barca sente.</p></div>
     <div><h3>Vedere i fondali</h3><p>Profondità, isobate dai 50 metri in giù e segnalamenti, da accendere sopra o sotto il meteo.</p></div>
     <div><h3>Navigare senza rete</h3><p>Quello che hai scaricato in porto resta sul computer e si consulta al largo.</p></div>
     <div><h3>Adattarlo alla tua barca</h3><p>Lunghezza, tipo di carena e resa. Se nella realtà vai più piano, abbassi la resa e la stima ti segue.</p></div>
   </div>
   <figure>
-    <img loading="lazy" src="immagini/rotta-atlantico.jpg" width="1004" height="916" alt="Rotta da Lisbona alle Azzorre sul vento di ECMWF, con i fondali dell'Atlantico in trasparenza">
-    <figcaption>Da Lisbona alle Azzorre con ECMWF, correnti e fondali.</figcaption>
+    <img loading="lazy" src="immagini/rotta-atlantico.jpg" width="1047" height="916" alt="Rotta da Lisbona a Terceira, nelle Azzorre, sul vento di ECMWF, con i fondali dell'Atlantico in trasparenza">
+    <figcaption>Da Lisbona a Terceira, nelle Azzorre, con ECMWF, correnti e fondali. Il tratto grigio
+    tratteggiato è oltre la fine della previsione.</figcaption>
   </figure>
 </section>
 
@@ -57,12 +59,14 @@
   <p>Il file non ha una firma digitale a pagamento, quindi Windows può mostrare «PC protetto da Windows».
   Se lo hai scaricato da questa pagina, premi «Ulteriori informazioni» e poi «Esegui comunque».</p>
   <h3 id="linux">Ubuntu 24.04 o più recente</h3>
-  <p>Apri il terminale e incolla questo comando. Scarica il programma, lo compila e lo mette nel menu;
-  ti chiede la password per installarlo. Per aggiornarlo si ripete lo stesso comando.</p>
+  <p>Apri il terminale e incolla questo comando. Scarica l'ultima versione pubblicata e la mette nel menu;
+  ti chiede la password per installarla. Per aggiornarla si ripete lo stesso comando.</p>
   <div class="comando">
     <pre id="comando">curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa.sh | bash</pre>
     <button type="button" id="copia">Copia</button>
   </div>
+  <p>Se preferisci il pacchetto, scarica
+  <a href="https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Ubuntu.deb">XyGrib-Ubuntu.deb</a>.</p>
 </section>
 
 <section>
@@ -88,7 +92,7 @@
       <li>Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti di bordo.</li>
       <li>I fondali sono indicativi: non usarli sotto costa, vicino agli scogli o in acque basse.</li>
       <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca, e non considera le onde.</li>
-      <li>La rotta è una linea tra due punti: non evita terra e pericoli e non cerca il percorso migliore.</li>
+      <li>La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma non vede scogli, secche e isole piccole, e non cerca il percorso migliore.</li>
       <li>Una previsione resta una previsione: più è lontana nel tempo, meno è affidabile.</li>
     </ul>
   </div>

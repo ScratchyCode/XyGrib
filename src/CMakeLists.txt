@@ -34,6 +34,7 @@ ModelRuns.h
 DepthLayer.h
 TileCache.h
 RouteLayer.h
+LandMap.h
 RoutePanel.h
 RouteWeather.h
 SailRoute.h
@@ -107,6 +108,7 @@ ModelRuns.cpp
 DepthLayer.cpp
 TileCache.cpp
 RouteLayer.cpp
+LandMap.cpp
 RoutePanel.cpp
 RouteWeather.cpp
 SailRoute.cpp

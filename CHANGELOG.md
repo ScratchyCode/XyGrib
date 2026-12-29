@@ -2,6 +2,19 @@
 
 In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.5.0
+- Route projection:
+  - A warning when the route touches land, with how many miles and where. The
+    stretch is yellow and black on the map.
+  - New colours: green under sail, violet with the engine, red with the wind ahead
+    or right behind, dashed grey without a forecast. The panel has the legend, with
+    the hours of each one. A dark border keeps the line visible on any wind.
+  - The angle and the strength of the wind are those over the water when the sea
+    current is known: that is what the boat feels.
+  - The panel tells that its wind is the one met along the way, not that of the map.
+- Ubuntu: the release has a .deb too, and the one-line command installs the
+  published version instead of the last commit.
+
 Changes in version 1.4.1
 - Windows: sharp vector icons, standard buttons in the language of the program.
 - First start: the language of the system is proposed, and the window is large

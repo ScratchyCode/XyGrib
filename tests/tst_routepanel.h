@@ -28,6 +28,8 @@ class TestRoutePanel : public QObject
         void departureThenDestination ();
         void linesToTheDestination ();
         void sailsAndEngine ();
+        void eachPropulsionHasItsColour ();
+        void warnsAboutTheLand ();
         void isAsItWasTheLastTime ();
         void currentIsDrawnApart ();
         void tellsWhatIsUnderTheMouse ();

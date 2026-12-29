@@ -1,11 +1,11 @@
 cmake_minimum_required (VERSION 3.5)
 project (XyGrib)
 set(VERSION_MAJOR 1)
-set(VERSION_MINOR 4)
-set(VERSION_PATCH 1)
+set(VERSION_MINOR 5)
+set(VERSION_PATCH 0)
 
 set(XYGRIB_VERSION "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
-set(XYGRIB_VERSION_DATE "2026-12-28")
+set(XYGRIB_VERSION_DATE "2026-12-29")
 
 option(GNU_PACKAGE "Install into GNU standard directories" OFF)
 option(GEN_TRANSLATIONS "Generate translations" ON)

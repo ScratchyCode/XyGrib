@@ -21,6 +21,7 @@ section { padding:44px 0; border-top:1px solid var(--linea); }
 :focus-visible { outline:3px solid var(--mare); outline-offset:3px; }
 .inizio .nota { font-size:.95rem; color:var(--tenue); }
 figure { margin:30px 0 0; }
+figure + h3 { margin-top:36px; }
 img { max-width:100%; height:auto; display:block; border-radius:8px; border:1px solid var(--linea); }
 figcaption { font-size:.93rem; color:var(--tenue); margin-top:10px; max-width:75ch; }
 .cose { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:26px 40px; margin:0; }

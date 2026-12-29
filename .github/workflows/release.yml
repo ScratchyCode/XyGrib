@@ -1,7 +1,7 @@
 name: Release
 
-# On a v* tag: XyGrib for Windows in one .exe, in a draft release. By hand
-# (workflow_dispatch) the .exe stays among the artifacts of the run.
+# On a v* tag: XyGrib for Windows in one .exe and the .deb for Ubuntu, in a draft
+# release. By hand (workflow_dispatch) they stay among the artifacts of the run.
 on:
   push:
     tags: ["v*"]
@@ -123,12 +123,49 @@ jobs:
           if-no-files-found: warn
 
   # ------------------------------------------------------------------
+  # Ubuntu, one .deb for all the versions. Built on the oldest one: the
+  # libraries of the later ones are compatible with it, only their names
+  # change (deb-per-tutti.sh). installa.sh installs this file.
+  # ------------------------------------------------------------------
+  ubuntu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build
+        run: |
+          bash installa-ubuntu.sh --solo-deb
+          bash packaging/linux/deb-per-tutti.sh build-deb/xygrib-*.deb XyGrib-Ubuntu.deb
+
+      # On clean systems, with only what the package asks for.
+      - name: Smoke test
+        run: |
+          for version in 24.04 26.04; do
+            echo "== Ubuntu $version"
+            docker run --rm -v "$PWD/XyGrib-Ubuntu.deb:/tmp/XyGrib-Ubuntu.deb:ro" "ubuntu:$version" bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq /tmp/XyGrib-Ubuntu.deb > /dev/null
+              rc=0
+              QT_QPA_PLATFORM=offscreen timeout 15 XyGrib || rc=$?
+              # 124: still running when it was stopped, that is what is wanted
+              [ "$rc" -eq 124 ]'
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ubuntu
+          path: XyGrib-Ubuntu.deb
+
+  # ------------------------------------------------------------------
   # Draft release (tags only): only the owner of the repository sees it,
-  # tries the program and then publishes it. The name of the file has no
-  # version: the link of the page (releases/latest/download/...) stays good.
+  # tries the program and then publishes it. The names of the files have no
+  # version: the links of the page (releases/latest/download/...) stay good.
   # ------------------------------------------------------------------
   release:
-    needs: windows
+    needs: [windows, ubuntu]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -139,11 +176,15 @@ jobs:
         with:
           name: windows
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: ubuntu
+
       - name: Create the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" XyGrib-Windows.exe \
+          gh release create "$GITHUB_REF_NAME" XyGrib-Windows.exe XyGrib-Ubuntu.deb \
             --title "XyGrib ${GITHUB_REF_NAME#v}" \
             --draft \
             --notes-file packaging/note-di-rilascio.md
