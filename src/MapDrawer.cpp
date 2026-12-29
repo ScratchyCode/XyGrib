@@ -840,7 +840,8 @@ void MapDrawer::draw_Cartouche_Gridded
     GriddedRecord *rec = reader->getRecord (dtmp, plotter->getCurrentDate());
     if (rec != nullptr) {
         origine = DataCodeStr::toString (rec->getDataCenterModel());
-        duplicated = rec->isDuplicated() ? " (dup)" : "";
+        duplicated = rec->isInterpolated() ? " " + tr("(interpolated)")
+                   : rec->isDuplicated() ? " (dup)" : "";
     }
     //------------------------------------------
     if (reader->getNumberOfDates() > 0)
@@ -920,7 +921,7 @@ void MapDrawer::draw_Cartouche_Gridded
             }
         }
         int dy, w, h, x, y, w1, w2;
-        QColor   transpcolor(255,255,255,180);
+        QColor   transpcolor(255,255,255,215);
         QColor   textcolor(20,20,20,255);
 
         // use a gradient, because it's a bug sometimes with solid pattern (black background)
@@ -942,8 +943,8 @@ void MapDrawer::draw_Cartouche_Gridded
                 w2 = t;
         }
         w  = (w1>w2) ? w1 : w2;
-        dy = fontbig.pointSize()+1;
-        h = n*dy+8;
+        dy = fmsmall.lineSpacing ();
+        h = fmbig.lineSpacing () + (n-1)*dy + 6;
         // A. Degwerth [Cassidian] added support of Arabic language
         x = (QApplication::isRightToLeft() ? proj->getW() - w : 0) + offsetX;
         y = offsetY;
@@ -951,11 +952,11 @@ void MapDrawer::draw_Cartouche_Gridded
         pnt.drawRect(x,y,w,h);
         pnt.setPen(textcolor);
         pnt.setFont(fontbig);
-        pnt.drawText(x+3, y+dy+2, tval2);// forecast validity date
+        pnt.drawText(x+3, y+2+fmbig.ascent (), tval2);// forecast validity date
         // show other data drawed in map
         pnt.setFont(fontsmall);
         for (int i = 0; i < datalist.size(); i++) {
-            pnt.drawText(x+3, y+(i+2)*dy+4, datalist.at(i));
+            pnt.drawText(x+3, y+4+fmbig.lineSpacing ()+i*dy+fmsmall.ascent (), datalist.at(i));
         }
         //--------------------------------------------------
         // Reference dates (bottom left)
@@ -982,7 +983,7 @@ void MapDrawer::draw_Cartouche_Gridded
                     w = t;
             }
             n = datalist.size ();
-            dy = fontdate.pointSize()+2;
+            dy = fmdate.lineSpacing ();
             h = n*dy+2;
             // A. Degwerth [Cassidian] added support of Arabic language
             x = (QApplication::isRightToLeft() ? proj->getW() - w : 0) + offsetX;
@@ -991,7 +992,7 @@ void MapDrawer::draw_Cartouche_Gridded
             pnt.drawRect(x,y,w,h);
             pnt.setPen(textcolor);
             for (int i = 0; i < datalist.size(); i++) {
-                pnt.drawText(x+3, y+(i+1)*dy+2, datalist.at(i));
+                pnt.drawText(x+3, y+1+i*dy+fmdate.ascent (), datalist.at(i));
             }
         }
         //--------------------------------------------------
@@ -1000,14 +1001,13 @@ void MapDrawer::draw_Cartouche_Gridded
         QString sign = tr("XyGrib");
         pnt.setFont(fontsign);
         w = fmsign.horizontalAdvance(sign)+5;
-        dy = fontsign.pointSize()+1;
-        h = dy+2;
+        h = fmsign.lineSpacing ()+2;
         x = QApplication::isRightToLeft() ? 0 : proj->getW() - w;
         y = proj->getH() - h;
         pnt.setPen(transpcolor);
         pnt.drawRect(x,y,w,h);
         pnt.setPen(textcolor);
-        pnt.drawText(x+3, y+dy, sign);
+        pnt.drawText(x+3, y+1+fmsign.ascent (), sign);
     }
 }
 

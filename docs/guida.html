@@ -43,6 +43,8 @@
     maggior parte dei computer. Le ritrovi in «Opzioni», «Mappe ad alta risoluzione».</li>
     <li>Porta il mouse sulla tua zona e ingrandisci con la rotella. Nella barra in alto la manina serve a
     spostare la mappa, il mirino accanto a selezionare un'area.</li>
+    <li>Se le scritte sono piccole, apri «Opzioni», «Dimensione del testo» e scegli «Grande» o «Molto grande». Di notte,
+    sempre in «Opzioni», c'è il «Tema scuro».</li>
   </ol>
 </section>
 
@@ -75,6 +77,25 @@
   </table></div>
   <p>Confronta sempre almeno due modelli. Se dicono cose diverse, la previsione è incerta: preparati al
   più severo dei due.</p>
+  <h3 id="ore">Ogni ora o ogni 3 ore?</h3>
+  <p>In mare aperto <strong>bastano i dati ogni 3 ore</strong>, e il file pesa un terzo. Per ogni punto della rotta il
+  programma calcola il vento tra un orario e l'altro. Con 10 nodi alle 12 e 16 alle 15, alle 13 ne conta 12, e la direzione
+  gira poco alla volta. Non ripete lo stesso valore per 3 ore: sbaglierebbe di più.</p>
+  <div class="tabella"><table>
+    <tr><th>Dati nel file</th><th>Errore sul vento negli orari calcolati</th><th>Arrivo dopo 3 giorni</th></tr>
+    <tr><td>Ogni 3 ore</td><td>1,1 nodi</td><td>cambia in media di 18 minuti</td></tr>
+    <tr><td>Ogni 6 ore</td><td>1,6 nodi</td><td>cambia in media di 35 minuti</td></tr>
+  </table></div>
+  <p>Il confronto è con gli stessi dati ogni ora, su 242 rotte in Atlantico. Due previsioni fatte a 12 ore di distanza
+  sono risultate più diverse, 1,5 nodi: un file leggero e fresco vale più di uno dettagliato e vecchio.</p>
+  <ul>
+    <li><strong>Ogni ora</strong> conviene sotto costa e per le uscite brevi, dove contano brezze e temporali.</li>
+    <li>Un colpo di vento che dura meno di 3 ore può mancare, e sopra i 25 nodi il vento calcolato è in media mezzo
+    nodo più basso: tieni un margine sui tuoi limiti.</li>
+    <li>La mappa mostra solo gli orari che sono nel file. Per leggere il vento tra uno e l'altro passa il mouse sulla
+    rotta.</li>
+    <li>Se tra due orari passano più di 6 ore il programma non calcola nulla: lì la rotta è grigia.</li>
+  </ul>
 </section>
 
 <section id="rotta">
@@ -82,8 +103,10 @@
   <ol>
     <li>Apri «Mare», «Proiezione rotta». A destra compare il pannello.</li>
     <li>In «Dati barca» scrivi la lunghezza e scegli la carena. Per una barca da crociera carica, «Crociera».</li>
-    <li>Scegli «Da A a B» e indica partenza e destinazione con «Scegli su mappa». «Prua e durata» serve invece
-    per la navigazione stimata: dove sarai dopo tante ore con quella prua.</li>
+    <li>In «Tipo» scegli «Da A a B». «Prua e durata» serve invece per la navigazione stimata: dove sarai dopo
+    tante ore con quella prua.</li>
+    <li>Premi «Scegli su mappa» accanto a «Partenza» e clicca il punto. Il tasto della destinazione si accende da
+    solo, blu, con scritto «Clicca sulla mappa»: clicca l'arrivo.</li>
     <li>Controlla l'ora di partenza, che è in UTC: in Italia è un'ora in meno di quella dell'orologio, due con
     l'ora legale. «Ora della mappa» prende quella che stai guardando.</li>
     <li>Scegli la propulsione:
@@ -115,9 +138,18 @@
     <dt>Barca gialla</dt><dd>Dove saresti all'ora mostrata. Sposta il cursore del tempo e la vedi andare incontro
     al meteo.</dd>
   </dl>
-  <p>Il pannello ripete i colori con le ore di ogni tratto. Passa il mouse sulla rotta per leggere, punto per
-  punto, ora, vento, andatura, velocità e corrente, oltre a queste sigle. L'arrivo è scritto in UTC e nell'ora
-  del tuo computer.</p>
+  <p>Il pannello ripete i colori con le ore di ogni tratto. L'arrivo è scritto in UTC e nell'ora del tuo computer.</p>
+
+  <h3>Il riquadro sotto il mouse</h3>
+  <p>Passa il mouse sulla rotta: per quel punto leggi l'ora in cui ci arrivi e quattro gruppi di dati, sempre nello
+  stesso ordine.</p>
+  <dl>
+    <dt>Barca</dt><dd>La velocità stimata, la rotta e la prora. Sono su una riga sola quando sono uguali.</dd>
+    <dt>Vento</dt><dd>Quello previsto a quell'ora, l'angolo dalla prora con l'andatura e la VMG.</dd>
+    <dt>Mare</dt><dd>L'onda e la corrente, se il file le ha.</dd>
+    <dt>Percorso</dt><dd>Quanto hai fatto, quanto resta e la posizione.</dd>
+  </dl>
+  <p>Si vede nell'immagine di <a href="#maltempo">Girare attorno al maltempo</a>. Queste sono le sigle:</p>
   <dl>
     <dt>Rv, rotta vera</dt><dd>La direzione della linea disegnata, in gradi dal nord geografico.</dd>
     <dt>Pv, prora vera</dt><dd>Dove punta la prua per seguire quella linea, sempre dal nord geografico. È diversa
@@ -129,7 +161,7 @@
     stringi o poggi troppo, accanto leggi la migliore, con il suo TWA e le due Pv da tenere, una per lato.</dd>
   </dl>
   <figure>
-    <img loading="lazy" src="immagini/rotta-tirreno.jpg" width="1047" height="916" alt="Rotta da Ostia alle Bocche di Bonifacio con tratti verdi, rossi e viola, le piogge di un fronte e il pannello con il risultato">
+    <img loading="lazy" src="immagini/rotta-tirreno.jpg" width="1100" height="903" alt="Rotta da Ostia alle Bocche di Bonifacio con tratti verdi, rossi e viola, le piogge di un fronte e il pannello con il risultato">
     <figcaption>Da Ostia alle Bocche di Bonifacio: si parte a vela con il vento da sud, poi arriva il fronte, il
     vento gira a ovest e rinforza. Dove a vela si farebbero meno di 3 nodi va il motore.</figcaption>
   </figure>
@@ -141,7 +173,7 @@
   sono bianche, così si leggono anche sul mare: il colore si cambia in «Opzioni», «Parametri grafici».</p>
 
   <h3>Il vento della mappa e quello che incontri</h3>
-  <p>La mappa mostra il vento di un momento solo, quello scritto in alto. «Vento incontrato» è un'altra cosa:
+  <p>La mappa mostra il vento di un momento solo, quello scritto in alto. «Meteo incontrato dalla barca», nel pannello, è un'altra cosa:
   per ogni punto della rotta prende il vento previsto all'ora in cui la barca ci passa. Se parti con il
   maestrale su un mare che attraverserai domani, sulla mappa vedi 30 nodi e nel pannello magari 15, perché nel
   frattempo sarà calato. Cambia l'ora della mappa: la barca gialla avanza e sotto di lei c'è il vento di
@@ -163,7 +195,7 @@
   dove si va a bordi la barca se ne allontana, e lì il controllo non vale. Se l'avviso non c'è, la rotta va
   controllata lo stesso sulla carta nautica.</p>
   <figure>
-    <img loading="lazy" src="immagini/rotta-terra.jpg" width="1047" height="916" alt="Rotta da Genova a Palma: un triangolo giallo su Maiorca e l'avviso nel pannello">
+    <img loading="lazy" src="immagini/rotta-terra.jpg" width="1100" height="903" alt="Rotta da Genova a Palma: un triangolo giallo su Maiorca e l'avviso nel pannello">
     <figcaption>Da Genova a Palma in linea retta si attraversa Maiorca.</figcaption>
   </figure>
 
@@ -173,7 +205,7 @@
   che si vede accendendo i fondali e ingrandendo la mappa. L'avviso è separato da quello della terra, e vede anche
   isolotti che le coste della mappa non hanno.</p>
   <figure>
-    <img loading="lazy" src="immagini/rotta-secche.jpg" width="1047" height="916" alt="Rotta da Genova a Livorno: un triangolo magenta sulle secche della Meloria e l'avviso nel pannello">
+    <img loading="lazy" src="immagini/rotta-secche.jpg" width="1100" height="903" alt="Rotta da Genova a Livorno: un triangolo magenta sulle secche della Meloria e l'avviso nel pannello">
     <figcaption>Da Genova a Livorno in linea retta si passa sulle secche della Meloria.</figcaption>
   </figure>
   <p>I fondali sono quelli di EMODnet, riferiti al livello della marea più bassa. Il programma li scarica lungo la
@@ -201,9 +233,9 @@
     diretta» li toglie tutti.</li>
   </ol>
   <figure>
-    <img loading="lazy" src="immagini/rotta-waypoint.jpg" width="1181" height="884" alt="Rotta dalle Azzorre a Brest piegata verso sud con un waypoint, la rotta diretta tratteggiata e la tabella che le confronta">
+    <img loading="lazy" src="immagini/rotta-waypoint.jpg" width="1250" height="874" alt="Rotta dalle Azzorre a Brest piegata verso sud con un waypoint, la rotta diretta tratteggiata, il riquadro con i dati del waypoint e la tabella che confronta le due rotte">
     <figcaption>Dalle Azzorre a Brest: la diretta, tratteggiata, passa 34 ore con più di 4 metri d'onda. Passando più a sud
-    sono 42 miglia e 14 ore in più, e l'onda resta sotto i 4 metri.</figcaption>
+    sono 36 miglia e 12 ore in più, e l'onda resta sotto i 4 metri. Il riquadro è quello del waypoint sotto il mouse.</figcaption>
   </figure>
   <p>La tabella del risultato confronta le due rotte. Guarda anche «Meno di 6 kt di vento»: allontanarsi troppo dalla
   burrasca può voler dire restare senza vento. Se compare «Senza previsione», su quelle ore il confronto non vale.</p>
@@ -233,7 +265,7 @@
   GPS la contiene già. Se leggi la bussola, metti in «Correz. bussola» la somma di declinazione e deviazione, positiva a est:
   3 gradi dimenticati, a 5 nodi, sembrano un quarto di nodo di corrente.</p>
   <figure>
-    <img loading="lazy" src="immagini/logbook.jpg" width="862" height="928" alt="Quattro tratti di navigazione da Ostia verso ovest, con il punto stimato e lo spostamento, e il pannello Logbook con la prora da tenere">
+    <img loading="lazy" src="immagini/logbook.jpg" width="1100" height="903" alt="Quattro tratti di navigazione da Ostia verso ovest, con il punto stimato e lo spostamento, e il pannello Logbook con la prora da tenere">
     <figcaption>Una navigazione simulata da Ostia verso le Bocche di Bonifacio. In blu i punti nave, il quadratino è il
     punto stimato dell'ultimo tratto e la freccia lo spostamento.</figcaption>
   </figure>
@@ -312,11 +344,12 @@
   <ul>
     <li>Prima di partire guarda i primi giorni: è lì che scegli la finestra.</li>
     <li>In «Senza previsione» metti la media che la tua barca tiene di solito in quella stagione.</li>
-    <li>Ogni volta che hai rete scarica una corsa nuova e rifai la rotta partendo da dove sei.</li>
+    <li>Ogni volta che hai rete scarica una corsa nuova e rifai la rotta partendo da dove sei. Se la connessione è
+    lenta premi «File leggero, per il mare aperto...».</li>
     <li>Per il periodo scoperto usa le statistiche del mese, come le pilot chart.</li>
   </ul>
   <figure>
-    <img loading="lazy" src="immagini/rotta-atlantico.jpg" width="1047" height="916" alt="Rotta da Gran Canaria a Santa Lucia, nelle Antille, con le piogge avvolte intorno a un ciclone in mezzo all'Atlantico">
+    <img loading="lazy" src="immagini/rotta-atlantico.jpg" width="1100" height="903" alt="Rotta da Gran Canaria a Santa Lucia, nelle Antille, con le piogge di un fronte e la sua bassa pressione a ovest">
     <figcaption>Da Gran Canaria a Santa Lucia: più di metà della rotta è oltre i 10 giorni di previsione.</figcaption>
   </figure>
 </section>
@@ -325,6 +358,8 @@
   <h2>Prima di perdere la rete</h2>
   <ul>
     <li>Scarica le previsioni: il file resta sul computer e si riapre da solo all'avvio.</li>
+    <li>Prova «File leggero, per il mare aperto...», nel pannello della rotta. Prende solo vento e pressione di GFS, ogni
+    3 ore, già ritagliati sulla rotta: per 7 giorni dalle Azzorre a Brest è meno di 1 MB. Mancano onde e raffiche.</li>
     <li>Scarica le mappe ad alta risoluzione.</li>
     <li>Se usi i fondali, scorri la rotta con la mappa ingrandita: resta visibile senza rete solo ciò che hai già
     guardato.</li>
@@ -337,7 +372,7 @@
   <dl>
     <dt>Windows dice «PC protetto da Windows»</dt><dd>Il file non ha una firma digitale. Se lo hai scaricato da
     questa pagina, premi «Ulteriori informazioni» e poi «Esegui comunque».</dd>
-    <dt>Il download è lento</dt><dd>Alcuni server rallentano gli scaricamenti lunghi. Scegli meno dati o meno giorni.</dd>
+    <dt>Il download è lento</dt><dd>Alcuni server rallentano gli scaricamenti lunghi. Scegli meno dati, meno giorni o <a href="#ore">un orario ogni 3 ore</a>.</dd>
     <dt>Dopo il download un avviso dice che mancano dei dati</dt><dd>Il server non aveva tutte le ore chieste. Se
     manca il vento leggi tra quali orari: con un buco di più di 6 ore la rotta lì è grigia. Riprova più tardi, o
     scegli un'altra corsa con «Disponibilità».</dd>

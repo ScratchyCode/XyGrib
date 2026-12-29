@@ -54,8 +54,6 @@ DateChooser::DateChooser ()
     
     QVBoxLayout *lay = new QVBoxLayout();
     assert (lay);
-    lay->setContentsMargins (0,3,0,0);
-    
     slider = new QSlider (Qt::Horizontal, this);
     assert (slider);
     slider->setRange (0, 0);
@@ -76,6 +74,15 @@ DateChooser::DateChooser ()
     
     lay->addWidget (slider);
     this->setLayout(lay);
+    updateFonts ();
+}
+//------------------------------------------------------------------------
+// The names of the days are partly over the slider
+void DateChooser::updateFonts ()
+{
+    const QFontMetrics fm (Font::getFont (FONT_DateChooser));
+    layout ()->setContentsMargins (0, qMax (3, fm.ascent () - 7), 0, 0);
+    update ();
 }
 //------------------------------------------------------------------------
 DateChooser::~DateChooser ()
@@ -256,7 +263,7 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
         // draw the short name of each day
         QFont fontTitle = Font::getFont(FONT_DateChooser);
         pnt.setFont (fontTitle);
-        int y = 10;
+        const int y = QFontMetrics (fontTitle).ascent ();
         c = QColor(0,0,0);
         pnt.setPen(c);
         t1 = Util::getDayNum (tabDates[0]);

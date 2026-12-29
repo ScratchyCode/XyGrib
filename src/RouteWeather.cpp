@@ -84,6 +84,16 @@ SailRoute::Flow Series::at (double lon, double lat, double time) const
 }
 
 //---------------------------------------------------------------------------
+// Not one that the menu Options made for the map, at a time that only other data have:
+// it would hide the holes.
+//---------------------------------------------------------------------------
+GriddedRecord *recordOfTheFile (GriddedReader *reader, const DataCode &code, time_t date)
+{
+    GriddedRecord *record = reader->getRecord (code, date);
+    return record && ! record->isInterpolated () ? record : nullptr;
+}
+
+//---------------------------------------------------------------------------
 // At the first level that has data: the first one is the best.
 //---------------------------------------------------------------------------
 Series find (GriddedReader *reader, int typeX, int typeY, int typeSpeed,
@@ -101,8 +111,8 @@ Series find (GriddedReader *reader, int typeX, int typeY, int typeSpeed,
                 continue;
             series.components = components;
             for (time_t date : dates) {
-                const Frame frame { date, reader->getRecord (a, date),
-                                          reader->getRecord (b, date) };
+                const Frame frame { date, recordOfTheFile (reader, a, date),
+                                          recordOfTheFile (reader, b, date) };
                 if (frame.a && frame.b)
                     series.frames.push_back (frame);
             }
@@ -156,7 +166,7 @@ SailRoute::WaveSampler RouteWeather::waves (GriddedReader *reader)
         return SailRoute::WaveSampler ();
     std::vector<std::pair<time_t, GriddedRecord *>> frames;
     for (time_t date : reader->getListDates ())
-        if (GriddedRecord *record = reader->getRecord (code, date))
+        if (GriddedRecord *record = recordOfTheFile (reader, code, date))
             frames.push_back ({date, record});
     if (frames.empty ())
         return SailRoute::WaveSampler ();
@@ -211,4 +221,19 @@ std::vector<RouteWeather::Gap> RouteWeather::windGaps (GriddedReader *reader)
             gaps.push_back (gap);
     }
     return gaps;
+}
+
+//---------------------------------------------------------------------------
+std::pair<int, int> RouteWeather::windSteps (GriddedReader *reader, double from, double to)
+{
+    const Series series = findWind (reader);
+    std::pair<int, int> steps {0, 0};
+    for (size_t i = 0; i + 1 < series.frames.size (); i++) {
+        const Gap gap { series.frames [i].date, series.frames [i+1].date };
+        if (double (gap.to) <= from || double (gap.from) >= to || gap.isTooLong ())
+            continue;
+        steps.first  = steps.first ? std::min (steps.first, gap.hours ()) : gap.hours ();
+        steps.second = std::max (steps.second, gap.hours ());
+    }
+    return steps;
 }

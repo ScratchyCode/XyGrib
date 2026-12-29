@@ -46,7 +46,7 @@ class AnimImage
         ~AnimImage ();
         
         QPixmap *pixmap;
-        time_t  date;
+        time_t  date{0};
 };
 
 //=====================================================================================

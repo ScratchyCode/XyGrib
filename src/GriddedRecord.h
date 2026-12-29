@@ -94,7 +94,7 @@ class GriddedRecord : public DataRecordAbstract
         bool   entireWorldInLongitude;
 
     protected:
-        double xmin,xmax, ymin,ymax;
+        double xmin{0},xmax{0}, ymin{0},ymax{0};
         DataCenterModel    dataCenterModel;
     private:
         bool   duplicated{false};

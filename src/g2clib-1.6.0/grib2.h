@@ -236,6 +236,12 @@ void misspack(g2float *,g2int ,g2int ,g2int *, unsigned char *, g2int *);
 void gbit(unsigned char *,g2int *,g2int ,g2int );
 void sbit(unsigned char *,g2int *,g2int ,g2int );
 void gbits(const unsigned char *,  g2int *, g2int , g2int , g2int , g2int );
+//  gbits() gives 0 for what is outside the message that is being read, from
+//  "begin" to "end" (NULL: no limit).
+void g2_limits(const unsigned char *begin, const unsigned char *end);
+//  Damaged messages can declare any length for the optional part of a template.
+#define G2_BOUNDED(n) ((n) < 0 || (n) > 1000000 ? 0 : (n))
+#define G2_MAX_POINTS 300000000
 void sbits(unsigned char *, const g2int *, g2int , g2int , g2int , g2int );
 
 int pack_gp(g2int *, g2int *, g2int *,

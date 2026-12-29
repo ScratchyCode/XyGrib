@@ -41,10 +41,10 @@ class QMenu;
 class QNetworkAccessManager;
 class QPushButton;
 class QSpinBox;
-class QStackedWidget;
 class QTableWidget;
 class AngleSpinBox;
 class GriddedPlotter;
+namespace PanelTools {class PickButton; class Sheet;}
 
 //---------------------------------------------------------------------------
 // "Route projection", in the menu Sea: the boat, the route, the results. Every
@@ -112,8 +112,9 @@ class RoutePanel : public QDockWidget, public MapHandles
         void timeAsked (double time);       // when the boat is at the waypoint moved
         void routeChanged ();               // to be drawn again
         void pickingPoint (bool on);        // the next click on the map is for it
+        // (the light one chooses its model by itself)
         void downloadAsked (double west, double south, double east, double north,
-                            const QString &model, int days);
+                            const QString &model, int days, bool isLight);
 
     private:
         GriddedPlotter  *plotter = nullptr;
@@ -145,19 +146,21 @@ class RoutePanel : public QDockWidget, public MapHandles
         QLabel         *lbHullSpeed;
         QSpinBox       *sbEfficiency;
         // Route
+        QComboBox      *cbMode;
         AngleSpinBox   *sbFromLat, *sbFromLon;
-        QPushButton    *btPickFrom;
+        PanelTools::PickButton *btPickFrom;
         QDateTimeEdit  *edDeparture;
         QLabel         *lbTimeZone;
         QPushButton    *btMapTime;
-        QComboBox      *cbMode;
-        QStackedWidget *modeFields;
+        QWidget        *headingFields;          // one or the other, see cbMode
+        QWidget        *destinationFields;
         QSpinBox       *sbHeading;
         QSpinBox       *sbHours;
         AngleSpinBox   *sbToLat, *sbToLon;
-        QPushButton    *btPickTo;
+        PanelTools::PickButton *btPickTo;
         QComboBox      *cbPath;
         QCheckBox      *chkOtherPath;
+        QGroupBox      *viaBox;
         QPushButton    *btUndo;
         QPushButton    *btDirect;
         QCheckBox      *chkMapTime;
@@ -177,13 +180,17 @@ class RoutePanel : public QDockWidget, public MapHandles
         QTableWidget   *tableWaypoints;
         QLabel         *lbModel;
         QPushButton    *btDownload;
+        QPushButton    *btLight;
         // Depths
         QCheckBox      *chkDepths;
         QCheckBox      *chkSeamarks;
 
         QGroupBox *createBoatBox ();
         QGroupBox *createRouteBox ();
+        QGroupBox *createViaBox ();
+        QGroupBox *createSpeedBox ();
         QGroupBox *createLimitsBox ();
+        QGroupBox *createPointsBox ();
         QGroupBox *createResultBox ();
         QGroupBox *createDepthBox ();
         void readSettings ();
@@ -209,7 +216,7 @@ class RoutePanel : public QDockWidget, public MapHandles
         const SailRoute::Point *pointHeld () const;
         bool hasDirectRoute () const;               // to compare with
         SailRoute::Limits limits () const;
-        QString weatherLines (QStringList &notes) const;
+        void addWeather (PanelTools::Sheet &sheet, QStringList &notes) const;
         QString comparisonTable () const;
         QString textWhileDragging () const;
         void updateLand ();
@@ -220,10 +227,10 @@ class RoutePanel : public QDockWidget, public MapHandles
         QStringList shoalNotes () const;
         void updateTable ();
         void updateModel ();
-        QStringList vmgLines (const SailRoute::Point &point) const;
+        void addVmg (PanelTools::Sheet &sheet, const SailRoute::Point &point) const;
         QString describe (const SailRoute::Point &point, const QString &title) const;
         void clearRoute ();
-        void askDownload ();
+        void askDownload (bool isLight);
 };
 
 #endif

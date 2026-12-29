@@ -61,6 +61,8 @@ class BoardPanel : public QDockWidget
         void showDataPointInfo (const DataPointInfo &pf, const Altitude &windAlt);
         void showPosition (double x, double y);
         void clearPosition ();
+        void updateFonts ();             // after a change of theirs
+        int  wholeWidth () const {return mainFrame->width ();}
         void updateLabelsSizes ();
         // Only show the rows that the open file can fill (no reader: no file).
         void setAvailableData (const GriddedReader *reader);

@@ -30,6 +30,7 @@ class TestRendering : public QObject
         void scaleStaysWithTheUser ();
         void placesDoNotDependOnOldMemory ();
         void wheelNeverJumps ();
+        void placeIsWrittenWhenTheMapStops ();
         void areaIsShownWhole_data ();
         void areaIsShownWhole ();
         void valuesAcrossGreenwich ();

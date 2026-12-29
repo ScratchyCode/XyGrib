@@ -144,10 +144,10 @@ Q_OBJECT
         int    W, H;     // taille de la fenêtre (pixels)
         double CX, CY;                  // centre de la vue (longitude/latitude)
         
-        double xmin,xmax, ymax,ymin;  // fenêtre visible (repère longitude/latitude)
+        double xmin{0},xmax{0}, ymax{0},ymin{0};  // fenêtre visible (repère longitude/latitude)
         double scale;       	// échelle courante
         double scalemax;    	// échelle maxi
-        double coefremp;		// Coefficient de remplissage (surface_visible/pixels)
+        double coefremp{0};		// Coefficient de remplissage (surface_visible/pixels)
         bool   cylindrical;		// projection cylindrique (axes orthonormaux) ?
         bool   wrapLongitude = true;	// normalize the window into [-360,360]
         

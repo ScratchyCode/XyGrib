@@ -91,19 +91,17 @@ class GribReader : public RegularGridReader, public LongTaskMessage
 
         void  copyMissingWaveRecords   ();
         void  removeMissingWaveRecords ();
-        void  copyMissingWaveRecords   (DataCode dtc);
 
         virtual bool hasAltitudeData () const  {return hasAltitude;}
         bool    hasAmbiguousHeader ()  {return ambiguousHeader;}
         
         void   interpolateMissingRecords ();
-        void   interpolateMissingRecords (DataCode dtc);
         void   removeInterpolateRecords ();
 
         int countGribRecords (ZUFILE *f);
 
     protected:
-        ZUFILE *file;
+        ZUFILE *file{};
         void clean_vector(std::vector<GribRecord *> &ls);
         void clean_all_vectors();
         void createListDates ();
@@ -114,6 +112,7 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         void mergeRecords (int type1, int type2, int result,
                            double (*merge) (double, double));
         void removeRecords (const DataCode &dtc);
+        void fillMissingRecords (DataCode dtc);
 
         int seekgb_zu (
                 ZUFILE *lugb, g2int iseek, g2int mseek, g2int *lskip, g2int *lgrib);

@@ -11,7 +11,8 @@
 
 struct png_stream {
    unsigned char *stream_ptr;     /*  location to write PNG stream  */
-   g2int stream_len;               /*  number of bytes written       */
+   g2int stream_len;               /*  number of bytes read          */
+   g2int stream_size;              /*  number of bytes there         */
 };
 typedef struct png_stream png_stream;
 
@@ -30,6 +31,8 @@ void user_read_data(png_structp png_ptr,png_bytep data, png_uint_32 length)
      mem=(png_stream *)png_get_io_ptr(png_ptr);
      ptr=(void *)mem->stream_ptr;
      offset=mem->stream_len;
+     if (offset+(g2int)length > mem->stream_size)
+        png_error(png_ptr,"unexpected end of the image");
 /*     printf("SAGrd %ld %ld %x\n",offset,length,ptr);  */
      memcpy(data,ptr+offset,length);
      mem->stream_len += length;
@@ -37,10 +40,13 @@ void user_read_data(png_structp png_ptr,png_bytep data, png_uint_32 length)
 
 
 
-int dec_png(unsigned char *pngbuf,g2int *width,g2int *height,char *cout)
+/*  pngbuf has len bytes, cout has room for size of them.
+    depth: bits of each value in cout, it can be more than those of the data.  */
+int dec_png(unsigned char *pngbuf,g2int len,g2int *width,g2int *height,char *cout,
+            g2int size,g2int *depth)
 {
     int interlace,color,compres,filter,bit_depth;
-    g2int j,k,n,bytes,clen;
+    g2int j,k,n,clen;
     png_structp png_ptr;
     png_infop info_ptr,end_info;
     png_bytepp row_pointers;
@@ -49,7 +55,7 @@ int dec_png(unsigned char *pngbuf,g2int *width,g2int *height,char *cout)
 
 /*  check if stream is a valid PNG format   */
 
-    if ( png_sig_cmp(pngbuf,0,8) != 0) 
+    if ( len < 8 || png_sig_cmp(pngbuf,0,8) != 0) 
        return (-3);
 
 /* create and initialize png_structs  */
@@ -85,6 +91,7 @@ int dec_png(unsigned char *pngbuf,g2int *width,g2int *height,char *cout)
 
     read_io_ptr.stream_ptr=(png_voidp)pngbuf;
     read_io_ptr.stream_len=0;
+    read_io_ptr.stream_size=len;
 
 /*    Set new custom read function    */
 
@@ -125,8 +132,12 @@ int dec_png(unsigned char *pngbuf,g2int *width,g2int *height,char *cout)
 /*     Copy image data to output string   */
 
     n=0;
-    bytes=bit_depth/8;
-    clen=(*width)*bytes;
+    clen=png_get_rowbytes(png_ptr, info_ptr);
+    *depth=bit_depth;
+    if (clen*(*height) > size) {
+       png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
+       return (-4);
+    }
     for (j=0;j<*height;j++) {
       for (k=0;k<clen;k++) {
         cout[n]=*(row_pointers[j]+k);

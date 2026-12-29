@@ -32,6 +32,12 @@ class TestForecastData : public QObject
         void keepsTheHoursSelected_data ();
         void keepsTheHoursSelected ();
         void damagedFilesAreLeftAlone ();
+        void damagedRecordsAreNotRead_data ();
+        void damagedRecordsAreNotRead ();
+        void damagedMessagesDoNoHarm ();
+        void everyPackingIsRead ();
+        void everyScanningOrderIsRead_data ();
+        void everyScanningOrderIsRead ();
         void downloadsAndJoinsTheFiles ();
         void downloadSaysWhenThereIsNothing ();
         void incompleteFilesAreAskedAgain ();

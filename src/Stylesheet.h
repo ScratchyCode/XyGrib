@@ -18,11 +18,21 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef STYLESHEET_H
 #define STYLESHEET_H
 
-QString styleSheetDef =
+#include <QApplication>
+#include <QWidget>
+
+#include "Util.h"
+
+//---------------------------------------------------------------------------
+// The two skins of the menu Options. In both the titles are bold: they divide long
+// panels in parts that are easy to find again.
+//---------------------------------------------------------------------------
+static const char *const darkStyleSheet =
         "QStatusBar,QScrollBar,QDialog,QMainWindow, QFrame {color: #ffffff; background: #666666}"
         "QPushButton {background-color: #666666; border-style: outset; border-width: 2px;"
                     "border-color: #777777; padding: 6px;min-width: 6em; color: #ffffff;}"
         "QPushButton:pressed {border-width: 2px; border-style: inset;}"
+        "QPushButton:checked {border-style: inset; background-color: #1f78b4;}"
         "QPushButton:disabled {color: #aaaaaa;}"
         "QProgressBar{border: 2px solid grey; border-radius: 5px; text-align: center;}"
         "QProgressBar::chunk{background-color: #ff6600; width: 10px; margin: 0.5px;}"
@@ -33,15 +43,27 @@ QString styleSheetDef =
         "QTabBar::tab {background: #666666; color: #ffffff;}"
         "QTabBar::tab:selected {background: #ffffff; color: #666666; }"
         "QTabBar::tab:hover {background: #aaaaaa; color: #666666; }"
-        "QDockWidget, QGroupBox {color: #ffffff;}"
+        "QDockWidget, QGroupBox {color: #ffffff; font-weight: bold;}"
+        "QToolTip {color: #ffffff; background: #444444; border: 1px solid #aaaaaa; padding: 4px;}"
         ;
 
-QString menuStyleSheetDef =
+static const char *const darkMenuStyleSheet =
         "QMenu,QMenuBar {color: #ffffff; background: #666666;}"
         "QMenuBar::item:selected, QMenu::item::selected {color: #666666; background-color: #dddddd;}"
         "QMenu::item:disabled {color: #aaaaaa;}"
         ;
 
+// The widgets keep the look of the system
+static const char *const lightStyleSheet =
+        "QDockWidget, QGroupBox {font-weight: bold;}"
+        "QPushButton:checked {background-color: #1f78b4; color: #ffffff;}"
+        "QToolTip {color: #1a1a1a; background: #fffdf0; border: 1px solid #808080; padding: 4px;}"
+        ;
 
+inline void applySkin (QApplication *app, QWidget *mainWindow)
+{
+    app->setStyleSheet (Util::isDarkSkin () ? darkMenuStyleSheet : "");
+    mainWindow->setStyleSheet (Util::isDarkSkin () ? darkStyleSheet : lightStyleSheet);
+}
 
 #endif // STYLESHEET_H

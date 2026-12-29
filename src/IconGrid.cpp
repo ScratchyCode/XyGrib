@@ -83,6 +83,9 @@ void IconGrid::setLatitudes (const std::vector<float>& lat)
     if (lat.size () != srcLat.size ())
         forgetTarget ();        // a new domain
     srcLat = lat;
+    for (float &v : srcLat)         // damaged values are left out
+        if (! (std::fabs (v) <= 90.01f))
+            v = std::numeric_limits<float>::quiet_NaN ();
     srcN = (int)srcLat.size ();
 }
 
@@ -91,6 +94,9 @@ void IconGrid::setLongitudes (const std::vector<float>& lon)
     if (lon.size () != srcLon.size ())
         forgetTarget ();
     srcLon = lon;
+    for (float &v : srcLon)
+        if (! (std::fabs (v) <= 360.01f))
+            v = std::numeric_limits<float>::quiet_NaN ();
     srcN = (int)srcLon.size ();
 }
 
@@ -147,8 +153,10 @@ void IconGrid::buildTree ()
     tree.py.resize (srcN);
     tree.pz.resize (srcN);
     for (int i = 0; i < srcN; i++) {
-        double x, y, z;
-        toUnitVector (srcLat[i], srcLon[i], x, y, z);
+        // a point without its place goes to the centre, far from every other one
+        double x = 0, y = 0, z = 0;
+        if (std::isfinite (srcLat[i]) && std::isfinite (srcLon[i]))
+            toUnitVector (srcLat[i], srcLon[i], x, y, z);
         tree.px[i] = (float)x;
         tree.py[i] = (float)y;
         tree.pz[i] = (float)z;

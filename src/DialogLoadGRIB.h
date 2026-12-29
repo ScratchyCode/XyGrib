@@ -31,6 +31,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFileDialog>
 #include <QElapsedTimer>
 
+#include <functional>
+
 #include "DataDefines.h"
 #include "DialogBoxBase.h"
 #include "FileLoaderGRIB.h"
@@ -49,10 +51,12 @@ class DialogLoadGRIB : public DialogBoxBase
         // or hours asked the server did not have.
         static QString getFile (QNetworkAccessManager *manager, QWidget *parent,
                         double x0, double y0, double x1, double y1, int *missing = nullptr);
-        // With the model, the period and the wind already chosen
+        // With the model, the period and the wind already chosen. The light one is for a slow
+        // connection, at sea: the smallest file with which the arrival changes little.
         static QString getFileForRoute (QNetworkAccessManager *manager, QWidget *parent,
                         double x0, double y0, double x1, double y1,
-                        const QString &model, int days, int *missing = nullptr);
+                        const QString &model, int days, bool isLight = false,
+                        int *missing = nullptr);
         // What to say about them, once the file is open
         static QString missingDataText (int missing, GriddedReader *reader);
 
@@ -140,6 +144,8 @@ class DialogLoadGRIB : public DialogBoxBase
         QFrame *createFrameButtonsZone(QWidget *parent);
         void createDataBoxes ();
         void prepareForRoute (const QString &model, const QString &waves, int days);
+        void prepareLight (int days);
+        void chooseData (const std::function<bool (const DataBox &)> &isWanted);
         bool remembersChoices = true;
         QString run (QWidget *parent);
         QList<QCheckBox *> boxesOf (DataGroup group) const;

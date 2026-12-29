@@ -3,7 +3,7 @@
 **Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
 preparare la navigazione a vela con un approccio "venimo facenno".
 
-**Versione 1.8.0 del 29 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
+**Versione 1.9.0 del 30 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
 proiettata sul vento previsto, le correnti marine, i fondali, l'avviso se la rotta tocca terra, il logbook e la
 guida in italiano.
 
@@ -14,8 +14,8 @@ guida in italiano.
 ![Rotta da Ostia alle Bocche di Bonifacio con pioggia, isobare e vento previsti](docs/immagini/rotta-tirreno.jpg)
 
 *Da Ostia alle Bocche di Bonifacio: verde a vela, arancione dove si va a bordi, rosso con il vento in prua o in
-poppa piena, viola a motore. La mappa mostra pioggia, isobare e vento all'ora della partenza, con un fronte in
-arrivo da nord-ovest. Il pannello dice il vento che la barca incontra ora per ora.*
+poppa piena, viola a motore. La mappa mostra pioggia, isobare e vento 3 ore dopo la partenza, con un fronte in
+arrivo da nord-ovest. Il pannello dice il meteo che la barca incontra ora per ora.*
 
 ## Scaricarlo
 

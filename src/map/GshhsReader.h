@@ -134,6 +134,7 @@ class GshhsReader
         bool gshhsFilesExists(int quality);
         
     private:
+        bool filesFound [5] = {};           // looked for at every drawing: only once
         int quality, userPreferredQuality;  // 5 levels: 0=low ... 4=full
         void setQuality (int quality);
         void selectBestQuality (Projection *proj, bool allowRangs = true);

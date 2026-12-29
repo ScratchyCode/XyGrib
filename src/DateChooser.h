@@ -57,6 +57,7 @@ class DateChooser : public QWidget
         void  reset ();
         void  setGriddedPlotter (GriddedPlotter *plotter);
         void  setMarkToday (bool b) {markToday = b;}
+        void  updateFonts ();
         
     public slots:
         void slotSliderDatesValueChanged (int value);

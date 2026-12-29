@@ -39,6 +39,11 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
         return 0;
     }
 
+    // (libaec writes out of its buffers with an interval of 0 blocks)
+    if (nbits > 32 || idrstmpl[7] < 1 || idrstmpl[7] > 4096
+            || idrstmpl[6] < 8 || idrstmpl[6] > 64)
+        return 1;
+
     ifld = (g2int *)calloc(ndpts ? ndpts : 1, sizeof(g2int));
     if (ifld == 0) {
         fprintf(stderr, "aecunpack: memory allocation error.\n");
@@ -71,6 +76,8 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
     strm.avail_out       = (size_t)ctemplen;
 
     ret = aec_buffer_decode(&strm);
+    if (ret == AEC_OK && strm.total_out < (size_t)ctemplen)
+        ret = AEC_DATA_ERROR;       // fewer values than expected
     if (ret != AEC_OK) {
         fprintf(stderr, "aecunpack: libaec decoder error %d.\n", ret);
         free(ctemp);

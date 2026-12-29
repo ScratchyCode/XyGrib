@@ -32,7 +32,7 @@ FontSelector::FontSelector (FontCode code, const QString& txtlabel, QWidget *par
     : QWidget(parent)
 {
     this->code = code;
-    this->font = Font::getFont(code);
+    this->font = Font::getChosenFont(code);
 
 
     QLabel *label = new QLabel(txtlabel+ " :");

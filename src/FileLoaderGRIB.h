@@ -84,7 +84,7 @@ class FileLoaderGRIB : public QObject, FileLoader
         struct IndexRequest
         {
             QString              url;
-            const GribProvider*  provider;
+            const GribProvider*  provider = nullptr;
             GribRequestParams    params;
         };
         QList<IndexRequest> localIndexQueue;     // descriptors not fetched yet

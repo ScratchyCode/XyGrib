@@ -138,7 +138,7 @@ Flow Flow::blowingFrom (double direction, double speed)
 }
 double Flow::speed () const
 {
-    return std::hypot (east, north);
+    return std::sqrt (east*east + north*north);     // asked for each point of a map: not hypot
 }
 double Flow::from () const
 {
@@ -163,9 +163,12 @@ Flow windBetween (const Flow &first, const Flow &second, double k)
                                       first.north + k*(second.north - first.north));
     const double strength = first.speed () + k*(second.speed () - first.speed ());
     // Opposite winds: halfway there is no direction, the nearest one is good
-    if (wind.speed () < 0.01 * strength)
+    double between = wind.speed ();
+    if (between < 0.01 * strength) {
         wind = k < 0.5 ? first : second;
-    const double scale = wind.speed () > 0 ? strength / wind.speed () : 0;
+        between = wind.speed ();
+    }
+    const double scale = between > 0 ? strength / between : 0;
     return Flow::fromComponents (wind.east * scale, wind.north * scale);
 }
 

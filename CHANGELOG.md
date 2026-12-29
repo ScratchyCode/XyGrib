@@ -2,6 +2,31 @@
 
 In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.9.0
+- Files with a wind every 3 hours: the route calculates the wind in the hours between, as before. In a file with
+  different steps (wind every 3 hours, current every hour) the program copied the next wind instead: now it is
+  interpolated, never over more than 6 hours. The guide tells how much is lost.
+- "Light file, for the open sea...", in the panel of the route: wind and pressure of GFS every 3 hours, cropped
+  by the server. A week from the Azores to Brest is less than 1 MB.
+- The light skin is the default. Text size (normal, large, very large) in the menu Options.
+- The box under the mouse, the results of the route and the logbook have titles, labels on the left and values
+  on the right, always in the same order. The settings of the route are in smaller groups.
+- More space in the texts over the map, lists as wide as their names, the empty Italian translations.
+
+Changes in version 1.8.1
+- Route projection: the kind of route (from A to B, or heading and duration) comes first, right after
+  the boat, and only its fields are shown.
+- One click is enough to choose the destination on the map. The program had already turned its button on
+  after the departure, but in the dark skin that was not visible, and the click turned it off. The button
+  is now blue and says what it is waiting for; the same in the logbook.
+- The panels that were open, and the window, are there again at the next start.
+- Moving the map with a route and the wind takes about half the time, another hour of the forecast less
+  than half. The disk is not written at every movement any more.
+- Damaged GRIB files do not close the program: the damaged field is left out, the others are read.
+- GRIB2: PNG images with more bits than the values, and grids written from east to west, were read wrong.
+- Map quality: the levels that were not downloaded can not be chosen.
+- Some memory leaks.
+
 Changes in version 1.8.0
 - The route from A to B can be moved on the map, to go around bad weather: dragging the line makes
   a waypoint, that can be moved again, removed with the right button, and undone. Times, wind and

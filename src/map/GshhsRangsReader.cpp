@@ -164,7 +164,7 @@ void GshhsRangsCell::drawMapPlain(QPainter &pnt, double dx, QPoint *pts, Project
     for (auto & lsPolygon : lsPolygons)
     {
         poly = lsPolygon;
-        std::vector <GshhsRangsPoint *> lsPts = poly->lsPoints;
+        std::vector <GshhsRangsPoint *> &lsPts = poly->lsPoints;
         
         int j = 0;
         for (auto pt : lsPts)
@@ -204,7 +204,7 @@ void GshhsRangsCell::drawSeaBorderLines(QPainter &pnt, double dx, Projection *pr
     for (auto & lsPolygon : lsPolygons)
     {
         poly = lsPolygon;
-        std::vector <GshhsRangsPoint *> lsPts = poly->lsPoints;
+        std::vector <GshhsRangsPoint *> &lsPts = poly->lsPoints;
         
         GshhsRangsPoint *pt;
         QPoint  pstart, p0, p1;		// points on screen

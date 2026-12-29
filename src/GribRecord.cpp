@@ -16,9 +16,14 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <cmath>
 #include <ctime>
+#include <limits>
+#include <new>
+#include <set>
 
 #include "GribRecord.h"
+#include "SailRoute.h"
 
 //-------------------------------------------------------------------------------
 // Adjust data type from different meteo center
@@ -1134,7 +1139,9 @@ bool GribRecord::readGribSection2_GDS(ZUFILE* file) {
     isScanJpositive = (scanFlags&0x40) !=0;
     isAdjacentI     = (scanFlags&0x20) ==0;
     
-    if (Ni<=1 || Nj<=1) {
+    // 65535 is "not given": the rows do not all have the same length.
+    if (Ni<=1 || Nj<=1 || Ni==65535 || Nj==65535
+            || (int64_t) Ni*Nj > std::numeric_limits<int>::max()) {
         erreur("Record %d: Ni=%d Nj=%d",id,Ni,Nj);
         ok = false;
     }
@@ -1168,11 +1175,12 @@ bool GribRecord::readGribSection3_BMS(ZUFILE* file) {
         ok = false;
         return ok;
     }
-    BMSbits = new zuchar[sectionSize3-6];
-    if (!BMSbits) {
-        erreur("Record %d: out of memory",id);
+    if (ok && (int64_t) (sectionSize3-6)*8 < (int64_t) Ni*Nj) {
+        erreur("Record %d: BMS too short: %d bytes",id, sectionSize3);
         ok = false;
+        return ok;
     }
+    BMSbits = new zuchar[sectionSize3-6];
     for (zuint i=0; i<sectionSize3-6; i++) {
         BMSbits[i] = readChar(file);
     }
@@ -1217,7 +1225,11 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
     }
 
     if (sectionSize4 < 11) {
-        erreur("Record %d: can't process additional flags",id);
+        erreur("Record %d: Bad BDS size %d",id, sectionSize4);
+        ok = false;
+    }
+    if (nbBitsInPack > 32) {
+        erreur("Record %d: can't process %d bits per value",id, nbBitsInPack);
         ok = false;
     }
 
@@ -1226,22 +1238,20 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
     }
 
     // Allocate memory for the data
-    auto ptr = new data_t[Ni*Nj];
-    data = std::shared_ptr<data_t>(ptr, std::default_delete<data_t[]>());
-    if (!data) {
+    const size_t nbPoints = (size_t) Ni*Nj;
+    auto ptr = new (std::nothrow) data_t[nbPoints];
+    if (ptr == nullptr) {
         erreur("Record %d: out of memory",id);
         ok = false;
+        return ok;
     }
+    data = std::shared_ptr<data_t>(ptr, std::default_delete<data_t[]>());
 
     zuint  startbit  = 0;
     int  datasize = sectionSize4-11;
     zuchar *buf = new zuchar[datasize+4]();  // +4 pour simplifier les décalages ds readPackedBits
     
-    if (!buf) {
-        erreur("Record %d: out of memory",id);
-        ok = false;
-    }
-    else if (zu_read(file, buf, datasize) != datasize) {
+    if (zu_read(file, buf, datasize) != datasize) {
         erreur("Record %d: data read error",id);
         ok = false;
         eof = true;
@@ -1252,8 +1262,14 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
     }
     
 
-    // Read data in the order given by isAdjacentI
-    int i, j, x;
+    // Read data in the order given by isAdjacentI. A damaged section can be
+    // shorter than what the grid needs: the values it lacks are not defined.
+    const zuint nbBits = (zuint) datasize*8;
+    const auto isPresent = [&] (int i, int j) {
+        return hasValueInBitBMS (i,j) && startbit+nbBitsInPack <= nbBits;
+    };
+    int i, j;
+    zuint x;
     int ind;
     if (isAdjacentI) {
         for (j=0; j<Nj; j++) {
@@ -1264,7 +1280,7 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
                 else {
                     ind = j*Ni+i;
                 }
-                if (hasValueInBitBMS(i,j)) {
+                if (isPresent (i,j)) {
                     x = readPackedBits(buf, startbit, nbBitsInPack);
                     data.get()[ind] = (refValue + x*scaleFactorEpow2)/decimalFactorD;
                     startbit += nbBitsInPack;
@@ -1284,7 +1300,7 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
                 else {
                     ind = j*Ni+i;
                 }
-                if (hasValueInBitBMS(i,j)) {
+                if (isPresent (i,j)) {
                     x = readPackedBits(buf, startbit, nbBitsInPack);
                     startbit += nbBitsInPack;
                     data.get()[ind] = (refValue + x*scaleFactorEpow2)/decimalFactorD;
@@ -1419,10 +1435,12 @@ zuint GribRecord::makeInt2(zuchar b, zuchar c) {
 //-----------------------------[A-----------------
 zuint GribRecord::readPackedBits(const zuchar *buf, zuint first, zuint nbBits)
 {
+    if (nbBits == 0)        // every value is the reference one
+        return 0;
     zuint oct = first / 8;
     zuint bit = first % 8;
 
-    zuint val = (buf[oct]<<24) + (buf[oct+1]<<16) + (buf[oct+2]<<8) + (buf[oct+3]);
+    zuint val = ((zuint) buf[oct]<<24) + (buf[oct+1]<<16) + (buf[oct+2]<<8) + (buf[oct+3]);
     val = val << bit;
     val = val >> (32-nbBits);
     return val;
@@ -1512,3 +1530,59 @@ data_t GribRecord::getValueOnRegularGrid (int i, int j ) const
     return getValue (i,j);
 }
 
+//--------------------------------------------------------------------------
+// Between two times
+//--------------------------------------------------------------------------
+bool GribRecord::hasGridOf (const GribRecord &rec) const
+{
+    return Ni == rec.Ni && Nj == rec.Nj && data && rec.data
+        && xmin == rec.xmin && xmax == rec.xmax && ymin == rec.ymin && ymax == rec.ymax;
+}
+bool GribRecord::interpolateInTime (const GribRecord &before, const GribRecord &after, double share)
+{
+    if (! hasGridOf (before) || ! hasGridOf (after))
+        return false;
+    static const std::set<int> angles { GRB_WIND_DIR, GRB_CUR_DIR, GRB_WAV_DIR, GRB_WAV_WND_DIR,
+                    GRB_WAV_SWL_DIR, GRB_WAV_PRIM_DIR, GRB_WAV_SCDY_DIR, GRB_WAV_MAX_DIR };
+    between = std::make_shared<const Between> (Between {
+                    angles.count (dataType) ? Between::ANGLE : Between::NUMBER,
+                    before.data, after.data, nullptr, nullptr, share });
+    return true;
+}
+bool GribRecord::interpolateWind (bool isEast, const GribRecord &before, const GribRecord &after,
+                                  const GribRecord &otherBefore, const GribRecord &otherAfter,
+                                  double share)
+{
+    if (! hasGridOf (before) || ! hasGridOf (after)
+            || ! hasGridOf (otherBefore) || ! hasGridOf (otherAfter))
+        return false;
+    between = std::make_shared<const Between> (Between {
+                    isEast ? Between::WIND_EAST : Between::WIND_NORTH,
+                    before.data, after.data, otherBefore.data, otherAfter.data, share });
+    return true;
+}
+//--------------------------------------------------------------------------
+data_t GribRecord::valueBetween (int index) const
+{
+    const double a = between->before.get () [index];
+    const double b = between->after.get () [index];
+    const double k = between->share;
+    if (! GribDataIsDef (a) || ! GribDataIsDef (b))
+        return GRIB_NOTDEF;
+    if (between->kind == Between::NUMBER)
+        return a + k*(b - a);
+    if (between->kind == Between::ANGLE) {
+        const double turn = std::remainder (b - a, 360);        // the short way
+        return std::fmod (a + k*turn + 360, 360);
+    }
+    const double c = between->otherBefore.get () [index];
+    const double d = between->otherAfter.get () [index];
+    if (! GribDataIsDef (c) || ! GribDataIsDef (d))
+        return GRIB_NOTDEF;
+    using SailRoute::Flow;
+    const bool isEast = between->kind == Between::WIND_EAST;
+    const Flow wind = SailRoute::windBetween (
+                    isEast ? Flow::fromComponents (a, c) : Flow::fromComponents (c, a),
+                    isEast ? Flow::fromComponents (b, d) : Flow::fromComponents (d, b), k);
+    return isEast ? wind.east : wind.north;
+}

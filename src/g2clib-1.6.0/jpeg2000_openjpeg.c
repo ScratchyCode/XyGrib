@@ -85,8 +85,8 @@ static OPJ_OFF_T opj_memory_stream_skip(OPJ_OFF_T nb_bytes, void *user_data)
   l_nb_bytes = (OPJ_SIZE_T) nb_bytes;
   if (l_nb_bytes > mstream->dataSize - mstream->offset)
     nb_bytes = mstream->dataSize - mstream->offset;
-  mstream->offset += l_nb_bytes;
-  return l_nb_bytes;
+  mstream->offset += nb_bytes;
+  return nb_bytes;
 }
 
 static OPJ_BOOL opj_memory_stream_seek(OPJ_OFF_T nb_bytes, void * user_data)
@@ -125,7 +125,7 @@ static opj_stream_t* opj_stream_create_default_memory_stream(opj_memory_stream* 
   return stream;
 }
 
-int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
+int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld,g2int npts)
 /*$$$  SUBPROGRAM DOCUMENTATION BLOCK
 *                .      .    .                                       .
 * SUBPROGRAM:    dec_jpeg2000      Decodes JPEG2000 code stream
@@ -139,11 +139,12 @@ int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
 * PROGRAM HISTORY LOG:
 * 2016-08-29 Alastair McKinstry
 *
-* USAGE:     int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
+* USAGE:     int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld,g2int npts)
 *
 *   INPUT ARGUMENTS:
 *      injpc - Input JPEG2000 code stream.
 *    bufsize - Length (in bytes) of the input JPEG2000 code stream.
+*       npts - Number of values expected.
 *
 *   OUTPUT ARGUMENTS:
 *     outfld - Output matrix of grayscale image values.
@@ -166,15 +167,13 @@ int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
 {
     int err = GRIB_SUCCESS;
     g2int i;
-    unsigned long mask;
-    size_t n_vals, count;
+    uint64_t mask;
+    size_t count;
 
     opj_dparameters_t parameters = {0,};    /* decompression parameters */
     opj_codec_t *codec = NULL;
     opj_image_t *image = NULL;
     opj_stream_t *stream = NULL;
-    opj_image_comp_t comp = {0,};
-    opj_image_cmptparm_t cmptparm = {0,};
     opj_memory_stream mstream;
     
     /* set decoding parameters to default values */
@@ -223,15 +222,15 @@ int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
       err = GRIB_DECODING_ERROR;
       goto cleanup;
     }    
-    assert(image->comps[0].sgnd == 0);
-    assert(comp.prec <= sizeof(image->comps[0].data[0])*8 - 1); /* BR: -1 because I don't know what happens if the sign bit is set */
-    
-    assert(image->comps[0].prec < sizeof(mask)*8-1);
-    
-    mask = (1 << image->comps[0].prec) - 1;
+    count = (size_t)image->comps[0].w * image->comps[0].h;
+    if ( image->comps[0].sgnd != 0 || image->comps[0].prec > 32
+            || image->comps[0].data == NULL || count < (size_t)npts ) {
+      err = GRIB_DECODING_ERROR;
+      goto cleanup;
+    }
+    mask = ((uint64_t)1 << image->comps[0].prec) - 1;
  
-    count = image->comps[0].w * image->comps[0].h;
-    for(i = 0; i <count ; i++)
+    for(i = 0; i <npts ; i++)
       outfld[i] = image->comps[0].data[i] & mask;
     
  cleanup:

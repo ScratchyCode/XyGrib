@@ -289,6 +289,7 @@ public:
     QAction *acOptions_Fonts;
     // for dark skin
     QAction *acOptions_DarkSkin;
+    QActionGroup *acOptions_GroupTextSize;
 
     QAction *acOptions_GraphicsParams;
     QAction *acOptions_OpenGL;       // GPU canvas vs software raster

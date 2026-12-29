@@ -291,6 +291,8 @@ Rules to keep:
 
 ### The download dialog
 
+- `prepareLight()` is the file for a slow connection at sea: GFS, because NOMADS crops on the server (ECMWF and
+  ICON always send the whole domain), wind and pressure only, every 3 hours, 0.5 degrees.
 - **Its size must not depend on the choices.** What changes in length goes in the summary
   area (`lbSummary`, a fixed number of lines, it scrolls when there is more) or in the one
   line of `labelMsg`, which is shortened. Never show or hide widgets in the layout.
@@ -391,6 +393,10 @@ Five pieces, so that each can change alone:
   comes from the components and the strength is interpolated apart (`windBetween`), or it
   would drop when a front turns it; for the current only the components, because it does
   stop when it turns.
+  With a wind every 3 hours this is wrong by 1.1 kt (rms) in the hours between, against 1.8 for
+  the same value repeated; every 6 hours by 1.6. The arrival changes by 18 and 35 minutes on
+  average after 3 days (GFS, 242 routes in the Atlantic). A cubic curve is not better. The guide
+  (`docs/guida.html#ore`) has the same numbers.
 - `LandMap` — where a route crosses the land, from the coastlines `gshhs_*.rim` (the
   detailed ones if installed). A place is on land when the coastlines around it are odd;
   along the route it changes at every coastline crossed. Only the pieces of coast of the
@@ -406,6 +412,10 @@ Rules to keep:
 - Beyond the times of the file the wind is **not known**: never keep the last one. The same
   between two times more than `RouteWeather::maxWindGap` apart (an hour missing on the
   server, HTTP 404): never join them. The download tells it with `missingDataText()`.
+- `GribReader::fillMissingRecords` is the same rule for the map and the weather table, when a file has
+  fields with different steps: linear between two records, never over more than `maxWindGap` hours. Sums over
+  a period and categories (rain, type of cloud) are not interpolated: they take the next record. Never copy a
+  record of the wind to another hour.
 - The samplers point to the records of the reader. `Terrain::meteoDataClosing` comes before
   a file is deleted; the panel forgets the plotter then.
 - `RoughBoat` has two tables, as shares of 2.43 x √LWL: displacement hulls (the first three
@@ -451,7 +461,13 @@ Rules to keep:
   without a forecast: a route that ends after the file would look calm.
 - `Limits` look at the mean wind and the significant height. The waves do not change the speed.
 - No automatic search of the best route: the choice is of who sails.
-- `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added.
+- `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added. It is saved
+  in `MainWindow::closeEvent`, because nothing deletes the window at the end.
+- `PanelTools::PickButton` is any "Choose on the map" button. When the program turns one on by itself use
+  `turnOnFirst`: the click of who did not notice it must not turn it off. A checked button has to look
+  so in both skins (`Stylesheet.h`).
+- The line has a point every few minutes: `RouteLayer` draws a simplified copy (0.15 pixels), or drawing its
+  joints takes a third of the time of a movement of the map.
 
 `tests/tst_sailroute.cpp` checks the calculations against published examples,
 `tests/tst_routepanel.cpp` the panel, the map and the seabed.
@@ -519,6 +535,20 @@ no message is shown.
   file. It has at most 256 colours: enough for the open sea, but with land and sea the bottom
   would get false steps, and that answer is not used.
 
+## Texts, skins and size of the text
+
+Who uses the program at sea may be without glasses, or dyslexic. Rules to keep:
+
+- Many values together are a `PanelTools::Sheet`: sections with a title, a label on the left, the value on the
+  right, always in the same order. No sentences where a label is enough; warnings (`badge`) come first, notes last.
+- No italics and no capitals for whole words, text on the left, bold only for the values that matter.
+- The light skin is the default (`Util::isDarkSkin`). Look at every new window in both. The colour of the titles is
+  `Util::titleColor()`.
+- The size of the text comes from the font of the application (Options, "Text size"). Do not write a size in pixels
+  in a style sheet or in `setFont`. A widget with a font in its style sheet keeps the old one until the sheet is
+  set again: see `MainWindow::updateFonts()`.
+- `tests/SheetText.h` turns a sheet into "label | value" lines, for the tests.
+
 ## Conventions
 
 - C++17, Qt6. Prefer `QString::asprintf` over `QString::sprintf`;
@@ -568,6 +598,18 @@ no message is shown.
   then `<exedir>/data`), before falling back to user-writable locations.
 
 ## Gotchas
+
+- **GRIB files come from the network**: no length, count or code in them can be trusted. `g2clib` was
+  changed for this: `gbits` gives 0 outside the message (`g2_limits`), the sections are checked before
+  they are read, and the unpackers return an error when there are fewer values than points. After a change
+  there, open damaged files with a build made with `-fsanitize=address,undefined`
+  (`damagedMessagesDoNoHarm` in `tests/tst_forecastdata.cpp` is the short version), and look that the good
+  ones still give the same values.
+- Settings that change with the mouse (place of the map, size of the window) go through
+  `Util::setSettingSoon`: `Util::setSetting` waits for the disk each time.
+- `GriddedPlotter` draws the rows of the colour map in several threads (`forAllRows`), but only with the
+  cylindrical projections, where each row has one latitude and each column one longitude. `Projection` is
+  not to be used from more than one thread: PROJ keeps its state in the context.
 
 - **Never run text tools (`expand`, `sed -i`, formatters) over `data/`.**
   The 2026-12-10 indentation commit ran `expand` over the tree and

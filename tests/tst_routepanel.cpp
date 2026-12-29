@@ -1,5 +1,6 @@
 #include <QCheckBox>
 #include <QComboBox>
+#include <QGroupBox>
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
@@ -16,10 +17,12 @@
 #include "GribPlot.h"
 #include "GridCells.h"
 #include "GribReader.h"
+#include "PanelTools.h"
 #include "Projection.h"
 #include "RoutePanel.h"
 #include "Settings.h"
 #include "ShallowIsobaths.h"
+#include "SheetText.h"
 #include "ShoalMap.h"
 #include "TileCache.h"
 #include "Util.h"
@@ -58,15 +61,23 @@ QString texts (const QWidget *widget)
 {
     QStringList list;
     for (const QLabel *label : widget->findChildren<QLabel *> ())
-        list << label->text ();
+        list << sheetText (label->text ());
     return list.join ('\n');
 }
 
+// The button that takes the departure or the destination from the map.
+QPushButton * pickButton (const RoutePanel &panel, bool destination)
+{
+    int number = destination ? 1 : 0;
+    for (QPushButton *button : panel.findChildren<QPushButton *> ())
+        if (dynamic_cast<PanelTools::PickButton *> (button) && number-- == 0)
+            return button;
+    return nullptr;
+}
 // A click on "Choose on the map" and then on the map.
 void choose (RoutePanel &panel, double lon, double lat, bool destination = false)
 {
-    QPushButton *button = buttonWith<QPushButton> (&panel, "Choose on the map",
-                                                   destination ? 1 : 0);
+    QPushButton *button = pickButton (panel, destination);
     QVERIFY (button);
     button->setChecked (true);
     panel.pointPicked (lon, lat);
@@ -389,7 +400,7 @@ void TestRoutePanel::departureThenDestination ()
     comboWith (&panel, "From A to B")->setCurrentIndex (1);
     choose (panel, 9, 43);
     // the next click is for the destination, without another button
-    QVERIFY (buttonWith<QPushButton> (&panel, "Choose on the map", 1)->isChecked ());
+    QVERIFY (pickButton (panel, true)->isChecked ());
     QVERIFY (picking.last ()[0].toBool ());
     QTest::qWait (100);
     QVERIFY (panel.currentRoute ().empty ());
@@ -402,6 +413,96 @@ void TestRoutePanel::departureThenDestination ()
     panel.pointPicked (0, 0);                       // a click for something else
     QTest::qWait (100);
     QVERIFY (close (panel.currentRoute ().track.back ().position.lon, 6, 1e-6));
+}
+
+//---------------------------------------------------------------------------
+// After the departure the button of the destination is on by itself: who does
+// not notice it and clicks on it must not turn it off, and the button says what
+// it is waiting for.
+//---------------------------------------------------------------------------
+void TestRoutePanel::oneClickIsEnough ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QSignalSpy picking (&panel, &RoutePanel::pickingPoint);
+    QComboBox *mode = comboWith (&panel, "From A to B");
+    QPushButton *from = pickButton (panel, false), *to = pickButton (panel, true);
+    QVERIFY (mode && from && to);
+    mode->setCurrentIndex (1);
+
+    const QString off = "Choose on the map", on = "Click on the map";
+    QCOMPARE (from->text (), off);
+    QTest::mouseClick (from, Qt::LeftButton);
+    QCOMPARE (from->text (), on);
+    panel.pointPicked (9, 43);
+    QCOMPARE (from->text (), off);
+    QCOMPARE (to->text (), on);
+
+    QTest::mouseClick (to, Qt::LeftButton);         // it was on already
+    QVERIFY (to->isChecked ());
+    QCOMPARE (to->text (), on);
+    QVERIFY (picking.last ()[0].toBool ());
+    panel.pointPicked (6, 41);
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+    QVERIFY (! to->isChecked ());
+    QCOMPARE (to->text (), off);
+
+    // Asked by the user: the second click cancels.
+    QTest::mouseClick (to, Qt::LeftButton);
+    QVERIFY (to->isChecked ());
+    QTest::mouseClick (to, Qt::LeftButton);
+    QVERIFY (! to->isChecked ());
+    QVERIFY (! picking.last ()[0].toBool ());
+
+    // The departure is for both kinds of route, the destination is not.
+    QTest::mouseClick (from, Qt::LeftButton);
+    mode->setCurrentIndex (0);
+    QVERIFY (from->isChecked ());
+    QVERIFY (picking.last ()[0].toBool ());
+    mode->setCurrentIndex (1);
+    QTest::mouseClick (to, Qt::LeftButton);
+    QVERIFY (to->isChecked () && ! from->isChecked ());
+    mode->setCurrentIndex (0);
+    QVERIFY (! to->isChecked ());
+    QVERIFY (! picking.last ()[0].toBool ());
+}
+
+//---------------------------------------------------------------------------
+// The kind of route comes right after the boat, before what depends on it, and
+// only the fields of that kind are there.
+//---------------------------------------------------------------------------
+void TestRoutePanel::kindOfRouteComesFirst ()
+{
+    QMainWindow window;
+    RoutePanel panel (&window);
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QComboBox *mode = comboWith (&panel, "From A to B");
+    QGroupBox *boat = nullptr;
+    for (QGroupBox *box : panel.findChildren<QGroupBox *> ())
+        if (box->title () == "Boat data")
+            boat = box;
+    QSpinBox *heading = nullptr;
+    for (QSpinBox *box : panel.findChildren<QSpinBox *> ())
+        if (box->maximum () == 359)
+            heading = box;
+    QPushButton *from = pickButton (panel, false), *to = pickButton (panel, true);
+    QVERIFY (mode && boat && heading && from && to);
+    const auto y = [&panel] (const QWidget *w) {return w->mapTo (&panel, QPoint ()).y ();};
+
+    for (int kind : {0, 1, 0}) {
+        mode->setCurrentIndex (kind);
+        QTest::qWait (50);
+        QCOMPARE (heading->isVisible (), kind == 0);
+        QCOMPARE (to->isVisible (), kind == 1);
+        QVERIFY (y (boat) + boat->height () < y (mode));
+        QVERIFY (y (mode) < y (from));
+        QVERIFY (y (from) < y (kind == 0 ? static_cast<QWidget *> (heading) : to));
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -421,11 +522,11 @@ void TestRoutePanel::linesToTheDestination ()
     QVERIFY (close (panel.currentRoute ().miles, 2911, 2));
     QVERIFY (! texts (&panel).contains ("(dashed)"));
     buttonWith<QCheckBox> (&panel, "Show the other line too")->setChecked (true);
-    QTRY_VERIFY (texts (&panel).contains ("Rhumb line (dashed): 2,978"));
+    QTRY_VERIFY (texts (&panel).contains ("Rhumb line (dashed) | 2,978"));
 
     QComboBox *line = comboWith (&panel, "Rhumb line (constant heading)");
     line->setCurrentIndex (1);
-    QTRY_VERIFY (texts (&panel).contains ("Great circle (dashed): 2,910"));
+    QTRY_VERIFY (texts (&panel).contains ("Great circle (dashed) | 2,910"));
     QVERIFY (close (panel.currentRoute ().miles, 2979, 2));
     const auto &track = panel.currentRoute ().track;
     QVERIFY (close (track.front ().heading, track.back ().heading, 1e-6));
@@ -460,18 +561,18 @@ void TestRoutePanel::sailsAndEngine ()
 
     propulsion->setCurrentIndex (propulsion->findText ("Sails and engine"));
     engineBelow->setValue (0);
-    QTRY_VERIFY (texts (&panel).contains ("Engine: not needed"));
+    QTRY_VERIFY (texts (&panel).contains ("Engine | not needed"));
     QVERIFY (engineBelow->isEnabled ());
     QVERIFY (texts (&panel).contains ("With the engine:"));
     engineBelow->setValue (60);
     speed->setValue (20);
-    QTRY_VERIFY (texts (&panel).contains ("Engine: <b>"));
+    QTRY_VERIFY (texts (&panel).contains ("Engine | 1"));
     QVERIFY (close (panel.currentRoute ().hoursOfEngine, 12, 0.01));
-    QVERIFY (texts (&panel).contains ("With the sails only: "));
+    QVERIFY (texts (&panel).contains ("With the sails only | "));
 
     propulsion->setCurrentIndex (propulsion->findText ("Constant speed"));
-    QTRY_VERIFY (! texts (&panel).contains ("Engine: <b>"));
-    QVERIFY (texts (&panel).contains ("With the sails only: "));
+    QTRY_VERIFY (! texts (&panel).contains ("Engine | 1"));
+    QVERIFY (texts (&panel).contains ("With the sails only | "));
     QCOMPARE (panel.currentRoute ().hoursOfEngine, 0.0);
     QCOMPARE (panel.currentRoute ().track.front ().speed, 20.0);
 }
@@ -505,7 +606,7 @@ void TestRoutePanel::eachPropulsionHasItsColour ()
     comboWith (&panel, "number of legs")->setCurrentIndex (0);      // no waypoints
     choose (panel, 8, 42);
     QTRY_VERIFY (! panel.currentRoute ().empty ());
-    QVERIFY (texts (&panel).contains ("Without a forecast: <b>12 h"));
+    QVERIFY (texts (&panel).contains ("Without a forecast | 12 h"));
 
     // Wind from 350° at the departure
     QSpinBox *heading = nullptr;
@@ -517,20 +618,20 @@ void TestRoutePanel::eachPropulsionHasItsColour ()
     panel.setPlotter (plot.get ());
     QTRY_VERIFY (panel.currentRoute ().track.front ().wind.known);
     QVERIFY (hasColour (RouteLayer::SAILING));
-    QVERIFY (texts (&panel).contains ("Under sail: <b>"));
-    QVERIFY (texts (&panel).contains ("Wind that the boat meets: "));
+    QVERIFY (texts (&panel).contains ("Under sail | "));
+    QVERIFY (texts (&panel).contains ("Weather that the boat meets"));
     for (int ahead : { 5, 190 }) {
         heading->setValue (ahead);
         QTRY_COMPARE (panel.currentRoute ().track.front ().heading, double (ahead));
         QVERIFY (hasColour (RouteLayer::WIND_AHEAD_OR_BEHIND));
-        QVERIFY (texts (&panel).contains ("Wind ahead or right behind: <b>"));
+        QVERIFY (texts (&panel).contains ("Wind ahead or right behind | "));
     }
     // Close hauled, but higher than the boat points well: it tacks
     heading->setValue (48);
     QTRY_COMPARE (panel.currentRoute ().track.front ().heading, 48.0);
     QVERIFY (panel.currentRoute ().track [15].twa > 35);
     QVERIFY (hasColour (RouteLayer::TACKING));
-    QVERIFY (texts (&panel).contains ("With tacks or gybes: <b>"));
+    QVERIFY (texts (&panel).contains ("With tacks or gybes | "));
     for (const Point &p : panel.currentRoute ().track) {
         const RouteLayer::Section section = RouteLayer::sectionOf (p);
         QCOMPARE (section == RouteLayer::SAILING, ! p.zigzag && p.twa >= 35 && p.twa <= 165);
@@ -571,7 +672,7 @@ void TestRoutePanel::tellsWhereItCanNotKnow ()
     const QString across = told ("sailing_hole.grb", 90, Plan::SAIL);
     QVERIFY2 (across.contains (hole) && across.contains ("with more than 6 hours"), qPrintable (across));
     QVERIFY (across.contains ("The file has no wind for 8 h 50 min"));
-    QVERIFY (across.contains ("Without a forecast: <b>8 h 50 min"));
+    QVERIFY (across.contains ("Without a forecast | 8 h 50 min"));
 
     const QString whole = told ("sailing.grb", 145, Plan::SAIL);
     QVERIFY2 (! whole.isEmpty () && ! whole.contains (hole), qPrintable (whole));
@@ -819,10 +920,10 @@ void TestRoutePanel::currentIsDrawnApart ()
     QTRY_VERIFY (! panel.currentRoute ().empty ());
     QVERIFY (use->isEnabled () && use->isChecked ());
     QVERIFY (panel.currentRoute ().driftMiles > 1);
-    QVERIFY (texts (&panel).contains ("Current: carries the boat"));
+    QVERIFY (texts (&panel).contains ("Current | carries the boat"));
     use->setChecked (false);
     QTRY_COMPARE (panel.currentRoute ().driftMiles, 0.0);
-    QVERIFY (! texts (&panel).contains ("Current: carries the boat"));
+    QVERIFY (! texts (&panel).contains ("Current | carries the boat"));
     use->setChecked (true);
 
     // The file is closed, its data deleted.
@@ -849,9 +950,9 @@ void TestRoutePanel::tellsWhatIsUnderTheMouse ()
     const Point &middle = panel.currentRoute ().track [panel.currentRoute ().track.size () / 2];
     int i, j;
     proj.map2screen (middle.position.lon, middle.position.lat, &i, &j);
-    const QString text = panel.textUnderMouse (&proj, QPointF (i, j));
-    for (const char *part : {"UTC", "NM from the departure", "TWA", "kt",
-                             "Over the water, with the current: "})
+    const QString text = sheetText (panel.textUnderMouse (&proj, QPointF (i, j)));
+    for (const char *part : {"UTC", "Boat | Speed | ", "Wind | Forecast | from ", "From the bow (TWA) | ",
+                             "Over the water, with the current | from ", "Way | Done | "})
         QVERIFY2 (text.contains (part), qPrintable (text));
     QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j + 60)), QString ());
     QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j - 60)), QString ());
@@ -898,7 +999,7 @@ void TestRoutePanel::tellsTheVmgOnlyUnderSail ()
         Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), p.lon, p.lat, 200);
         int i, j;
         proj.map2screen (p.lon, p.lat, &i, &j);
-        return panel.textUnderMouse (&proj, QPointF (i, j));
+        return sheetText (panel.textUnderMouse (&proj, QPointF (i, j)));
     };
     const auto has = [] (const QString &text, const char *pattern) {
         if (text.contains (QRegularExpression (pattern)))
@@ -907,17 +1008,17 @@ void TestRoutePanel::tellsTheVmgOnlyUnderSail ()
         return false;
     };
     const Position none {0, 0}, north {8, 44}, south {8.4, 40};
-    const char *vmgOnly = "about [\\d.]+ kt<br>VMG [\\d.]+ kt<br><i>";
-    const char *best = "about [\\d.]+ kt<br>VMG [\\d.]+ kt; the best is [\\d.]+ kt at TWA \\d+°: true heading ";
+    const char *vmgOnly = "\\| VMG \\| [\\d.]+ kt\nWay ";
+    const char *best = "\\| VMG \\| [\\d.]+ kt( on this heading)?\n \\| Best VMG \\| [\\d.]+ kt at TWA \\d+°\n";
 
     // By heading: against the wind, before it, across it
     for (double heading : {0, 172}) {
         const QString text = described (Plan::SAIL, heading, none);
         QVERIFY (has (text, best));
-        QVERIFY (has (text, "Within 6 hours the wind goes from 350° to 026°<br><i>"));
+        QVERIFY (has (text, "\\| Within 6 hours \\| from 350° to 026°\nWay "));
         // the two headings have that angle to the wind, first the nearest one
-        const auto match = QRegularExpression ("TWA (\\d+)°: true heading (\\d+)° \\((\\w+) tack\\)"
-                                               " or (\\d+)° \\((\\w+) tack\\)").match (text);
+        const auto match = QRegularExpression ("TWA (\\d+)°\n \\| Its true heading \\| "
+                                               "(\\d+)° \\((\\w+) tack\\) or (\\d+)° \\((\\w+) tack\\)").match (text);
         QVERIFY2 (match.hasMatch (), qPrintable (text));
         const bool starboardFirst = match.captured (3) == "starboard";
         QCOMPARE (starboardFirst, heading == 172);
@@ -932,16 +1033,16 @@ void TestRoutePanel::tellsTheVmgOnlyUnderSail ()
     // To the destination the tack is told only against the wind
     QVERIFY (has (described (Plan::SAIL, 0, north), best));
     QVERIFY (has (described (Plan::SAIL, 0, north),
-                  "the wind goes from 350° to 026°: port tack favoured<br><i>"));
+                  "from 350° to 026°: port tack favoured\nWay "));
     QVERIFY (has (described (Plan::SAIL, 0, south),
-                  "the wind goes from 350° to 026°<br><i>"));
+                  "from 350° to 026°\nWay "));
     multiplyWind (GRB_WIND_VX, -1);
     QVERIFY (has (described (Plan::SAIL, 0, north),
-                  "the wind goes from 010° to 334°: starboard tack favoured<br><i>"));
+                  "from 010° to 334°: starboard tack favoured\nWay "));
 
     // With the engine, at a constant speed, without wind, becalmed
     const auto hasNothing = [&] (const QString &text) {
-        return has (text, "TWA|Wind not known") && ! text.contains ("VMG")
+        return has (text, "TWA|not known at this time") && ! text.contains ("VMG")
                                                 && ! text.contains ("Within");
     };
     QVERIFY (hasNothing (described (Plan::SAIL_AND_ENGINE, 0, north)));
@@ -976,6 +1077,12 @@ void TestRoutePanel::asksForTheWindOfTheRoute ()
     }
     QCOMPARE (a[4].toString (), "ICON-EU");
     QVERIFY (a[5].toInt () >= 1 && a[5].toInt () <= 2);
+    QCOMPARE (a[6].toBool (), false);
+    // The same area
+    buttonWith<QPushButton> (&panel, "Light file, for the open sea...")->click ();
+    QCOMPARE (asked.size (), 2);
+    QCOMPARE (asked[1].mid (0, 6), a.mid (0, 6));
+    QCOMPARE (asked[1][6].toBool (), true);
 }
 
 //===========================================================================
@@ -1135,24 +1242,24 @@ void TestRoutePanel::comparesWithTheDirectRoute ()
     const std::unique_ptr<GribPlot> plot = openWind ("storm.grb");
     Crossing sea (plot.get ());
     QVERIFY2 (texts (&sea.panel).contains ("Beyond your limits"), qPrintable (texts (&sea.panel)));
-    QVERIFY (texts (&sea.panel).contains ("45 kt of wind on "));
-    QVERIFY (texts (&sea.panel).contains ("6.0 m of waves on "));
-    QVERIFY (! texts (&sea.panel).contains ("<b>Direct</b>"));
+    QVERIFY (texts (&sea.panel).contains (" to 45 kt\nStrongest on | "));
+    QVERIFY (texts (&sea.panel).contains ("up to 6.0 m\nHighest on | "));
+    QVERIFY (! texts (&sea.panel).contains (" | Direct"));
 
     QStringList shown;
     connect (&sea.panel, &RoutePanel::dragged, this, [&] (const QString &text) {shown << text;});
     QVERIFY (sea.drag ({-24, 40}, {-24, 33}));
     QString text = texts (&sea.panel);
     QVERIFY (! text.contains ("Beyond your limits"));
-    for (const char *part : { "<b>Direct</b>", "17 kt", "45 kt", "1.3 m", "6.0 m",
+    for (const char *part : { " | Waypoints | Direct", "17 kt", "45 kt", "1.3 m", "6.0 m",
                               "Beyond the limits" })
         QVERIFY2 (text.contains (part), qPrintable (text));
     // Near the mouse, then nothing
     QVERIFY (shown.size () >= 4);
     QVERIFY (shown.last ().isEmpty ());
-    const QString last = shown [shown.size () - 2];
-    for (const char *part : { "UTC", "Wind: 000° at 15", "Compared with the direct route: +",
-                              "Worst on the route: 17 kt" })
+    const QString last = sheetText (shown [shown.size () - 2]);
+    for (const char *part : { "UTC", "Wind | from 000°, 15", "Against the direct one | +",
+                              "The worst on it | 17 kt" })
         QVERIFY2 (last.contains (part), qPrintable (last));
 
     // Without waves only the wind is looked at, and the panel tells it

@@ -170,7 +170,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbWindSpeedUnit->addItem( tr("km/h"),  "km/h");
     cbWindSpeedUnit->addItem( tr("kts"), "kts");
     cbWindSpeedUnit->setMinimumWidth (sizemin);
-    lay->addWidget( cbWindSpeedUnit, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbWindSpeedUnit, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Current speed :"), frm);
@@ -181,7 +181,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbCurrentSpeedUnit->addItem( tr("km/h"),  "km/h");
     cbCurrentSpeedUnit->addItem( tr("kts"), "kts");
     cbCurrentSpeedUnit->setMinimumWidth (sizemin);
-    lay->addWidget( cbCurrentSpeedUnit, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbCurrentSpeedUnit, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Temperature :"), frm);
@@ -191,7 +191,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbTempUnit->addItem( tr("°F"),  "°F");
     cbTempUnit->addItem( tr("°K"),  "°K");
     cbTempUnit->setMinimumWidth (sizemin);
-    lay->addWidget( cbTempUnit, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbTempUnit, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Distances :"), frm);
@@ -200,7 +200,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbDistanceUnit->addItem( tr("Nautical Mile"), "mille marin");
     cbDistanceUnit->addItem( tr("km"), "km");
     cbDistanceUnit->setMinimumWidth (sizemin);
-    lay->addWidget( cbDistanceUnit, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbDistanceUnit, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Coordinates :"), frm);
@@ -210,7 +210,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbPositionUnit->addItem( tr("dd°mm,mm'"), "dd°mm,mm'");
     cbPositionUnit->addItem( tr("dd,dd°"), "dd,dd°");
     cbPositionUnit->setMinimumWidth (sizemin);
-    lay->addWidget( cbPositionUnit, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbPositionUnit, lig,1);
     
     //-------------------------
     lig ++;
@@ -221,7 +221,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbLongitude->addItem( tr("East positive"),   "East+");
     cbLongitude->addItem( tr("West positive"), "West+");
     cbLongitude->setMinimumWidth (sizemin);
-    lay->addWidget( cbLongitude, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbLongitude, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Latitudes :"), frm);
@@ -231,7 +231,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbLatitude->addItem( tr("North positive"), "North+");
     cbLatitude->addItem( tr("South positive"),  "South+");
     cbLatitude->setMinimumWidth (sizemin);
-    lay->addWidget( cbLatitude, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbLatitude, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Time zone :"), frm);
@@ -249,7 +249,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
         cbTimeZone->addItem( tr("Fixed time ")+stz, stz);
     }
     cbTimeZone->setMinimumWidth (sizemin);
-    lay->addWidget( cbTimeZone, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbTimeZone, lig,1);
     connect(cbTimeZone, SIGNAL(activated(int)), this, SLOT(slotTimeZoneChanged(int)));
     //-------------------------
     lig ++;
@@ -260,7 +260,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbAltitude->addItem( tr("gdm (≈ decameter)"), "gpdm");
     cbAltitude->addItem( tr("gft (≈ foot)"), "gpft");
     cbAltitude->setMinimumWidth (sizemin);
-    lay->addWidget( cbAltitude, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbAltitude, lig,1);
     //-------------------------
     lig ++;
     label = new QLabel(tr("Isotherm 0°C :"), frm);
@@ -270,7 +270,7 @@ QFrame *DialogUnits::createFrameGui(QWidget *parent)
     cbIsotherme0->addItem( tr("decameter (dam)"), "dam");
     cbIsotherme0->addItem( tr("foot (ft)"), "ft");
     cbIsotherme0->setMinimumWidth (sizemin);
-    lay->addWidget( cbIsotherme0, lig,1, Qt::AlignLeft);
+    lay->addWidget( cbIsotherme0, lig,1);
     
     return frm;
 }

@@ -7,7 +7,7 @@ SkewTWindow::SkewTWindow (SkewT *skewt)
 {
     this->skewt = skewt;
     //dark skin?
-    if (Util::getSetting("showDarkSkin", true).toBool())
+    if (Util::isDarkSkin ())
         this->setStyleSheet(stStyleSheet);
 
     createToolBar ();

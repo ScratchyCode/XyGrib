@@ -82,7 +82,7 @@ QFont Font::getDefaultFont (FontCode code) {
         case FONT_GRIB_PressHL : return QFont("Liberation Serif", 16, QFont::Bold, true);
         case FONT_AltitudeLabel :     return QFont("Liberation Mono", 9, QFont::Normal,false);
         case FONT_AltitudeLabelTitle: return QFont("Liberation Mono", 9, QFont::Bold,false);
-        case FONT_DateChooser :  return QFont("Liberation Sans", 8, QFont::Bold,true);
+        case FONT_DateChooser :  return QFont("Liberation Sans", 9, QFont::Bold,false);
         case FONT_ColorScale :  return QFont("Liberation Sans", 8, QFont::Normal,false);
         default:
             return QFont("Liberation Sans",11,QFont::Normal,false);
@@ -97,7 +97,7 @@ void Font::initAppFonts ()
     //-----------------------------------------------
     // Application default font
     initGlobalFont (FONT_Default);
-    qApp->setFont(GLOB_Font[FONT_Default]);
+    qApp->setFont (getFont (FONT_Default));
 
     //-----------------------------------------------
     // Other fonts
@@ -128,6 +128,24 @@ void Font::initAppFonts ()
     initGlobalFont (FONT_AltitudeLabelTitle);
     initGlobalFont (FONT_DateChooser);
     initGlobalFont (FONT_ColorScale);
+}
+
+//----------------------------------------------------------
+int Font::textSize ()
+{
+    return qBound (50, Util::getSetting ("textSize", 100).toInt (), 200);
+}
+void Font::setTextSize (int percent)
+{
+    Util::setSetting ("textSize", percent);
+    qApp->setFont (getFont (FONT_Default));
+}
+QFont Font::getFont (int code)
+{
+    QFont font = GLOB_Font [code];
+    if (textSize () != 100 && font.pointSizeF () > 0)
+        font.setPointSizeF (font.pointSizeF () * textSize () / 100);
+    return font;
 }
 
 //----------------------------------------------------------

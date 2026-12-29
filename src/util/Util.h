@@ -98,7 +98,15 @@ class Util : public QObject
 
     static void     setSettings (const QHash <QString, QVariant> &h);
     static void     setSetting (const QString &key, const QVariant &value, bool sync = true);
+    // For what changes at every movement of the mouse. Each writing waits for the
+    // disk, twice for two files: the value is known at once, and written when the
+    // changes stop, or when the program ends.
+    static void     setSettingSoon (const QString &key, const QVariant &value);
     static QVariant getSetting (const QString &key, const QVariant &defaultValue);
+    // Menu Options. Light, unless the user has chosen the dark one.
+    static bool isDarkSkin () {return getSetting ("showDarkSkin", false).toBool ();}
+    // Of the titles inside a window, easy to read on both.
+    static QString titleColor () {return isDarkSkin () ? "#cfe6ff" : "#1f4e79";}
     static bool     isDirWritable (const QDir &dir);
     // Memory of the computer, in bytes.
     static double   physicalMemory ();

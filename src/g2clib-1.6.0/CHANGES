@@ -69,3 +69,11 @@ g2libc-1.5.0 - Sept.    2013 - Added PDT 4.33,4.34,4.53,4.54,4.50
 
 g2libc-1.6.0 - October  2015 - Added PDT 4.57, 4.60, 4.61 and
                              - Allow a forecast time to be negative
+
+Changes made for XyGrib (nothing of this is in the original library)
+                             - Added DRT 5.42 (CCSDS), with libaec: aecunpack.c
+                             - Damaged messages: the lengths of the sections are checked, gbits.c
+                               gives 0 outside the message (g2_limits), and the routines that
+                               unpack the data return an error when some of them are missing.
+                             - PNG: the bits of each value are those of the image, that can be
+                               more than those written in the template.

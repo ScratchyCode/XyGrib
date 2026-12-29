@@ -50,6 +50,8 @@ class TestSailRoute : public QObject
         void windBetweenTwoTimes ();
         void readsTheWindOfTheFile ();
         void aHoleIsNotFilled ();
+        void theMapInterpolatesLikeTheRoute ();
+        void whatIsBetweenTwoTimes ();
         void readsTheCurrentOfTheFile ();
         void nothingWithoutAFile ();
 

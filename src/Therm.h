@@ -146,7 +146,7 @@ class Sounding
         TPoint get_LFC (double hpa0max, double hpa0min);  // Level of free convection
         TPoint get_EL  (double hpa0max, double hpa0min);  // Equilibrium level
         
-        double LI,  SI, KI, TT, SWEAT, CAPE, CIN;
+        double LI{0},  SI{0}, KI{0}, TT{0}, SWEAT{0}, CAPE{0}, CIN{0};
         QList <TPoint> curveCAPE;
         QList <TPoint> curveCIN;
 
@@ -155,7 +155,7 @@ class Sounding
         QList <SoundingPointWind> allSoundsWind;
             
         bool   levelsAreValid;
-        ConvBase clvl_base;
+        ConvBase clvl_base{LV1000};
         
         TPoint LCL, CCL, LFC, EL;
         

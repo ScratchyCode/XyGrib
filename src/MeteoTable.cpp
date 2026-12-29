@@ -109,7 +109,7 @@ MeteoTableDialog::MeteoTableDialog (
     optionsDialog = nullptr;
     dataTable = nullptr;
     this->setObjectName("mtd");
-    if (Util::getSetting("showDarkSkin", true).toBool())
+    if (Util::isDarkSkin ())
         this->setStyleSheet(mtStyleSheet);
     
     if (!plotter || !plotter->isReaderOk()) {

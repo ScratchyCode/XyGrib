@@ -1,5 +1,44 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.9.0
+Dati ogni 3 ore usati al meglio, e una grafica più ordinata:
+
+- **Dati ogni 3 ore**: tra un orario e l'altro la rotta calcola il vento, come già faceva. Corretto però un
+  errore: in un file con passi diversi, per esempio vento ogni 3 ore e corrente ogni ora, nelle ore in mezzo
+  il programma copiava il vento dell'orario dopo. Ora lo calcola, anche per la mappa e la tabella meteo.
+  Nella guida c'è [quanto si perde](https://scratchycode.github.io/XyGrib/guida.html#ore).
+- **«File leggero, per il mare aperto...»**, nel pannello della rotta: solo vento e pressione ogni 3 ore, già
+  ritagliati sulla rotta. Una settimana dalle Azzorre a Brest è meno di 1 MB.
+- **Tema chiaro** all'avvio. Chi aveva già scelto un tema tiene il suo; quello scuro è in «Opzioni».
+- **Dimensione del testo**, in «Opzioni»: normale, grande, molto grande.
+- **Riquadro sotto il mouse** sulla rotta: titolo con l'ora, poi barca, vento, mare e percorso, sempre nello
+  stesso ordine, con il nome a sinistra e il valore a destra. Tolte le ripetizioni.
+- **Risultato della rotta e logbook** con lo stesso schema: prima gli avvisi, poi la rotta, il meteo
+  incontrato, i colori, le note.
+- Le impostazioni della rotta sono divise in gruppi più piccoli: waypoint, vela e motore, limiti, punti.
+- Più aria nelle etichette sulla mappa, elenchi larghi quanto i nomi, titoli dello stesso colore ovunque.
+- Tradotte in italiano le voci rimaste vuote, come le raffiche.
+
+## Versione 1.8.1
+Pannello della rotta più chiaro, e una revisione di tutto il codice:
+
+- **Prima il tipo di rotta**: in «Proiezione rotta» la scelta tra «Da A a B» e «Prua e durata» è subito
+  dopo i dati della barca. Sotto ci sono solo i campi che servono a quella scelta.
+- **Destinazione dalla mappa con un clic solo**: dopo la partenza il programma accendeva già da solo il
+  tasto della destinazione, ma con il tema scuro non si vedeva, e il primo clic lo spegneva. Ora il tasto
+  acceso è blu e dice «Clicca sulla mappa», e il clic su un tasto già acceso dal programma non lo spegne.
+  Vale anche per il logbook.
+- **Si riapre com'era**: i pannelli aperti, e la finestra, tornano al loro posto. Prima non venivano mai
+  ricordati.
+- **Più veloce**: spostare la mappa con la rotta e il vento prende circa metà del tempo, cambiare l'ora
+  della previsione meno della metà. E non scrive più sul disco a ogni movimento.
+- **File meteo rovinati**: un download guasto poteva far chiudere il programma. Ora il campo rovinato si
+  salta, e gli altri si leggono.
+- File GRIB2 poco comuni letti male: immagini PNG con un numero di bit insolito, griglie scritte da est
+  a ovest.
+- Nel menu «Qualità mappa» i livelli che non hai scaricato non si possono più scegliere.
+- Tolte alcune perdite di memoria.
+
 ## Versione 1.8.0
 I **waypoint si spostano sulla mappa**, per girare attorno a una burrasca:
 

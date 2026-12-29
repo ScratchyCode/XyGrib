@@ -139,6 +139,11 @@ g2int g2_info(unsigned char *cgrib,g2int *listsec0,g2int *listsec1,
         gbit(cgrib,listsec1+i,iofst,nbits);
         iofst=iofst+nbits;
       }
+      if (lensec1 < 21 || ipos+lensec1+4 > istart+lengrib) {
+        printf("g2_info: bad length of section 1.\n");
+        ierr=5;
+        return(ierr);
+      }
       ipos=ipos+lensec1;
 //
 //  Loop through the remaining sections to see if they are valid.
@@ -163,7 +168,7 @@ g2int g2_info(unsigned char *cgrib,g2int *listsec0,g2int *listsec1,
         gbit(cgrib,&isecnum,iofst,8);         // Get Section number
         iofst=iofst+8;
         ipos=ipos+lensec;                 // Update beginning of section pointer
-        if (ipos > (istart+lengrib)) {
+        if (lensec < 5 || ipos+4 > (istart+lengrib)) {
           printf("g2_info: '7777'  not found at end of GRIB message.\n");
           ierr=5;
           return(ierr);

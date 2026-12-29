@@ -43,6 +43,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 #include "Orthodromie.h"
 #include "Settings.h"
+#include "Stylesheet.h"
 #include "MapStyle.h"
 #include "Version.h"
 #include "AngleConverterDialog.h"
@@ -177,7 +178,7 @@ void MainWindow::InitActionsStatus ()
 
     menuBar->acOptions_DateChooser->setChecked(Util::getSetting("showDateChooser", true).toBool());
 
-    menuBar->acOptions_DarkSkin->setChecked(Util::getSetting("showDarkSkin", true).toBool());
+    menuBar->acOptions_DarkSkin->setChecked(Util::isDarkSkin ());
 
     menuBar->acOptions_OpenGL->setChecked(terre->isUsingOpenGL());
 
@@ -406,6 +407,7 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
             this, SLOT(slotDownloadMaps()));
 
     connect(mb->acOptions_DarkSkin, SIGNAL(triggered(bool)), this, SLOT(slotChangeSkin(bool)));
+    connect (mb->acOptions_GroupTextSize, &QActionGroup::triggered, this, &MainWindow::slotChangeTextSize);
 
     connect(mb->acOptions_OpenGL, SIGNAL(triggered(bool)),
             terre, SLOT(setUseOpenGL(bool)));
@@ -665,11 +667,16 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     }
 }
 //-----------------------------------------------
-MainWindow::~MainWindow()
+MainWindow::~MainWindow() = default;
+//-----------------------------------------------
+// Here, not in the destructor: when the program ends nothing deletes the window.
+//-----------------------------------------------
+void MainWindow::closeEvent (QCloseEvent *)
 {
     Util::setSetting("mainWindowSize", size());
     Util::setSetting("mainWindowPos", pos());
     Util::setSetting("mainWindowState", saveState (WINDOW_STATE_VERSION));
+    QApplication::quit();
 }
 //-----------------------------------------------
 void MainWindow::createToolBar ()
@@ -711,12 +718,12 @@ void MainWindow::createToolBar ()
 //-----------------------------------------------
 void MainWindow::moveEvent (QMoveEvent *)
 {
-    Util::setSetting("mainWindowPos", pos());
+    Util::setSettingSoon ("mainWindowPos", pos());
 }
 //-----------------------------------------------
 void MainWindow::resizeEvent (QResizeEvent *)
 {
-    Util::setSetting("mainWindowSize", size());
+    Util::setSettingSoon ("mainWindowSize", size());
 }
 
 //---------------------------------------------------------------
@@ -1051,23 +1058,14 @@ void MainWindow::setMenubarItems()
 void MainWindow::updateMapQuality ()
 {
     int quality = Util::getSetting("gshhsMapQuality", 2).toInt();
+    QAction * const actions [] = { menuBar->acMap_Quality1, menuBar->acMap_Quality2,
+                                   menuBar->acMap_Quality3, menuBar->acMap_Quality4,
+                                   menuBar->acMap_Quality5 };
     for (int qual=4; qual>=0; qual--) {
-        menuBar->acMap_Quality1->setEnabled (true);
-        menuBar->acMap_Quality2->setEnabled (true);
-        menuBar->acMap_Quality3->setEnabled (true);
-        menuBar->acMap_Quality4->setEnabled (true);
-        menuBar->acMap_Quality5->setEnabled (true);
-        if (! gshhsReader.get()->gshhsFilesExists(qual)) {
-            switch (qual) {
-                case 0: menuBar->acMap_Quality1->setEnabled(false); break;
-                case 1: menuBar->acMap_Quality2->setEnabled(false); break;
-                case 2: menuBar->acMap_Quality3->setEnabled(false); break;
-                case 3: menuBar->acMap_Quality4->setEnabled(false); break;
-                case 4: menuBar->acMap_Quality5->setEnabled(false); break;
-            }
-            if (quality > qual)
-                quality = qual-1;
-        }
+        const bool exists = gshhsReader->gshhsFilesExists (qual);
+        actions [qual]->setEnabled (exists);
+        if (! exists && quality >= qual)
+            quality = qual-1;
     }
     if (quality < 0) {
         QMessageBox::information (this,
@@ -1714,11 +1712,11 @@ void MainWindow::slotFile_Load_GRIB ()
 }
 //---------------------------------------------
 void MainWindow::downloadForRoute (double west, double south, double east, double north,
-                                   const QString& model, int days)
+                                   const QString& model, int days, bool isLight)
 {
     int missing = 0;
     const QString fname = DialogLoadGRIB::getFileForRoute (networkManager, this,
-                                        west, south, east, north, model, days, &missing);
+                                        west, south, east, north, model, days, isLight, &missing);
     if (fname != "")
         openDownloadedFile (fname, missing);
 }
@@ -1953,11 +1951,7 @@ void MainWindow::slotWindArrows(bool b)
 //-------------------------------------------------
 void MainWindow::slotChangeSkin(bool b)
 {
-    if (b){
-        Util::setSetting("showDarkSkin", true);
-    } else {
-        Util::setSetting("showDarkSkin", false);
-    }
+    Util::setSetting("showDarkSkin", b);
     QMessageBox::information(this,tr("Change Skin"),
                              tr("For skin change to take effect XyGrib needs to be restarted"));
 
@@ -2107,13 +2101,27 @@ void MainWindow::slotChangeFonts ()
     {
         Font::changeGlobalFont (fontsel->getFontCode(), fontsel->getFont());
     }
-    // Default font
-    QFont ft;
-    ft = dialogFonts->getFontItem (FONT_Default);
-    qApp->setFont (ft);
-    // Update other fonts
-    boardPanel->updateLabelsSizes();
+    updateFonts ();
+}
+void MainWindow::slotChangeTextSize (QAction *action)
+{
+    Font::setTextSize (action->data ().toInt ());
+    updateFonts ();
+}
+void MainWindow::updateFonts ()
+{
+    qApp->setFont (Font::getFont (FONT_Default));
+    // What has a font in the style sheet, with all that it contains, would keep the old one
+    setStyleSheet ("");
+    applySkin (qApp, this);
+    // (after the layouts have received the new sizes)
+    QTimer::singleShot (0, this, [this] {
+        boardPanel->updateFonts ();
+        resizeDocks ({boardPanel}, {boardPanel->wholeWidth ()}, Qt::Horizontal);
+    });
     menuBar->updateFonts();
+    dateChooser->updateFonts ();
+    colorScaleWidget->update ();
     terre->slotMustRedraw();
     statusBar->setFont (Font::getFont(FONT_StatusBar));
 }
@@ -2614,6 +2622,8 @@ void MainWindow::checkUpdates()
 //-----------------------------------------------------
 void MainWindow::slotCheckForUpdates()
 {
+    if (reply != nullptr)       // the answer is on its way
+        return;
     // Releases are published on GitHub; the old OpenGribs broker is gone.
     QNetworkRequest request = Util::makeNetworkRequest (
             "https://api.github.com/repos/ScratchyCode/XyGrib/releases/latest");
@@ -2694,6 +2704,8 @@ QString MainWindow::getMTLocation()
 void MainWindow::slotFinished()
 {
     QByteArray data = reply->readAll ();
+    reply->deleteLater ();
+    reply = nullptr;
     QJsonDocument jsondoc = QJsonDocument::fromJson(data);
     QJsonObject jsondata = jsondoc.object();
     // GitHub "latest release" JSON: the version rides on the tag, usually

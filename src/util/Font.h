@@ -65,9 +65,15 @@ extern QFont GLOB_Font [FONT_MaxValue];
 class Font {
 
     public:
-        static QFont getFont (int code) {
+        // As large as the text size chosen in the menu Options
+        static QFont getFont (int code);
+        // As chosen by the user in the window "Fonts"
+        static QFont getChosenFont (int code) {
             return GLOB_Font [code];
         }
+        // %: 100 is the normal size
+        static int  textSize ();
+        static void setTextSize (int percent);
 
         static void loadAllFonts ();
         static void changeGlobalFont (FontCode code, const QFont& font);

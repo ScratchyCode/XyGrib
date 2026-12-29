@@ -151,7 +151,7 @@ gtemplate *extgridtemplate(g2int number,const g2int *list)
            if ( ! new->needext ) return(new);
 
            if ( number == 120 ) {
-              new->extlen=list[1]*2;
+              new->extlen=G2_BOUNDED(list[1]*2);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  if ( i%2 == 0 ) {
@@ -163,38 +163,38 @@ gtemplate *extgridtemplate(g2int number,const g2int *list)
               }
            }
            else if ( number == 4 ) {
-              new->extlen=list[7];
+              new->extlen=G2_BOUNDED(list[7]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  new->ext[i]=4;
               }
-              new->extlen=list[8];
+              new->extlen=G2_BOUNDED(list[8]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  new->ext[i]=-4;
               }
            }
            else if ( number == 5 ) {
-              new->extlen=list[7];
+              new->extlen=G2_BOUNDED(list[7]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  new->ext[i]=4;
               }
-              new->extlen=list[8];
+              new->extlen=G2_BOUNDED(list[8]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  new->ext[i]=-4;
               }
            }
            else if ( number == 1000 ) {
-              new->extlen=list[19];
+              new->extlen=G2_BOUNDED(list[19]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  new->ext[i]=4;
               }
            }
            else if ( number == 1200 ) {
-              new->extlen=list[15];
+              new->extlen=G2_BOUNDED(list[15]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                  new->ext[i]=4;

@@ -28,7 +28,7 @@ class LineTestZone : public QWidget
     
     private:
         QColor lineColor;
-        double lineWidth;
+        double lineWidth{1};
 };
 
 //===========================================================

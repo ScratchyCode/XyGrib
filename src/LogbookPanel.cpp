@@ -62,10 +62,6 @@ QString towardsText (const Flow &flow)          // 0.6 kt towards 120°
 {
     return LogbookPanel::tr ("%1 kt towards %2").arg (number (flow.speed ()), angleText (flow.towards ()));
 }
-QString italic (const QString &text)
-{
-    return "<i>" + text + "</i>";
-}
 
 } // namespace
 
@@ -130,8 +126,7 @@ QGroupBox *LogbookPanel::createFixBox ()
 
     sbLat = new AngleSpinBox (AngleSpinBox::LATITUDE);
     sbLon = new AngleSpinBox (AngleSpinBox::LONGITUDE);
-    btPick = new QPushButton (tr ("Choose on the map"));
-    btPick->setCheckable (true);
+    btPick = new PickButton;
     btPick->setToolTip (tr ("Better to write the position of the GPS: a click on the map is less precise"));
     form->addRow (tr ("Position:"), btPick);
     form->addRow (row ({sbLat, sbLon}));
@@ -151,7 +146,7 @@ QGroupBox *LogbookPanel::createFixBox ()
     chkStart->setToolTip (tr ("Nothing is calculated between this fix and the one before"));
     form->addRow (chkStart);
 
-    form->addRow (wrappedLabel (italic (tr ("Kept since the fix before, on average:"))));
+    form->addRow (wrappedLabel (tr ("Kept since the fix before, on average:")));
     sbHeading = new QSpinBox;
     sbHeading->setObjectName ("heading");
     sbHeading->setRange (0, 359);
@@ -247,8 +242,7 @@ QGroupBox *LogbookPanel::createDestinationBox ()
     QFormLayout *form = formLayout (box);
     sbToLat = new AngleSpinBox (AngleSpinBox::LATITUDE);
     sbToLon = new AngleSpinBox (AngleSpinBox::LONGITUDE);
-    btPickTo = new QPushButton (tr ("Choose on the map"));
-    btPickTo->setCheckable (true);
+    btPickTo = new PickButton;
     btOfRoute = new QPushButton (tr ("That of the route"));
     btOfRoute->setToolTip (tr ("The destination written in \"Route projection\", from A to B, or the "
                                   "first of its waypoints that is still ahead of the last fix"));
@@ -682,144 +676,159 @@ void LogbookPanel::updateResult ()
     const size_t index = size_t (i);
     const bool isLast = index + 1 == book.fixes ().size ();
     const Fix &fix = book.fixes () [index];
-    QStringList lines { "<b>" + shownTime (fix.time) + "</b> " + positionText (fix.position) };
+    Sheet sheet;
+    QStringList notes;
+    sheet.wide (Sheet::bold (shownTime (fix.time)) + "<br>" + positionText (fix.position));
     // First what is needed at the helm
     if (isLast)
-        lines << steeringLines (index);
+        addSteering (sheet, notes, index);
     else
-        lines << italic (tr ("What to steer is told with the last fix chosen in the table."));
-    lines << "<hr><b>" + tr ("From the fix before to this one") + "</b>";
-    lines << legLines (index);
-    lines << passageLines (index);
-    lbResult->setText (lines.join ("<br>"));
+        notes << tr ("What to steer is told with the last fix chosen in the table.");
+    addLeg (sheet, notes, index);
+    addPassage (sheet, notes, index);
+    sheet.section (tr ("To know"));
+    for (const QString &note : notes)
+        sheet.wide ("• " + note);
+    lbResult->setText (sheet.html ());
 }
 
 //---------------------------------------------------------------------------
-QStringList LogbookPanel::legLines (size_t index) const
+void LogbookPanel::addLeg (Sheet &sheet, QStringList &notes, size_t index) const
 {
     const auto &fixes = book.fixes ();
     const Fix &fix = fixes [index];
-    QStringList lines;
+    sheet.section (tr ("From the fix before to this one"));
     const auto leg = index > 0 ? Logbook::legBetween (fixes [index-1], fix) : std::nullopt;
     if (! leg) {
-        lines << tr ("Start of the passage. The results come with the next fix.");
-        return lines;
+        sheet.wide (tr ("Start of the passage. The results come with the next fix."));
+        return;
     }
-    lines << tr ("Made good: %1 NM in %2, true course %3 at %4 kt")
-                .arg (number (leg->miles), durationText (leg->hours), angleText (leg->course),
-                      number (leg->speedOverGround));
     if (leg->isImplausible ())
-        lines << "<b>\u26a0 " + tr ("These numbers are not possible: check position, time and log.") + "</b>";
+        sheet.wide (Sheet::badge (tr ("Check position, time and log"), QColor (0xb0, 0x00, 0x20)) + "<br>"
+                    + tr ("These numbers are not possible."));
+    sheet.row (tr ("Made good"), tr ("%1 NM in %2").arg (number (leg->miles), durationText (leg->hours)));
+    sheet.row (tr ("True course"), tr ("%1 at %2 kt").arg (angleText (leg->course), number (leg->speedOverGround)));
     if (! leg->hasLog) {
-        lines << tr ("Without the speed of the log the drift can not be calculated.");
-        return lines;
+        notes << tr ("Without the speed of the log the drift can not be calculated.");
+        return;
     }
-    lines << tr ("Dead reckoning: true heading %1 at %2 kt").arg (angleText (leg->heading),
-                                                                 number (leg->speed));
-    lines << tr ("Drift from the estimated place: <b>%1</b>, %2 NM in all")
-                .arg (towardsText (leg->drift), number (leg->drift.speed () * leg->hours));
-    lines << (leg->hasForecast ? tr ("Current of the forecast: <b>%1</b>").arg (towardsText (fix.forecastCurrent))
-                               : tr ("Current of the forecast: not known. Open a file with the sea currents "
-                                     "that covers this leg."));
+    sheet.row (tr ("True heading"), tr ("%1 at %2 kt").arg (angleText (leg->heading), number (leg->speed)));
+    sheet.row (tr ("Drift measured"), Sheet::bold (towardsText (leg->drift)) + "<br>"
+                    + tr ("%1 NM in all").arg (number (leg->drift.speed () * leg->hours)));
+    sheet.row (tr ("Forecast current"), leg->hasForecast ? Sheet::bold (towardsText (fix.forecastCurrent))
+                                                         : tr ("not known"));
     if (leg->hasForecast) {
-        lines << tr ("What the forecast does not explain: %1").arg (towardsText (leg->rest));
+        sheet.section (tr ("What the forecast does not explain"));
+        sheet.row (tr ("In all"), towardsText (leg->rest));
         if (leg->hasSide) {
+            const QString leeward  = tr ("%1° to leeward").arg (number (leg->leeway, 0));
+            const QString across   = tr ("Across the bow");
             if (fix.engine)
-                lines << "• " + tr ("across the bow: %1° to leeward (with the engine)").arg (number (leg->leeway, 0));
-            else if (leg->leeway > leg->usualLeeway)
-                lines << "• " + tr ("across the bow, <b>%1°</b> to leeward: more than the usual leeway with "
-                                    "this wind angle (up to about %2°), so the current is another one too")
-                                    .arg (number (leg->leeway, 0), number (leg->usualLeeway, 0));
-            else if (leg->leeway >= 0.5)
-                lines << "• " + tr ("across the bow, to leeward: probable leeway <b>%1°</b>, if the current "
-                                    "was that of the forecast").arg (number (leg->leeway, 0));
+                sheet.row (across, tr ("%1 (with the engine)").arg (leeward));
+            else if (leg->leeway > leg->usualLeeway) {
+                sheet.row (across, Sheet::bold (leeward));
+                notes << tr ("The drift to leeward is more than the usual leeway with this wind angle "
+                             "(up to about %1°), so the current is another one too.")
+                            .arg (number (leg->usualLeeway, 0));
+            }
+            else if (leg->leeway >= 0.5) {
+                sheet.row (across, Sheet::bold (leeward) + "<br>" + tr ("probable leeway"));
+                notes << tr ("The probable leeway is valid if the current was that of the forecast.");
+            }
             else if (leg->leeway > -0.5)
-                lines << "• " + tr ("across the bow: nothing, no leeway seen");
-            else
-                lines << "• " + tr ("across the bow, %1° to windward: it is not leeway, but another "
-                                    "current or the compass").arg (number (-leg->leeway, 0));
-            lines << "• " + (leg->restAhead >= 0 ? tr ("along the bow, ahead %1 kt: log, or another current")
-                                                 : tr ("along the bow, astern %1 kt: log, or another current"))
-                                .arg (number (std::fabs (leg->restAhead)));
+                sheet.row (across, tr ("nothing, no leeway seen"));
+            else {
+                sheet.row (across, tr ("%1° to windward").arg (number (-leg->leeway, 0)));
+                notes << tr ("A drift to windward is not leeway, but another current or the compass.");
+            }
+            sheet.row (tr ("Along the bow"), (leg->restAhead >= 0 ? tr ("ahead %1 kt") : tr ("astern %1 kt"))
+                                                .arg (number (std::fabs (leg->restAhead))));
         }
     }
+    else
+        notes << tr ("For the current of the forecast open a file with the sea currents that covers this leg.");
     // The errors on board can be as large as what is measured
     const bool isSmall = leg->drift.speed () < leg->uncertainty;
     const QString errors = tr ("%1° of compass and helm and %2 % of log are worth up to %3 kt")
                             .arg (number (Logbook::COMPASS_ERROR, 0), number (100*Logbook::LOG_ERROR, 0),
                                   number (leg->uncertainty));
-    lines << (isSmall ? "<b>" + errors + ": " + tr ("this drift is too small to be sure of it.") + "</b>"
-                      : italic (errors + "."));
+    notes << (isSmall ? Sheet::bold (errors + ": " + tr ("this drift is too small to be sure of it."))
+                      : errors + ".");
 
     if (const auto s = Logbook::separate (fixes, index)) {
-        if (s->isPlausible ())
-            lines << tr ("From the two tacks (this leg and that until %1): current <b>%2</b>, leeway <b>%3°</b>")
-                        .arg (shownTime (s->firstTime), towardsText (s->current),
-                              number (std::max (0.0, s->leeway), 0))
-                  << italic (tr ("Valid if the current was the same on both; they do not agree by %1 kt.")
-                                .arg (number (s->disagreement)));
+        sheet.section (tr ("From the two tacks"));
+        if (s->isPlausible ()) {
+            sheet.row (tr ("Current"), Sheet::bold (towardsText (s->current)));
+            sheet.row (tr ("Leeway"), Sheet::bold (number (std::max (0.0, s->leeway), 0) + "°"));
+            notes << tr ("The two tacks are this leg and that until %1. Valid if the current was the "
+                         "same on both; they do not agree by %2 kt.")
+                        .arg (shownTime (s->firstTime), number (s->disagreement));
+        }
         else
-            lines << tr ("The two tacks do not agree: the current changed, or compass and log are wrong.");
+            sheet.wide (tr ("They do not agree: the current changed, or compass and log are wrong."));
     }
-    return lines;
 }
 
 //---------------------------------------------------------------------------
 // The heading for the destination, with each of the currents known.
 //---------------------------------------------------------------------------
-QStringList LogbookPanel::steeringLines (size_t index) const
+void LogbookPanel::addSteering (Sheet &sheet, QStringList &notes, size_t index) const
 {
     const auto &fixes = book.fixes ();
     const Fix &fix = fixes [index];
-    if (! hasDestination)
-        return { italic (tr ("Choose the destination to know what to steer.")) };
+    if (! hasDestination) {
+        notes << tr ("Choose the destination to know what to steer.");
+        return;
+    }
+    sheet.section (tr ("To the destination"));
     const Position to { sbToLon->value (), sbToLat->value () };
     const double miles = SailRoute::greatCircleDistance (fix.position, to);
-    if (miles < 0.05)
-        return { tr ("You are at the destination.") };
+    if (miles < 0.05) {
+        sheet.wide (tr ("You are at the destination."));
+        return;
+    }
     const double course = SailRoute::greatCircleBearing (fix.position, to);
-    QStringList lines { "<hr><b>" + tr ("To the destination: %1 NM, true course %2")
-                                        .arg (number (miles), angleText (course)) + "</b>" };
+    sheet.row (tr ("Distance"), Sheet::bold (number (miles) + " NM"));
+    sheet.row (tr ("True course"), Sheet::bold (angleText (course)));
 
     const auto passage = Logbook::passageOf (fixes, index);
     const Position &start = fixes [passage.first].position;
     if (passage.first != index && SailRoute::greatCircleDistance (start, to) > 0.05) {
         const auto off = Logbook::offTrack (start, to, fix.position);
-        lines << (off.miles < 0.05 ? tr ("On the line from the start of the passage")
-                    : tr ("Off the line from the start of the passage: %1 NM towards %2")
-                        .arg (number (off.miles), angleText (off.towards)));
+        sheet.row (tr ("Off the line from the start"),
+                   off.miles < 0.05 ? tr ("no") : tr ("%1 NM towards %2")
+                                                    .arg (number (off.miles), angleText (off.towards)));
     }
 
     const auto leg = index > 0 ? Logbook::legBetween (fixes [index-1], fix) : std::nullopt;
     const double speed = sbSpeed->value () > 0 ? sbSpeed->value ()
                                                : leg && leg->hasLog ? leg->speed : 0;
     if (speed < 0.1) {
-        lines << tr ("Write the speed you will keep to know what to steer.");
-        return lines;
+        notes << tr ("Write the speed you will keep to know what to steer.");
+        return;
     }
-    lines << tr ("What to steer at %1 kt through the water:").arg (number (speed));
+    sheet.section (tr ("What to steer at %1 kt through the water").arg (number (speed)));
     std::optional<double> firstHeading;
     const auto add = [&] (const QString &name, const Flow &current, double leeway = 0) {
         const auto s = Logbook::steer (course, speed, current, leeway, fix.bestWind ());
         if (! s) {
-            lines << "• " + name + ": " + tr ("this current is stronger than the boat");
+            sheet.row (name, tr ("this current is stronger than the boat"));
             return;
         }
         QString heading = tr ("true heading <b>%1</b>").arg (angleText (s->heading));
         if (fix.correction != 0)
-            heading += " " + tr ("(compass %1)").arg (angleText (SailRoute::normalized360 (
+            heading += "<br>" + tr ("(compass %1)").arg (angleText (SailRoute::normalized360 (
                                                                     s->heading - fix.correction)));
-        lines << "• " + name + ": " + heading + ", "
-                 + tr ("%1 kt over the ground, arrival %2")
-                    .arg (number (s->speedOverGround), shownTime (fix.time + 3600*miles/s->speedOverGround));
+        sheet.row (name, heading + "<br>" + tr ("%1 kt over the ground").arg (number (s->speedOverGround))
+                    + "<br>" + tr ("arrival %1").arg (shownTime (fix.time + 3600*miles/s->speedOverGround)));
         if (! firstHeading)
             firstHeading = s->heading;
     };
     if (leg && leg->hasLog && ! leg->isImplausible ()) {
-        add (tr ("with the drift measured"), leg->drift);
+        add (tr ("With the drift measured"), leg->drift);
         const auto s = Logbook::separate (fixes, index);
         if (s && s->isPlausible ())
-            add (tr ("with current and leeway of the two tacks"), s->current, std::max (0.0, s->leeway));
+            add (tr ("With current and leeway of the two tacks"), s->current, std::max (0.0, s->leeway));
     }
     // Here and now, if the file open has it
     GriddedReader *reader = plotter && plotter->isReaderOk () ? plotter->getReader () : nullptr;
@@ -828,48 +837,49 @@ QStringList LogbookPanel::steeringLines (size_t index) const
     if (! forecast.known)
         forecast = fix.forecastCurrent;
     if (forecast.known)
-        add (tr ("with the current of the forecast"), forecast);
+        add (tr ("With the current of the forecast"), forecast);
     if (! firstHeading)
-        add (tr ("without any current"), Flow ());
+        add (tr ("Without any current"), Flow ());
     if (! firstHeading)
-        return lines;
+        return;
 
-    if (leg && leg->hasLog
-            && std::fabs (SailRoute::normalized180 (*firstHeading - leg->heading)) > 45)
-        lines << italic (tr ("The heading changes a lot: the leeway in the drift measured will be another one."));
     const Flow &wind = fix.bestWind ();
     if (wind.known && ! fix.engine) {
         const double twa = std::fabs (SailRoute::normalized180 (wind.from () - *firstHeading));
         if (SailRoute::pointOfSail (twa) == SailRoute::SAIL_NO_GO)
-            lines << "<b>" + tr ("With wind from %1 the TWA would be %2°: under sail this heading can "
-                                 "not be kept.").arg (angleText (wind.from ()), number (twa, 0)) + "</b>";
+            sheet.wide (Sheet::bold (tr ("With wind from %1 the TWA would be %2°: under sail this heading can "
+                                 "not be kept.").arg (angleText (wind.from ()), number (twa, 0))));
     }
-    lines << italic (tr ("If current, wind and speed do not change. Make another fix often, and look at "
-                         "the nautical chart: land and shoals are not checked here."));
-    return lines;
+    if (leg && leg->hasLog
+            && std::fabs (SailRoute::normalized180 (*firstHeading - leg->heading)) > 45)
+        notes << tr ("The heading changes a lot: the leeway in the drift measured will be another one.");
+    notes << tr ("What to steer is valid if current, wind and speed do not change: make another fix often.")
+          << tr ("Look at the nautical chart: land and shoals are not checked here.");
 }
 
 //---------------------------------------------------------------------------
-QStringList LogbookPanel::passageLines (size_t index) const
+void LogbookPanel::addPassage (Sheet &sheet, QStringList &notes, size_t index) const
 {
     const auto &fixes = book.fixes ();
     const auto passage = Logbook::passageOf (fixes, index);
     if (passage.last < passage.first + 2)               // one leg: already told
-        return {};
+        return;
     double miles = 0;
     for (size_t i = passage.first + 1; i <= passage.last; i++)
         miles += SailRoute::rhumbDistance (fixes [i-1].position, fixes [i].position);
     const double hours = (fixes [passage.last].time - fixes [passage.first].time) / 3600;
-    QStringList lines { "<hr>" + tr ("Whole passage: %1 NM in %2, %3 kt on average")
-                                    .arg (number (miles), durationText (hours), number (miles / hours)) };
+    sheet.section (tr ("Whole passage"));
+    sheet.row (tr ("Made good"), tr ("%1 NM in %2").arg (number (miles), durationText (hours)));
+    sheet.row (tr ("Average speed"), number (miles / hours) + " kt");
     if (! routePanel)
-        return lines;
+        return;
     const auto e = Logbook::efficiencyOf (fixes, passage, routePanel->boatAtItsBest ());
-    if (e.legs > 0)
-        lines << tr ("Efficiency of the boat between beam and broad reach: <b>%1 %</b>, measured in %2. "
-                     "\"Route projection\" uses %3 %.")
-                    .arg (number (100*e.share, 0), durationText (e.hours)).arg (routePanel->efficiency ());
-    return lines;
+    if (e.legs > 0) {
+        sheet.row (tr ("Efficiency of the boat"), Sheet::bold (number (100*e.share, 0) + " %"));
+        notes << tr ("The efficiency is that between beam and broad reach, measured in %1. "
+                     "\"Route projection\" uses %2 %.")
+                    .arg (durationText (e.hours)).arg (routePanel->efficiency ());
+    }
 }
 
 //---------------------------------------------------------------------------

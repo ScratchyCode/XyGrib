@@ -26,6 +26,8 @@ class TestRoutePanel : public QObject
         void routeIsThereOnlyWithThePanel ();
         void everyChangeIsCalculated ();
         void departureThenDestination ();
+        void oneClickIsEnough ();
+        void kindOfRouteComesFirst ();
         void linesToTheDestination ();
         void sailsAndEngine ();
         void eachPropulsionHasItsColour ();

@@ -1049,6 +1049,76 @@ void TestSailRoute::aHoleIsNotFilled ()
 }
 
 //---------------------------------------------------------------------------
+// The option "Interpolate missing records": the file has the hour 6 only for the current.
+//---------------------------------------------------------------------------
+void TestSailRoute::theMapInterpolatesLikeTheRoute ()
+{
+    const Position p {8.3, 41.7};
+    const DataCode east (GRB_WIND_VX, LV_ABOV_GND, 10), north (GRB_WIND_VY, LV_ABOV_GND, 10);
+    for (const char *file : {"sailing.grb", "sailing_hole.grb"}) {
+        const bool isWhole = QString (file) == "sailing.grb";
+        GribReader reader;
+        reader.openFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/") + file, 100);
+        QVERIFY (reader.isOk ());
+        const auto windAt6 = [&] {return RouteWeather::wind (&reader) (p, dateOf (6));};
+        const Flow route = windAt6 ();
+        QVERIFY (! reader.getRecord (east, dateOf (6)));
+        reader.interpolateMissingRecords ();
+
+        const GribRecord *x = reader.getRecord (east, dateOf (6)), *y = reader.getRecord (north, dateOf (6));
+        QCOMPARE (x != nullptr, isWhole);           // never over 9 hours
+        QCOMPARE (route.known, isWhole);
+        if (isWhole) {
+            QVERIFY (x->isInterpolated () && y->isInterpolated ());
+            const double knots = 3600/1852.0;
+            QVERIFY (close (x->getInterpolatedValue (p.lon, p.lat) * knots, route.east, 0.01));
+            QVERIFY (close (y->getInterpolatedValue (p.lon, p.lat) * knots, route.north, 0.01));
+        }
+        // What is made for the map does not hide the holes, nor change the route
+        const std::vector<RouteWeather::Gap> gaps = RouteWeather::windGaps (&reader);
+        QCOMPARE (gaps.size (), size_t (1));
+        QCOMPARE (gaps [0].isTooLong (), ! isWhole);
+        const Flow again = windAt6 ();
+        QCOMPARE (again.known, route.known);
+        QCOMPARE (again.east, route.east);
+        const std::pair<int, int> steps = RouteWeather::windSteps (&reader, dateOf (0), dateOf (12));
+        QCOMPARE (steps.first, 3);
+        QCOMPARE (steps.second, isWhole ? 6 : 3);
+        // The current goes from 0.5 at the hour 0 to 1 at the hour 6
+        const GribRecord *current = reader.getRecord (DataCode (GRB_CUR_VX, LV_GND_SURF, 0), dateOf (3));
+        QVERIFY (current && close (current->getInterpolatedValue (p.lon, p.lat), 0.75, 0.001));
+        QVERIFY (! reader.getRecord (DataCode (GRB_CUR_VX, LV_GND_SURF, 0), dateOf (12)));
+
+        reader.removeInterpolateRecords ();
+        QVERIFY (! reader.getRecord (east, dateOf (6)));
+    }
+}
+
+void TestSailRoute::whatIsBetweenTwoTimes ()
+{
+    GribReader reader;
+    reader.openFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/sailing.grb"), 100);
+    const DataCode east (GRB_WIND_VX, LV_ABOV_GND, 10);
+    GribRecord *a = reader.getRecord (east, dateOf (0)), *b = reader.getRecord (east, dateOf (3));
+    QVERIFY (a && b);
+    const auto between = [&] (int type, double first, double second, double share) {
+        a->setValue (1, 1, first);
+        b->setValue (1, 1, second);
+        GribRecord record (*b, false);
+        record.setDataType (zuchar (type));
+        return record.interpolateInTime (*a, *b, share) ? double (record.getValue (1, 1)) : -1;
+    };
+    QVERIFY (close (between (GRB_TEMP, 280, 286, 1/3.0), 282, 1e-3));
+    // Directions go the short way, through the north
+    QVERIFY (close (between (GRB_WAV_DIR, 350, 20, 0.5), 5, 1e-3));
+    QVERIFY (close (between (GRB_WAV_DIR, 20, 350, 0.9), 353, 1e-3));
+    QVERIFY (close (between (GRB_WAV_DIR, 10, 350, 0.25), 5, 1e-3));
+    // Known only between two known values
+    QCOMPARE (between (GRB_TEMP, GRIB_NOTDEF, 286, 0.5), double (GRIB_NOTDEF));
+    QCOMPARE (between (GRB_WAV_DIR, 10, GRIB_NOTDEF, 0.5), double (GRIB_NOTDEF));
+}
+
+//---------------------------------------------------------------------------
 void TestSailRoute::readsTheCurrentOfTheFile ()
 {
     GribReader reader;

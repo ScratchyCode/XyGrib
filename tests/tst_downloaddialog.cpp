@@ -454,6 +454,24 @@ void TestDownloadDialog::routeHasItsOwnChoices ()
     QCOMPARE (data, "Mean sea level pressure, Sea currents, Significant height, Wind");
     QCOMPARE (models, "ICON-EU EWAM");
 
+    // For a slow connection: only the wind and the pressure, from the server that cuts
+    QString mesh, hours;
+    Visitor slowUser ([&] (QDialog *dialog) {
+        data = checked (dialog);
+        models = comboWith (dialog, "ICON-EU")->currentText () + " "
+                    + comboWith (dialog, "EWAM")->currentText ();
+        mesh = comboWith (dialog, "0.5")->currentText ();
+        hours = comboWith (dialog, "3")->currentText ();
+        dialog->reject ();
+    });
+    QCOMPARE (DialogLoadGRIB::getFileForRoute (&network, nullptr, -30, 35, -5, 50,
+                                               "ECMWF", 6, true), QString ());
+    slowUser.stop ();
+    QCOMPARE (data, "Mean sea level pressure, Wind");
+    QCOMPARE (models, "GFS None");
+    QCOMPARE (mesh, "0.5");
+    QCOMPARE (hours, "3");
+
     const DialogLoadGRIB dialog (&network, nullptr);
     QCOMPARE (comboWith (&dialog, "ICON-EU")->currentText (), "ICON-D2");
     QCOMPARE (comboWith (&dialog, "EWAM")->currentText (), "EWAM");

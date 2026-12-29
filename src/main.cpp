@@ -120,11 +120,6 @@ int main (int argc, char *argv[])
     //----------------------------------------------------------
     foundAppData = Settings::findAppDataDir();
 
-   //----------------------------------------------------------
-    // Fonts
-    //----------------------------------------------------------
-    Font::loadAllFonts();
-
     //----------------------------------------------------------
     // Load language
     //----------------------------------------------------------
@@ -168,6 +163,11 @@ int main (int argc, char *argv[])
             shiftsWindow = true;
         }
     }
+
+    //----------------------------------------------------------
+    // Fonts
+    //----------------------------------------------------------
+    Font::loadAllFonts();
 
     QString lang = Util::getSetting("appLanguage", "").toString();
     if (lang == "") {
@@ -241,11 +241,7 @@ int main (int argc, char *argv[])
         win->move (x, y);
     }
     //---------------------
-    // dark skin?
-    if (Util::getSetting("showDarkSkin", true).toBool()){
-        app.setStyleSheet(menuStyleSheetDef);
-        win->setStyleSheet(styleSheetDef);
-    }
+    applySkin (&app, win);
     win->show();
     //-------------------------------------------------------------------
     // Open file (command line parameter or last open)

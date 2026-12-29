@@ -232,6 +232,7 @@ void DialogGraphicsParams::initInterface()
 
     inputCloudsColorMode->addItem (tr("100 % -> white"), "white");
     inputCloudsColorMode->addItem (tr("100 % -> dark"), "black");
+    inputCloudsColorMode->setMinimumWidth (inputCloudsColorMode->sizeHint ().width ());
     inputCloudsColorMode->setCurrentIndex (
             inputCloudsColorMode->findData (
                     Util::getSetting("cloudsColorMode", "white").toString() ));

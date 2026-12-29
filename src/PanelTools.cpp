@@ -21,11 +21,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QAbstractSpinBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QEvent>
 #include <QKeyEvent>
 #include <QLocale>
 #include <QScrollBar>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <cmath>
 
@@ -87,8 +89,8 @@ QFormLayout *formLayout (QWidget *parent)
 {
     auto *form = new QFormLayout (parent);
     form->setContentsMargins (6, 4, 6, 4);
-    form->setVerticalSpacing (4);
-    form->setHorizontalSpacing (6);
+    form->setVerticalSpacing (6);
+    form->setHorizontalSpacing (8);
     form->setFieldGrowthPolicy (QFormLayout::AllNonFixedFieldsGrow);
     return form;
 }
@@ -101,6 +103,24 @@ QLabel *wrappedLabel (const QString &text)
     return label;
 }
 
+// As wide as its contents, that can only scroll up and down: also after a change of the
+// size of the text.
+class PanelArea : public QScrollArea
+{
+    public:
+        void showWholeWidth ()
+        {
+            setMinimumWidth (widget ()->minimumSizeHint ().width ()
+                             + verticalScrollBar ()->sizeHint ().width ());
+        }
+    protected:
+        bool eventFilter (QObject *object, QEvent *event) override
+        {
+            if (object == widget () && event->type () == QEvent::FontChange)
+                QTimer::singleShot (0, this, [this] {showWholeWidth ();});
+            return QScrollArea::eventFilter (object, event);
+        }
+};
 QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets)
 {
     auto *contents = new QWidget;
@@ -110,15 +130,84 @@ QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets)
     for (QWidget *w : widgets)
         lay->addWidget (w);
     lay->addStretch (1);
-    auto *area = new QScrollArea;
+    auto *area = new PanelArea;
     area->setFrameShape (QFrame::NoFrame);
     area->setHorizontalScrollBarPolicy (Qt::ScrollBarAlwaysOff);
     area->setWidgetResizable (true);
     area->setWidget (contents);
     contents->setAutoFillBackground (false);        // that of the panel
-    area->setMinimumWidth (contents->minimumSizeHint ().width ()
-                           + area->verticalScrollBar ()->sizeHint ().width ());
+    area->showWholeWidth ();
     return area;
+}
+
+//---------------------------------------------------------------------------
+QString Sheet::badge (const QString &text, const QColor &color)
+{
+    return QString ("<b style='background-color:%1; color:%2'>&nbsp;\u26a0 %3&nbsp;</b>")
+                .arg (color.name (), qGray (color.rgb ()) > 150 ? "#000000" : "#ffffff", text);
+}
+void Sheet::section (const QString &title)
+{
+    pending = title;
+}
+void Sheet::row (const QString &label, const QString &value)
+{
+    addRow ({label, value});
+}
+void Sheet::wide (const QString &text)
+{
+    addRow ({text});
+}
+void Sheet::addRow (const QStringList &cells)
+{
+    const bool isDark = Util::isDarkSkin ();
+    const QString title = pending.isEmpty () ? QString ()
+            : QString ("<b style='color:%1'>%2</b>").arg (Util::titleColor (), pending);
+    // A line over the first row of a section
+    const QString style = pending.isEmpty () ? "padding:1px 12px 1px 0px"
+            : QString ("padding:4px 12px 1px 0px; border-top:1px solid ") + (isDark ? "#9a9a9a" : "#a8a8a8");
+    const auto cell = [&] (const QString &text, int columns = 1) {
+        return QString ("<td colspan='%1' style='%2'>").arg (columns).arg (style) + text + "</td>";
+    };
+    if (titles == ABOVE && ! title.isEmpty ())
+        rows += "<tr><td colspan='2' style='padding:9px 0px 2px 0px'>" + title + "</td></tr>";
+    rows += "<tr>" + (titles == BESIDE ? cell (title) : QString ());
+    for (const QString &text : cells)
+        rows += cell (text, 3 - int (cells.size ()));
+    rows += "</tr>";
+    pending.clear ();
+}
+QString Sheet::html () const
+{
+    return rows.isEmpty () ? rows : "<table cellspacing='0' cellpadding='0'>" + rows + "</table>";
+}
+
+//---------------------------------------------------------------------------
+PickButton::PickButton ()
+{
+    const auto showText = [this] (bool on) {
+        setText (on ? QCoreApplication::translate ("PickButton", "Click on the map")
+                    : QCoreApplication::translate ("PickButton", "Choose on the map"));
+    };
+    setCheckable (true);
+    showText (false);
+    connect (this, &QPushButton::toggled, this, [this, showText] (bool on) {
+        showText (on);
+        if (! on)
+            notAskedYet = false;
+    });
+}
+void PickButton::turnOnFirst ()
+{
+    notAskedYet = ! isChecked ();
+    setChecked (true);
+}
+void PickButton::nextCheckState ()              // clicked
+{
+    if (notAskedYet)
+        notAskedYet = false;
+    else
+        QPushButton::nextCheckState ();
 }
 
 //---------------------------------------------------------------------------

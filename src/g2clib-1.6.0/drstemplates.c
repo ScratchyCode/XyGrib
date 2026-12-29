@@ -145,7 +145,7 @@ gtemplate *extdrstemplate(g2int number,const g2int *list)
            if ( ! new->needext ) return(new);
 
            if ( number == 1 ) {
-              new->extlen=list[10]+list[12];
+              new->extlen=G2_BOUNDED(list[10]+list[12]);
               new->ext=(g2int *)malloc(sizeof(g2int)*new->extlen);
               for (i=0;i<new->extlen;i++) {
                 new->ext[i]=4;

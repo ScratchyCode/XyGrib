@@ -388,7 +388,7 @@ GribAnimator::GribAnimator (Terrain *terre)
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(tr("Animation"));
     setWindowIcon (QIcon (Util::pathIcon("xyGrib")));
-    if (Util::getSetting("showDarkSkin", true).toBool())
+    if (Util::isDarkSkin ())
         this->setStyleSheet(animStyleSheet);
 
     this->terre = terre;

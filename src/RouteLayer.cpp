@@ -56,6 +56,44 @@ double distanceToSegment (const QPointF &p, const QPointF &a, const QPointF &b,
 }
 
 //---------------------------------------------------------------------------
+// The same line on the screen with only the points it needs (Douglas-Peucker). A
+// route has one every hour, and most of the time to draw a thick line goes in its
+// joints: they took a third of the time to move the map.
+//---------------------------------------------------------------------------
+QPolygonF simplified (const QPolygonF &line)
+{
+    const double TOLERANCE = 0.15;          // pixels
+    if (line.size () < 3)
+        return line;
+    std::vector<bool> needed (line.size (), false);
+    needed.front () = needed.back () = true;
+    std::vector<std::pair<int, int>> parts { {0, int (line.size ()) - 1} };
+    while (! parts.empty ()) {
+        const auto [first, last] = parts.back ();
+        parts.pop_back ();
+        double farthest = TOLERANCE;
+        int place = -1;
+        for (int i = first + 1; i < last; i++) {
+            const double d = distanceToSegment (line [i], line [first], line [last]);
+            if (d > farthest) {
+                farthest = d;
+                place = i;
+            }
+        }
+        if (place < 0)
+            continue;
+        needed [place] = true;
+        parts.push_back ({first, place});
+        parts.push_back ({place, last});
+    }
+    QPolygonF result;
+    for (int i = 0; i < line.size (); i++)
+        if (needed [i])
+            result << line [i];
+    return result;
+}
+
+//---------------------------------------------------------------------------
 bool crosses (const QPolygonF &line, const QRectF &box)
 {
     for (int i = 0; i + 1 < line.size (); i++) {
@@ -168,6 +206,7 @@ void RouteLayer::draw (QPainter &pnt, const Projection *proj, double date) const
         QPolygonF line;
         for (const Point &p : comparison.track)
             line << screenPoint (proj, p.position, turn);
+        line = simplified (line);
         pnt.setPen (QPen (QColor (255, 255, 255, 170), 4));
         pnt.drawPolyline (line);
         QPen pen (COLOR_COMPARISON, 1.8);
@@ -195,13 +234,14 @@ void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) 
     QPolygonF line;
     for (const Point &p : route.track)
         line << screenPoint (proj, p.position, turn);
+    const QPolygonF wholeLine = simplified (line);
     pnt.setBrush (Qt::NoBrush);
     for (const QPen &border : { QPen (QColor (20, 20, 30), 8.4), QPen (Qt::white, 6.8) }) {
         QPen pen (border);
         pen.setCapStyle (Qt::RoundCap);
         pen.setJoinStyle (Qt::RoundJoin);
         pnt.setPen (pen);
-        pnt.drawPolyline (line);
+        pnt.drawPolyline (wholeLine);
     }
 
     // Each section with its colour
@@ -217,7 +257,7 @@ void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) 
         if (section == WITHOUT_WIND)
             pen.setDashPattern ({2, 1.5});
         pnt.setPen (pen);
-        pnt.drawPolyline (part);
+        pnt.drawPolyline (simplified (part));
     }
 
     // The points, when there is room for them
@@ -250,6 +290,7 @@ void RouteLayer::drawBeyondLimits (QPainter &pnt, const Projection *proj, double
         part << screenPoint (proj, route.track [i].position, turn);
         while (i + 1 < route.track.size () && limits.exceededBy (route.track [i]))
             part << screenPoint (proj, route.track [++i].position, turn);
+        part = simplified (part);
         for (const auto &[color, width] : { std::pair (QColor (20, 20, 30), 22.0),
                                             std::pair (colorBeyondLimits (), 19.0) }) {
             QPen pen (color, width);
@@ -381,6 +422,7 @@ void RouteLayer::drawMarks (QPainter &pnt, const Projection *proj, double turn) 
     QPolygonF line;
     for (const Point &p : route.track)
         line << screenPoint (proj, p.position, turn);
+    line = simplified (line);
     // A label where there is room for it. The first ones and the last one are
     // the most important; those that do not fit appear when zooming in.
     std::vector<size_t> order;

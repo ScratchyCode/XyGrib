@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define ROUTEWEATHER_H
 
 #include <ctime>
+#include <utility>
 #include <vector>
 
 #include "SailRoute.h"
@@ -57,6 +58,10 @@ struct Gap
     bool isTooLong () const {return to - from > maxWindGap*3600 + 60;}
 };
 std::vector<Gap> windGaps (GriddedReader *reader);
+
+// Hours between a time of the wind and the next one, the shortest and the longest between
+// two times: the wind in between is interpolated. {0, 0}: only one time, or none.
+std::pair<int, int> windSteps (GriddedReader *reader, double from, double to);
 }
 
 #endif

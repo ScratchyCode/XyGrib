@@ -120,8 +120,22 @@ class GribRecord : public RegularGridRecord
                                 // grid and the first one.
                                 if ((i < 0 || i >= Ni) && entireWorldInLongitude && Ni > 0)
                                     i = ((i % Ni) + Ni) % Ni;
-                                return ok && i>=0 && i<Ni && j>=0 && j<Nj ? data.get()[j*Ni+i] : GRIB_NOTDEF;
+                                if (! ok || i < 0 || i >= Ni || j < 0 || j >= Nj)
+                                    return GRIB_NOTDEF;
+                                return between ? valueBetween (j*Ni+i) : data.get()[j*Ni+i];
                             }
+
+        // This record, a copy of the one after, becomes the one at a time between the two:
+        // share is 0 at the time of the one before, 1 at that of the one after. The values
+        // are calculated when they are asked: they take no memory. The components of a wind
+        // need the other component too, see SailRoute::windBetween.
+        // False: the grids are not the same, nothing is done.
+        bool interpolateInTime (const GribRecord &before, const GribRecord &after, double share);
+        bool interpolateWind (bool isEast, const GribRecord &before, const GribRecord &after,
+                              const GribRecord &otherBefore, const GribRecord &otherAfter,
+                              double share);
+        // About the hours before its time (a mean, a total, an extreme), not that moment
+        bool isAboutAPeriod () const {return timeRange >= 2 && timeRange <= 5;}
         
         // Valeur pour un point quelconque
         data_t  getInterpolatedValue (
@@ -150,54 +164,63 @@ class GribRecord : public RegularGridRecord
         virtual void  print (const char *title);
 
     protected:
+        struct Between
+        {
+            enum Kind {NUMBER, ANGLE, WIND_EAST, WIND_NORTH} kind;
+            std::shared_ptr<data_t> before, after, otherBefore, otherAfter;
+            double share;
+        };
+        std::shared_ptr<const Between> between{};
+        data_t  valueBetween (int index) const;
+        bool    hasGridOf (const GribRecord &rec) const;
         void    geopotentialToHeight ();
         std::shared_ptr<GridType> grid{};
-        int    id;         // unique identifiant
+        int    id{0};      // unique identifiant
         bool   ok{false};    // validité des données
         bool   knownData{false}; 	// type de donnée connu
         bool   waveData{false};
         
         bool   eof{false};   // fin de fichier atteinte lors de la lecture
-        uint64_t dataKey;
-        char   strRefDate [32];
-        char   strCurDate [32];
+        uint64_t dataKey{0};
+        char   strRefDate [32] {};
+        char   strCurDate [32] {};
         bool   *boolBMStab{};
 
         //---------------------------------------------
         // SECTION 0: THE INDICATOR SECTION (IS)
         //---------------------------------------------
-        zuint  fileOffset0;
-        zuint  seekStart, totalSize;
-        zuchar editionNumber;
+        zuint  fileOffset0{0};
+        zuint  seekStart{0}, totalSize{0};
+        zuchar editionNumber{0};
         // SECTION 1: THE PRODUCT DEFINITION SECTION (PDS)
-        zuint  fileOffset1;
-        zuint  sectionSize1;
-        zuchar tableVersion;
-        zuchar data1[28];
-        zuchar idCenter;
-        zuchar idModel;
-        zuchar idGrid;
-        int  dataType;      // octet 9 = parameters and units
-        int  levelType;
-        int  levelValue;
+        zuint  fileOffset1{0};
+        zuint  sectionSize1{0};
+        zuchar tableVersion{0};
+        zuchar data1[28] {};
+        zuchar idCenter{0};
+        zuchar idModel{0};
+        zuchar idGrid{0};
+        int  dataType{0};   // octet 9 = parameters and units
+        int  levelType{0};
+        int  levelValue{0};
         bool   hasGDS{false};
         bool   hasBMS{false};
-        zuint  refyear, refmonth, refday, refhour, refminute;
+        zuint  refyear{0}, refmonth{0}, refday{0}, refhour{0}, refminute{0};
         zuchar periodP1{0}, periodP2{0};
         zuchar timeRange{255};
         zuint  resosec{0};   // period resolution in second
         zuint  periodsec{0}; // seconds from reference time
-        time_t refDate;      // Reference date
-        time_t curDate;      // Current date
-        double  decimalFactorD;
+        time_t refDate{0};   // Reference date
+        time_t curDate{0};   // Current date
+        double  decimalFactorD{1};
         // SECTION 2: THE GRID DESCRIPTION SECTION (GDS)
-        zuint  fileOffset2;
-        zuint  sectionSize2;
-        zuchar NV, PV;
-        zuchar gridType;
-        int    Ni, Nj;
-        double Di, Dj;
-        zuchar resolFlags, scanFlags;
+        zuint  fileOffset2{0};
+        zuint  sectionSize2{0};
+        zuchar NV{0}, PV{0};
+        zuchar gridType{0};
+        int    Ni{0}, Nj{0};
+        double Di{0}, Dj{0};
+        zuchar resolFlags{0}, scanFlags{0};
         bool  hasDiDj{false};
         bool  isEarthSpheric{false};
         bool  isUeastVnorth{false};
@@ -205,21 +228,21 @@ class GribRecord : public RegularGridRecord
         bool  isScanJpositive{false};
         bool  isAdjacentI{false};
         // SECTION 3: BIT MAP SECTION (BMS)
-        zuint  fileOffset3;
-        zuint  sectionSize3;
+        zuint  fileOffset3{0};
+        zuint  sectionSize3{0};
         zuchar *BMSbits{};
         // SECTION 4: BINARY DATA SECTION (BDS)
-        zuint  fileOffset4;
-        zuint  sectionSize4;
-        zuchar unusedBitsEndBDS;
+        zuint  fileOffset4{0};
+        zuint  sectionSize4{0};
+        zuchar unusedBitsEndBDS{0};
         bool  isGridData{false};          // not spherical harmonics
         bool  isSimplePacking{false};
         bool  isFloatValues{false};
         bool   hasAdditionalFlags{false};
-        int   scaleFactorE;
-        double scaleFactorEpow2;
-        double refValue;
-        zuint  nbBitsInPack;
+        int   scaleFactorE{0};
+        double scaleFactorEpow2{1};
+        double refValue{0};
+        zuint  nbBitsInPack{0};
         std::shared_ptr<data_t> data;
         // SECTION 5: END SECTION (ES)
 
@@ -256,8 +279,8 @@ class GribRecord : public RegularGridRecord
         bool   verticalDataAreMirrored ();
         
         // original values (to detect ambiguous headers)
-        double savXmin,savXmax, savYmin,savYmax;
-        double savDi, savDj;
+        double savXmin{0},savXmax{0}, savYmin{0},savYmax{0};
+        double savDi{0}, savDj{0};
         bool   verticalOrientationIsAmbiguous{false};
 };
 

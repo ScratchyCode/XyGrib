@@ -112,7 +112,7 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::getFileForRoute (QNetworkAccessManager *netManager, QWidget *parent,
                         double x0, double y0, double x1, double y1,
-                        const QString &model, int days, int *missing)
+                        const QString &model, int days, bool isLight, int *missing)
 {
     // Another window: the choices of the usual one stay as they are.
     DialogLoadGRIB dial (netManager, parent);
@@ -120,7 +120,10 @@ QString DialogLoadGRIB::getFileForRoute (QNetworkAccessManager *netManager, QWid
     // The waves are for the limits of the route. EWAM has more detail, but only from
     // 10.5 W to 42 E and from 30 N to 66 N.
     const bool inEurope = x0 > -10.5 && x1 < 42 && y0 > 30 && y1 < 66;
-    dial.prepareForRoute (model, inEurope ? "EWAM" : "WW3", days);
+    if (isLight)
+        dial.prepareLight (days);
+    else
+        dial.prepareForRoute (model, inEurope ? "EWAM" : "WW3", days);
     dial.setZone (x0, y0, x1, y1);
     const QString file = dial.run (parent);
     if (missing)
@@ -173,10 +176,30 @@ void DialogLoadGRIB::prepareForRoute (const QString &model, const QString &waves
     slotAtmModelSettings ();
     cbWvModel->setCurrentText (waves);
     slotWaveModelSettings ();
+    chooseData ([] (const DataBox &data) {
+        return data.code == "W" || data.code == "P" || data.code == "sea" || data.group == CURRENTS; });
+}
+//-------------------------------------------------------------------------------
+// GFS because its server cuts the area out and has a coarser mesh. With the wind every
+// 3 hours at 0.5 degrees, instead of every hour at 0.25, the file is a twelfth, and the
+// arrival after three days changes by 20 minutes on average.
+//-------------------------------------------------------------------------------
+void DialogLoadGRIB::prepareLight (int days)
+{
+    wantedDays = days;
+    wantedInterval = 3;
+    wantedResolution = "0.5";
+    cbModel->setCurrentText ("GFS");
+    slotAtmModelSettings ();
+    cbWvModel->setCurrentText (tr("None"));
+    slotWaveModelSettings ();
+    chooseData ([] (const DataBox &data) {return data.code == "W" || data.code == "P";});
+}
+void DialogLoadGRIB::chooseData (const std::function<bool (const DataBox &)> &isWanted)
+{
     for (DataBox &data : dataBoxes) {
         const QSignalBlocker blocker (data.box);
-        data.box->setChecked (data.box->isEnabled ()
-                && (data.code == "W" || data.code == "P" || data.code == "sea" || data.group == CURRENTS));
+        data.box->setChecked (data.box->isEnabled () && isWanted (data));
     }
     slotParameterUpdated ();
 }
@@ -1231,7 +1254,7 @@ static QDoubleSpinBox * newDegreesBox (double limit)
 static void addTitle (QGridLayout *grid, const QString &text, int col)
 {
     QLabel *label = new QLabel (text);
-    label->setStyleSheet ("font-weight: bold; color:orange;");
+    label->setStyleSheet ("font-weight: bold; color: " + Util::titleColor ());
     grid->addWidget (label, 0, col, Qt::AlignRight);
 }
 

@@ -1434,11 +1434,11 @@ La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sot
     </message>
     <message>
         <source>Wind gust</source>
-        <translation></translation>
+        <translation>Raffiche</translation>
     </message>
     <message>
         <source>Current</source>
-        <translation></translation>
+        <translation>Corrente</translation>
     </message>
     <message>
         <source>Cloud cover</source>
@@ -1474,7 +1474,7 @@ La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sot
     </message>
     <message>
         <source>CIN (surface)</source>
-        <translation></translation>
+        <translation>CIN (livello del suolo)</translation>
     </message>
     <message>
         <source>Composite Reflectivity (atm)</source>
@@ -1482,7 +1482,7 @@ La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sot
     </message>
     <message>
         <source>SkewT-LogP</source>
-        <translation></translation>
+        <translation>SkewT-LogP</translation>
     </message>
     <message>
         <source>Wind</source>
@@ -2013,10 +2013,6 @@ Riprovare o interrompere il download?</translation>
         <translation>Nessun campo di previsione disponibile per questa richiesta. La corsa del modello potrebbe essere ancora in pubblicazione.</translation>
     </message>
     <message>
-        <source>Skipped %1 unavailable field(s).</source>
-        <translation type="vanished">Saltati %1 campi non disponibili.</translation>
-    </message>
-    <message>
         <source>Step %1 of %2...</source>
         <translation>Scadenza %1 di %2...</translation>
     </message>
@@ -2367,69 +2363,6 @@ Riprovare o interrompere il download?</translation>
     </message>
 </context>
 <context>
-    <name>GribLoadDialog</name>
-    <message>
-        <source>Réglages des Météotables</source>
-        <translation type="vanished">Impostazioni delle tabelle meteo</translation>
-    </message>
-    <message>
-        <source>Vent</source>
-        <translation type="vanished">Vento</translation>
-    </message>
-    <message>
-        <source>Précipitations</source>
-        <translation type="vanished">Precipitazioni</translation>
-    </message>
-    <message>
-        <source>Nébulosité</source>
-        <translation type="vanished">Nuvolosità</translation>
-    </message>
-    <message>
-        <source>Température</source>
-        <translation type="vanished">Temperatura</translation>
-    </message>
-    <message>
-        <source>Pression</source>
-        <translation type="vanished">Pressione</translation>
-    </message>
-    <message>
-        <source>Point de rosée</source>
-        <translation type="vanished">Punto di rugiada</translation>
-    </message>
-    <message>
-        <source>Ecart température-point de rosée</source>
-        <translation type="vanished">Differenza temperatura-punto di rugiada</translation>
-    </message>
-    <message>
-        <source>Isotherme 0°C</source>
-        <translation type="vanished">Isoterma 0°C</translation>
-    </message>
-    <message>
-        <source>Neige (chute possible)</source>
-        <translation type="vanished">Neve (caduta possibile)</translation>
-    </message>
-    <message>
-        <source>Neige (hauteur)</source>
-        <translation type="vanished">Neve (spessore)</translation>
-    </message>
-    <message>
-        <source>Pluie verglaçante (chute possible)</source>
-        <translation type="vanished">Pioggia ghiacciata (possibile precipitazione)</translation>
-    </message>
-    <message>
-        <source>Température potentielle</source>
-        <translation type="vanished">Temperatura potenziale</translation>
-    </message>
-    <message>
-        <source>Valider</source>
-        <translation type="vanished">Conferma</translation>
-    </message>
-    <message>
-        <source>Annuler</source>
-        <translation type="vanished">Annulla</translation>
-    </message>
-</context>
-<context>
     <name>ImageWriter</name>
     <message>
         <source>Save JPEG image</source>
@@ -2525,10 +2458,6 @@ Riprovare o interrompere il download?</translation>
         <translation>Punto nave</translation>
     </message>
     <message>
-        <source>Choose on the map</source>
-        <translation>Scegli su mappa</translation>
-    </message>
-    <message>
         <source>Better to write the position of the GPS: a click on the map is less precise</source>
         <translation>Meglio scrivere la posizione del GPS: un clic sulla mappa è meno preciso</translation>
     </message>
@@ -2615,10 +2544,6 @@ Riprovare o interrompere il download?</translation>
     <message>
         <source>That of the route</source>
         <translation>Quella della rotta</translation>
-    </message>
-    <message>
-        <source>The destination written in &quot;Route projection&quot;, from A to B</source>
-        <translation type="vanished">La destinazione scritta in «Proiezione rotta», da A a B</translation>
     </message>
     <message>
         <source>that of the log</source>
@@ -2743,64 +2668,8 @@ Il programma lo tiene in %1</translation>
         <translation>Inizio della navigazione. I risultati arrivano con il prossimo punto.</translation>
     </message>
     <message>
-        <source>Made good: %1 NM in %2, true course %3 at %4 kt</source>
-        <translation>Percorso sul fondo: %1 NM in %2, Rv %3 a %4 kt</translation>
-    </message>
-    <message>
-        <source>These numbers are not possible: check position, time and log.</source>
-        <translation>Numeri impossibili: controlla posizione, ora e log.</translation>
-    </message>
-    <message>
         <source>Without the speed of the log the drift can not be calculated.</source>
         <translation>Senza la velocità del log lo spostamento non si può calcolare.</translation>
-    </message>
-    <message>
-        <source>Dead reckoning: true heading %1 at %2 kt</source>
-        <translation>Stimato: Pv %1 a %2 kt</translation>
-    </message>
-    <message>
-        <source>Drift from the estimated place: &lt;b&gt;%1&lt;/b&gt;, %2 NM in all</source>
-        <translation>Spostamento dal punto stimato: &lt;b&gt;%1&lt;/b&gt;, %2 NM in tutto</translation>
-    </message>
-    <message>
-        <source>Current of the forecast: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>Corrente prevista: &lt;b&gt;%1&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Current of the forecast: not known. Open a file with the sea currents that covers this leg.</source>
-        <translation>Corrente prevista: non nota. Apri un file con le correnti marine che copra questo tratto.</translation>
-    </message>
-    <message>
-        <source>What the forecast does not explain: %1</source>
-        <translation>Quello che la previsione non spiega: %1</translation>
-    </message>
-    <message>
-        <source>across the bow: %1° to leeward (with the engine)</source>
-        <translation>di traverso: %1° sottovento (a motore)</translation>
-    </message>
-    <message>
-        <source>across the bow, &lt;b&gt;%1°&lt;/b&gt; to leeward: more than the usual leeway with this wind angle (up to about %2°), so the current is another one too</source>
-        <translation>di traverso, &lt;b&gt;%1°&lt;/b&gt; sottovento: più del normale scarroccio a questa andatura (fino a circa %2°), quindi anche la corrente è diversa dalla prevista</translation>
-    </message>
-    <message>
-        <source>across the bow, to leeward: probable leeway &lt;b&gt;%1°&lt;/b&gt;, if the current was that of the forecast</source>
-        <translation>di traverso, sottovento: scarroccio probabile &lt;b&gt;%1°&lt;/b&gt;, se la corrente era quella prevista</translation>
-    </message>
-    <message>
-        <source>across the bow: nothing, no leeway seen</source>
-        <translation>di traverso: niente, nessuno scarroccio visibile</translation>
-    </message>
-    <message>
-        <source>across the bow, %1° to windward: it is not leeway, but another current or the compass</source>
-        <translation>di traverso, %1° sopravvento: non è scarroccio, ma una corrente diversa o la bussola</translation>
-    </message>
-    <message>
-        <source>along the bow, ahead %1 kt: log, or another current</source>
-        <translation>lungo la prora, in avanti %1 kt: log, o corrente diversa</translation>
-    </message>
-    <message>
-        <source>along the bow, astern %1 kt: log, or another current</source>
-        <translation>lungo la prora, all&apos;indietro %1 kt: log, o corrente diversa</translation>
     </message>
     <message>
         <source>%1° of compass and helm and %2 % of log are worth up to %3 kt</source>
@@ -2811,18 +2680,6 @@ Il programma lo tiene in %1</translation>
         <translation>questo spostamento è troppo piccolo per esserne sicuri.</translation>
     </message>
     <message>
-        <source>From the two tacks (this leg and that until %1): current &lt;b&gt;%2&lt;/b&gt;, leeway &lt;b&gt;%3°&lt;/b&gt;</source>
-        <translation>Dalle due mure (questo tratto e quello fino a %1): corrente &lt;b&gt;%2&lt;/b&gt;, scarroccio &lt;b&gt;%3°&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Valid if the current was the same on both; they do not agree by %1 kt.</source>
-        <translation>Vale se la corrente era la stessa in tutti e due; tra loro non tornano %1 kt.</translation>
-    </message>
-    <message>
-        <source>The two tacks do not agree: the current changed, or compass and log are wrong.</source>
-        <translation>I tratti sulle due mure non vanno d&apos;accordo: la corrente è cambiata, o bussola e log sbagliano.</translation>
-    </message>
-    <message>
         <source>Choose the destination to know what to steer.</source>
         <translation>Scegli la destinazione per sapere che prora tenere.</translation>
     </message>
@@ -2831,24 +2688,8 @@ Il programma lo tiene in %1</translation>
         <translation>Sei a destinazione.</translation>
     </message>
     <message>
-        <source>To the destination: %1 NM, true course %2</source>
-        <translation>Alla destinazione: %1 NM, Rv %2</translation>
-    </message>
-    <message>
-        <source>On the line from the start of the passage</source>
-        <translation>Sei sulla linea dalla partenza alla destinazione</translation>
-    </message>
-    <message>
-        <source>Off the line from the start of the passage: %1 NM towards %2</source>
-        <translation>Fuori dalla linea partenza-destinazione: %1 NM verso %2</translation>
-    </message>
-    <message>
         <source>Write the speed you will keep to know what to steer.</source>
         <translation>Scrivi la velocità che terrai per sapere che prora tenere.</translation>
-    </message>
-    <message>
-        <source>What to steer at %1 kt through the water:</source>
-        <translation>Prora da tenere a %1 kt sull&apos;acqua:</translation>
     </message>
     <message>
         <source>this current is stronger than the boat</source>
@@ -2863,26 +2704,6 @@ Il programma lo tiene in %1</translation>
         <translation>(bussola %1)</translation>
     </message>
     <message>
-        <source>%1 kt over the ground, arrival %2</source>
-        <translation>%1 kt sul fondo, arrivo %2</translation>
-    </message>
-    <message>
-        <source>with the drift measured</source>
-        <translation>con lo spostamento misurato</translation>
-    </message>
-    <message>
-        <source>with current and leeway of the two tacks</source>
-        <translation>con corrente e scarroccio delle due mure</translation>
-    </message>
-    <message>
-        <source>with the current of the forecast</source>
-        <translation>con la corrente prevista</translation>
-    </message>
-    <message>
-        <source>without any current</source>
-        <translation>senza corrente</translation>
-    </message>
-    <message>
         <source>The heading changes a lot: the leeway in the drift measured will be another one.</source>
         <translation>La prora cambia molto: lo scarroccio che c&apos;è nello spostamento misurato sarà diverso.</translation>
     </message>
@@ -2891,24 +2712,204 @@ Il programma lo tiene in %1</translation>
         <translation>Con vento da %1 il TWA sarebbe %2°: a vela questa prora non si tiene.</translation>
     </message>
     <message>
-        <source>If current, wind and speed do not change. Make another fix often, and look at the nautical chart: land and shoals are not checked here.</source>
-        <translation>Vale se corrente, vento e velocità non cambiano. Rifai spesso il punto e guarda la carta nautica: qui terra e secche non sono controllate.</translation>
-    </message>
-    <message>
-        <source>Whole passage: %1 NM in %2, %3 kt on average</source>
-        <translation>Tutta la navigazione: %1 NM in %2, %3 kt di media</translation>
-    </message>
-    <message>
-        <source>Efficiency of the boat between beam and broad reach: &lt;b&gt;%1 %&lt;/b&gt;, measured in %2. &quot;Route projection&quot; uses %3 %.</source>
-        <translation>Resa della barca tra traverso e lasco: &lt;b&gt;%1 %&lt;/b&gt;, misurata in %2. «Proiezione rotta» usa %3 %.</translation>
-    </message>
-    <message>
         <source>some lines can not be read, and no copy can be made</source>
         <translation>alcune righe non si leggono, e non si può farne una copia</translation>
     </message>
     <message>
         <source>The destination written in &quot;Route projection&quot;, from A to B, or the first of its waypoints that is still ahead of the last fix</source>
         <translation>La destinazione scritta in «Proiezione rotta», da A a B, oppure il primo dei suoi waypoint ancora davanti all&apos;ultimo punto nave</translation>
+    </message>
+    <message>
+        <source>To know</source>
+        <translation>Da sapere</translation>
+    </message>
+    <message>
+        <source>Check position, time and log</source>
+        <translation>Controlla posizione, ora e log</translation>
+    </message>
+    <message>
+        <source>These numbers are not possible.</source>
+        <translation>Questi numeri non sono possibili.</translation>
+    </message>
+    <message>
+        <source>Made good</source>
+        <translation>Percorso fatto</translation>
+    </message>
+    <message>
+        <source>%1 NM in %2</source>
+        <translation>%1 NM in %2</translation>
+    </message>
+    <message>
+        <source>True course</source>
+        <translation>Rotta vera</translation>
+    </message>
+    <message>
+        <source>%1 at %2 kt</source>
+        <translation>%1 a %2 kt</translation>
+    </message>
+    <message>
+        <source>True heading</source>
+        <translation>Prora vera</translation>
+    </message>
+    <message>
+        <source>Drift measured</source>
+        <translation>Spostamento misurato</translation>
+    </message>
+    <message>
+        <source>%1 NM in all</source>
+        <translation>%1 NM in tutto</translation>
+    </message>
+    <message>
+        <source>not known</source>
+        <translation>non nota</translation>
+    </message>
+    <message>
+        <source>What the forecast does not explain</source>
+        <translation>Quello che la previsione non spiega</translation>
+    </message>
+    <message>
+        <source>In all</source>
+        <translation>In tutto</translation>
+    </message>
+    <message>
+        <source>%1° to leeward</source>
+        <translation>%1° sottovento</translation>
+    </message>
+    <message>
+        <source>Across the bow</source>
+        <translation>Di traverso alla prora</translation>
+    </message>
+    <message>
+        <source>%1 (with the engine)</source>
+        <translation>%1 (a motore)</translation>
+    </message>
+    <message>
+        <source>The drift to leeward is more than the usual leeway with this wind angle (up to about %1°), so the current is another one too.</source>
+        <translation>Lo spostamento sottovento supera il normale scarroccio a questa andatura (fino a circa %1°): anche la corrente è diversa dalla prevista.</translation>
+    </message>
+    <message>
+        <source>probable leeway</source>
+        <translation>scarroccio probabile</translation>
+    </message>
+    <message>
+        <source>The probable leeway is valid if the current was that of the forecast.</source>
+        <translation>Lo scarroccio probabile vale se la corrente era quella prevista.</translation>
+    </message>
+    <message>
+        <source>nothing, no leeway seen</source>
+        <translation>niente, nessuno scarroccio</translation>
+    </message>
+    <message>
+        <source>%1° to windward</source>
+        <translation>%1° sopravvento</translation>
+    </message>
+    <message>
+        <source>A drift to windward is not leeway, but another current or the compass.</source>
+        <translation>Uno spostamento sopravvento non è scarroccio, ma una corrente diversa o la bussola.</translation>
+    </message>
+    <message>
+        <source>Along the bow</source>
+        <translation>Lungo la prora</translation>
+    </message>
+    <message>
+        <source>ahead %1 kt</source>
+        <translation>in avanti %1 kt</translation>
+    </message>
+    <message>
+        <source>astern %1 kt</source>
+        <translation>all&apos;indietro %1 kt</translation>
+    </message>
+    <message>
+        <source>For the current of the forecast open a file with the sea currents that covers this leg.</source>
+        <translation>Per la corrente prevista apri un file con le correnti marine che copra questo tratto.</translation>
+    </message>
+    <message>
+        <source>From the two tacks</source>
+        <translation>Dalle due mure</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Corrente</translation>
+    </message>
+    <message>
+        <source>The two tacks are this leg and that until %1. Valid if the current was the same on both; they do not agree by %2 kt.</source>
+        <translation>Le due mure sono questo tratto e quello fino a %1. Vale se la corrente era la stessa su tutti e due; non concordano per %2 kt.</translation>
+    </message>
+    <message>
+        <source>They do not agree: the current changed, or compass and log are wrong.</source>
+        <translation>Non concordano: la corrente è cambiata, oppure bussola e log sono sbagliati.</translation>
+    </message>
+    <message>
+        <source>To the destination</source>
+        <translation>Verso la destinazione</translation>
+    </message>
+    <message>
+        <source>Distance</source>
+        <translation>Distanza</translation>
+    </message>
+    <message>
+        <source>Off the line from the start</source>
+        <translation>Fuori dalla linea di partenza</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>no</translation>
+    </message>
+    <message>
+        <source>%1 NM towards %2</source>
+        <translation>%1 NM verso %2</translation>
+    </message>
+    <message>
+        <source>What to steer at %1 kt through the water</source>
+        <translation>Che prora tenere a %1 kt sull&apos;acqua</translation>
+    </message>
+    <message>
+        <source>%1 kt over the ground</source>
+        <translation>%1 kt sul fondo</translation>
+    </message>
+    <message>
+        <source>arrival %1</source>
+        <translation>arrivo %1</translation>
+    </message>
+    <message>
+        <source>With the drift measured</source>
+        <translation>Con lo spostamento misurato</translation>
+    </message>
+    <message>
+        <source>With current and leeway of the two tacks</source>
+        <translation>Con corrente e scarroccio delle due mure</translation>
+    </message>
+    <message>
+        <source>With the current of the forecast</source>
+        <translation>Con la corrente prevista</translation>
+    </message>
+    <message>
+        <source>Without any current</source>
+        <translation>Senza corrente</translation>
+    </message>
+    <message>
+        <source>What to steer is valid if current, wind and speed do not change: make another fix often.</source>
+        <translation>La prora da tenere vale se corrente, vento e velocità non cambiano: fai spesso un altro punto.</translation>
+    </message>
+    <message>
+        <source>Look at the nautical chart: land and shoals are not checked here.</source>
+        <translation>Guarda la carta nautica: qui terra e secche non sono controllate.</translation>
+    </message>
+    <message>
+        <source>Whole passage</source>
+        <translation>Tutta la navigazione</translation>
+    </message>
+    <message>
+        <source>Average speed</source>
+        <translation>Velocità media</translation>
+    </message>
+    <message>
+        <source>Efficiency of the boat</source>
+        <translation>Resa della barca</translation>
+    </message>
+    <message>
+        <source>The efficiency is that between beam and broad reach, measured in %1. &quot;Route projection&quot; uses %2 %.</source>
+        <translation>La resa è quella tra traverso e lasco, misurata in %1. «Proiezione rotta» usa %2 %.</translation>
     </message>
 </context>
 <context>
@@ -2947,10 +2948,6 @@ Il programma lo tiene in %1</translation>
     <message>
         <source>Can&apos;t open file.</source>
         <translation>Impossibile aprire il file.</translation>
-    </message>
-    <message>
-        <source>Help</source>
-        <translation type="vanished">Aiuto</translation>
     </message>
     <message>
         <source></source>
@@ -3111,16 +3108,8 @@ Il programma lo tiene in %1</translation>
         <translation>Impossibile creare animazione.</translation>
     </message>
     <message>
-        <source>Help is available at</source>
-        <translation type="vanished">La guida è disponibile su</translation>
-    </message>
-    <message>
         <source>XyGrib : GRIB files visualization</source>
         <translation>XyGrib : visualizzazione di file GRIB</translation>
-    </message>
-    <message>
-        <source>https://OpenGribs.org</source>
-        <translation type="vanished">https://OpenGribs.org</translation>
     </message>
     <message>
         <source>Available data :</source>
@@ -3260,6 +3249,10 @@ Il programma lo tiene in %1</translation>
     <message>
         <source>XyGrib</source>
         <translation>XyGrib</translation>
+    </message>
+    <message>
+        <source>(interpolated)</source>
+        <translation>(interpolati)</translation>
     </message>
 </context>
 <context>
@@ -3554,11 +3547,11 @@ Il programma lo tiene in %1</translation>
     </message>
     <message>
         <source>600 hPa (≈ 4200 m)</source>
-        <translation></translation>
+        <translation>600 hPa (≈ 4200 m)</translation>
     </message>
     <message>
         <source>400 hPa (≈ 7200 m)</source>
-        <translation></translation>
+        <translation>400 hPa (≈ 7200 m)</translation>
     </message>
     <message>
         <source>Isolines</source>
@@ -4112,6 +4105,22 @@ Il programma lo tiene in %1</translation>
         <source>Fixes noted on board: drift, real current, leeway, what to steer</source>
         <translation>Punti nave annotati a bordo: spostamento, corrente reale, scarroccio, prora da tenere</translation>
     </message>
+    <message>
+        <source>Text size</source>
+        <translation>Dimensione del testo</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normale</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Grande</translation>
+    </message>
+    <message>
+        <source>Very large</source>
+        <translation>Molto grande</translation>
+    </message>
 </context>
 <context>
     <name>MeteoFranceProvider</name>
@@ -4416,6 +4425,17 @@ Procedere ?</translation>
     </message>
 </context>
 <context>
+    <name>PickButton</name>
+    <message>
+        <source>Click on the map</source>
+        <translation>Clicca sulla mappa</translation>
+    </message>
+    <message>
+        <source>Choose on the map</source>
+        <translation>Scegli su mappa</translation>
+    </message>
+</context>
+<context>
     <name>PoiEditorDialog</name>
     <message>
         <source>Point of interest</source>
@@ -4546,8 +4566,8 @@ Procedere ?</translation>
 <context>
     <name>RoutePanel</name>
     <message>
-        <source>%1 UTC (%2 local time)</source>
-        <translation>%1 UTC (%2 ora locale)</translation>
+        <source>Type:</source>
+        <translation>Tipo:</translation>
     </message>
     <message>
         <source>no-go zone, head to wind</source>
@@ -4618,10 +4638,6 @@ Procedere ?</translation>
         <translation>Parametri rotta</translation>
     </message>
     <message>
-        <source>Choose on the map</source>
-        <translation>Scegli su mappa</translation>
-    </message>
-    <message>
         <source>Then click on the map. Dragging moves it as usual.</source>
         <translation>Poi fai clic sulla mappa. Trascinandola si sposta come sempre.</translation>
     </message>
@@ -4643,7 +4659,7 @@ Procedere ?</translation>
     </message>
     <message>
         <source>True heading</source>
-        <translation>Prora vera: gradi dal nord geografico</translation>
+        <translation>Prora vera</translation>
     </message>
     <message>
         <source>Heading:</source>
@@ -4786,30 +4802,6 @@ Procedere ?</translation>
         <translation>Partenza e destinazione sono lo stesso punto.</translation>
     </message>
     <message>
-        <source>&lt;b&gt;%1 NM&lt;/b&gt; in &lt;b&gt;%2&lt;/b&gt;</source>
-        <translation>&lt;b&gt;%1 NM&lt;/b&gt; in &lt;b&gt;%2&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Arrival:</source>
-        <translation>Arrivo:</translation>
-    </message>
-    <message>
-        <source>End:</source>
-        <translation>Fine:</translation>
-    </message>
-    <message>
-        <source>Position: %1</source>
-        <translation>Posizione: %1</translation>
-    </message>
-    <message>
-        <source>Current: carries the boat %1 NM towards %2 (dashed: without current)</source>
-        <translation>Corrente: porta la barca %1 NM verso %2 (tratteggiata: senza corrente)</translation>
-    </message>
-    <message>
-        <source>Current: heading corrected by up to %1°</source>
-        <translation>Corrente: prua corretta fino a %1°</translation>
-    </message>
-    <message>
         <source>The file has no current for %1 of the route.</source>
         <translation>Il file non ha la corrente per %1 della rotta.</translation>
     </message>
@@ -4850,28 +4842,12 @@ Procedere ?</translation>
         <translation>Vento consigliato per questa rotta: &lt;b&gt;ICON-EU&lt;/b&gt; (Europa in dettaglio, fino a 5 giorni).</translation>
     </message>
     <message>
-        <source>%1 NM from the departure (%2)</source>
-        <translation>%1 NM dalla partenza (%2)</translation>
-    </message>
-    <message>
-        <source>%1 to go</source>
-        <translation>%1 da fare</translation>
-    </message>
-    <message>
         <source>made good by tacking</source>
         <translation>utile bordeggiando</translation>
     </message>
     <message>
         <source>made good by gybing</source>
         <translation>utile strambando</translation>
-    </message>
-    <message>
-        <source>Wind: %1 at %2 kt</source>
-        <translation>Vento: da %1 a %2 kt</translation>
-    </message>
-    <message>
-        <source>Wind not known here at this time</source>
-        <translation>Vento non noto qui a quest&apos;ora</translation>
     </message>
     <message>
         <source>Standard (cruiser-racer)</source>
@@ -4970,30 +4946,6 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>A motore:</translation>
     </message>
     <message>
-        <source>Engine: not needed</source>
-        <translation>Motore: non serve</translation>
-    </message>
-    <message>
-        <source>With the sails only: %1, %2 kt on average</source>
-        <translation>A sola vela: %1, in media %2 kt</translation>
-    </message>
-    <message>
-        <source>With the sails only: %1 NM, %2 kt on average</source>
-        <translation>A sola vela: %1 NM, in media %2 kt</translation>
-    </message>
-    <message>
-        <source>With the sails only: stopped by the calm after %1 NM</source>
-        <translation>A sola vela: fermi per bonaccia dopo %1 NM</translation>
-    </message>
-    <message>
-        <source>Rhumb line (dashed): %1 NM, course %2, %3</source>
-        <translation>Lossodromica (tratteggiata): %1 NM, rotta %2, %3</translation>
-    </message>
-    <message>
-        <source>Great circle (dashed): %1 NM, course from %2 to %3, %4</source>
-        <translation>Ortodromica (tratteggiata): %1 NM, rotta da %2 a %3, %4</translation>
-    </message>
-    <message>
         <source>Becalmed, slower than %1 kt, for %2.</source>
         <translation>In bonaccia, a meno di %1 kt, per %2.</translation>
     </message>
@@ -5034,34 +4986,6 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>a partire da %1 NM dalla partenza (%2).</translation>
     </message>
     <message>
-        <source>Move the departure or the destination, or sail it in more legs.</source>
-        <translation type="vanished">Sposta la partenza o la destinazione, oppure dividi la rotta in più tratte.</translation>
-    </message>
-    <message>
-        <source>Wind that the boat meets: %1 to %2 kt, in each place at the time it gets there</source>
-        <translation>Vento incontrato: da %1 a %2 kt, in ogni punto all&apos;ora in cui la barca ci passa</translation>
-    </message>
-    <message>
-        <source>At constant speed: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>A velocità costante: &lt;b&gt;%1&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Under sail: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>A vela: &lt;b&gt;%1&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Wind ahead or right behind: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>Vento in prua o in poppa piena: &lt;b&gt;%1&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Engine: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>A motore: &lt;b&gt;%1&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Without a forecast: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>Senza previsione: &lt;b&gt;%1&lt;/b&gt;</translation>
-    </message>
-    <message>
         <source>The file has no wind for %1 of the route.</source>
         <translation>Il file non ha il vento per %1 della rotta.</translation>
     </message>
@@ -5074,32 +4998,12 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>Qui la rotta è sulla terra</translation>
     </message>
     <message>
-        <source>Over the water, with the current: %1 at %2 kt</source>
-        <translation>Rispetto all&apos;acqua, con la corrente: da %1 a %2 kt</translation>
-    </message>
-    <message>
-        <source>VMG %1 kt</source>
-        <translation>VMG %1 kt</translation>
-    </message>
-    <message>
         <source>port tack favoured</source>
         <translation>favorite le mure a sinistra</translation>
     </message>
     <message>
         <source>starboard tack favoured</source>
         <translation>favorite le mure a dritta</translation>
-    </message>
-    <message>
-        <source>With this wind about %1 kt</source>
-        <translation>Con questo vento circa %1 kt</translation>
-    </message>
-    <message>
-        <source>True course %1</source>
-        <translation>Rotta vera (Rv) %1</translation>
-    </message>
-    <message>
-        <source>True course from %1 to %2</source>
-        <translation>Rotta vera (Rv) da %1 a %2</translation>
     </message>
     <message>
         <source>%1 (port tack)</source>
@@ -5110,48 +5014,12 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>%1 (mure a dritta)</translation>
     </message>
     <message>
-        <source>VMG %1 kt; the best is %2 kt at TWA %3°: true heading %4 or %5</source>
-        <translation>VMG %1 kt; la migliore è %2 kt a TWA %3°: Pv %4 o %5</translation>
-    </message>
-    <message>
-        <source>Within %1 hours the wind goes from %2 to %3</source>
-        <translation>Entro %1 ore il vento gira da %2 a %3</translation>
-    </message>
-    <message>
-        <source>True course %1, true heading %2</source>
-        <translation>Rotta vera (Rv) %1, prora vera (Pv) %2</translation>
-    </message>
-    <message>
-        <source>Speed %1 kt</source>
-        <translation>Velocità %1 kt</translation>
-    </message>
-    <message>
-        <source>TWA %1° to starboard of the bow: &lt;b&gt;%2&lt;/b&gt;</source>
-        <translation>TWA %1° a dritta della prora: &lt;b&gt;%2&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>TWA %1° to port of the bow: &lt;b&gt;%2&lt;/b&gt;</source>
-        <translation>TWA %1° a sinistra della prora: &lt;b&gt;%2&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>Current: %1 kt towards %2; over the ground %3 kt</source>
-        <translation>Corrente: %1 kt verso %2; sul fondo %3 kt</translation>
-    </message>
-    <message>
-        <source>Course, heading and wind: degrees from true north. TWA: degrees from the bow.</source>
-        <translation>Rv, Pv e vento: gradi dal nord geografico. TWA: gradi dalla prora.</translation>
-    </message>
-    <message>
         <source>Of the speeds under sail. 100 % is a racing crew with a clean hull. Lower it if the real boat is slower. Leeway and waves against a fresh wind are already counted.</source>
         <translation>Delle velocità a vela. 100 % è un equipaggio da regata con la carena pulita. Abbassala se la barca vera è più lenta. Scarroccio e onde di bolina con vento fresco sono già contati.</translation>
     </message>
     <message>
         <source>Speed with the engine on a flat sea, and where the file has no wind. Against a fresh wind the route uses a lower one.</source>
         <translation>Velocità a motore con mare calmo, e dove il file non ha vento. Controvento, se il vento è fresco, il calcolo la riduce.</translation>
-    </message>
-    <message>
-        <source>With tacks or gybes: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>Con bordi o strambate: &lt;b&gt;%1&lt;/b&gt;</translation>
     </message>
     <message>
         <source>It has nothing between %1 and %2: with more than %3 hours from a time to the next one the wind would be made up.</source>
@@ -5196,10 +5064,6 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>Shoals not checked for %1 NM: the depths do not arrive. They need the Internet, and are asked again from time to time.</source>
         <translation>Secche non controllate per %1 NM: i fondali non arrivano. Serve Internet; vengono richiesti ogni tanto.</translation>
-    </message>
-    <message>
-        <source>To go around bad weather drag the line on the map: it gets a waypoint there. The waypoints can be moved, and removed with the right button.</source>
-        <translation>Per girare attorno al maltempo trascina la linea sulla mappa: lì nasce un waypoint. I waypoint si spostano, e si tolgono con il tasto destro.</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -5262,28 +5126,8 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>Sposta la partenza o cambia la prua.</translation>
     </message>
     <message>
-        <source>on %1, %2 NM from the departure</source>
-        <translation>%1, a %2 NM dalla partenza</translation>
-    </message>
-    <message>
-        <source>Waves that the boat meets: up to %1 m</source>
-        <translation>Onda incontrata: fino a %1 m</translation>
-    </message>
-    <message>
-        <source>%1 kt of wind</source>
-        <translation>%1 kt di vento</translation>
-    </message>
-    <message>
-        <source>%1 m of waves</source>
-        <translation>%1 m d&apos;onda</translation>
-    </message>
-    <message>
         <source>Beyond your limits</source>
         <translation>Oltre i tuoi limiti</translation>
-    </message>
-    <message>
-        <source>for %1: %2.</source>
-        <translation>per %1: %2.</translation>
     </message>
     <message>
         <source>The file has no waves on this route: only the wind is compared with your limits.</source>
@@ -5342,16 +5186,278 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
         <translation>onda %1 m</translation>
     </message>
     <message>
-        <source>Compared with the direct route: %1 NM, %2</source>
-        <translation>Rispetto alla diretta: %1 NM, %2</translation>
+        <source>(%1 local time)</source>
+        <translation>(%1 ora locale)</translation>
     </message>
     <message>
-        <source>Worst on the route: %1 kt</source>
-        <translation>Il peggio sulla rotta: %1 kt</translation>
+        <source>from %1, %2 kt</source>
+        <translation>da %1, %2 kt</translation>
     </message>
     <message>
-        <source>Waves: %1 m</source>
-        <translation>Onda: %1 m</translation>
+        <source>Waypoints around bad weather</source>
+        <translation>Waypoint per evitare il maltempo</translation>
+    </message>
+    <message>
+        <source>Drag the line on the map: it gets a waypoint there</source>
+        <translation>Trascina la linea sulla mappa: lì nasce un waypoint</translation>
+    </message>
+    <message>
+        <source>Drag a waypoint to move it</source>
+        <translation>Trascina un waypoint per spostarlo</translation>
+    </message>
+    <message>
+        <source>Right button on it to remove it</source>
+        <translation>Tasto destro su un waypoint per toglierlo</translation>
+    </message>
+    <message>
+        <source>Points on the line</source>
+        <translation>Punti sulla linea</translation>
+    </message>
+    <message>
+        <source>Light file, for the open sea...</source>
+        <translation>File leggero, per il mare aperto...</translation>
+    </message>
+    <message>
+        <source>For a slow connection: only wind and pressure of the GFS model every 3 hours, and the server cuts out the area of the route. The size is shown before the download.
+Between two times the wind is interpolated: the arrival changes little.</source>
+        <translation>Per una connessione lenta: solo vento e pressione del modello GFS ogni 3 ore, e il server ritaglia l&apos;area della rotta. La dimensione si vede prima dello scarico.
+Tra un&apos;ora e l&apos;altra il vento è interpolato: l&apos;arrivo cambia di poco.</translation>
+    </message>
+    <message>
+        <source>for %1</source>
+        <translation>per %1</translation>
+    </message>
+    <message>
+        <source>The route</source>
+        <translation>Rotta</translation>
+    </message>
+    <message>
+        <source>True course</source>
+        <translation>Rotta vera</translation>
+    </message>
+    <message>
+        <source>from %1 to %2</source>
+        <translation>da %1 a %2</translation>
+    </message>
+    <message>
+        <source>Compared with the direct route</source>
+        <translation>Confronto con la rotta diretta</translation>
+    </message>
+    <message>
+        <source>Weather that the boat meets</source>
+        <translation>Meteo incontrato dalla barca</translation>
+    </message>
+    <message>
+        <source>Wind data</source>
+        <translation>Dati del vento</translation>
+    </message>
+    <message>
+        <source>every %1 h, interpolated</source>
+        <translation>ogni %1 h, interpolati</translation>
+    </message>
+    <message>
+        <source>every %1 to %2 h, interpolated</source>
+        <translation>ogni %1-%2 h, interpolati</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Corrente</translation>
+    </message>
+    <message>
+        <source>heading corrected by up to %1°</source>
+        <translation>prora corretta fino a %1°</translation>
+    </message>
+    <message>
+        <source>carries the boat %1 NM towards %2 (dashed: without current)</source>
+        <translation>porta la barca %1 NM verso %2 (tratteggiata: senza corrente)</translation>
+    </message>
+    <message>
+        <source>Colours of the line</source>
+        <translation>Colori della linea</translation>
+    </message>
+    <message>
+        <source>At constant speed</source>
+        <translation>A velocità costante</translation>
+    </message>
+    <message>
+        <source>Under sail</source>
+        <translation>A vela</translation>
+    </message>
+    <message>
+        <source>With tacks or gybes</source>
+        <translation>Con bordi o strambate</translation>
+    </message>
+    <message>
+        <source>Wind ahead or right behind</source>
+        <translation>Vento in prua o in poppa piena</translation>
+    </message>
+    <message>
+        <source>Engine</source>
+        <translation>Motore</translation>
+    </message>
+    <message>
+        <source>not needed</source>
+        <translation>non serve</translation>
+    </message>
+    <message>
+        <source>To compare</source>
+        <translation>Per confronto</translation>
+    </message>
+    <message>
+        <source>With the sails only</source>
+        <translation>Con le sole vele</translation>
+    </message>
+    <message>
+        <source>%1 kt on average</source>
+        <translation>%1 kt di media</translation>
+    </message>
+    <message>
+        <source>stopped by the calm after %1 NM</source>
+        <translation>ferma per bonaccia dopo %1 NM</translation>
+    </message>
+    <message>
+        <source>Rhumb line (dashed)</source>
+        <translation>Lossodromica (tratteggiata)</translation>
+    </message>
+    <message>
+        <source>Great circle (dashed)</source>
+        <translation>Ortodromica (tratteggiata)</translation>
+    </message>
+    <message>
+        <source>To know</source>
+        <translation>Da sapere</translation>
+    </message>
+    <message>
+        <source>after %1 NM</source>
+        <translation>dopo %1 NM</translation>
+    </message>
+    <message>
+        <source>%1 to %2 kt</source>
+        <translation>da %1 a %2 kt</translation>
+    </message>
+    <message>
+        <source>Strongest on</source>
+        <translation>Il più forte</translation>
+    </message>
+    <message>
+        <source>Waves</source>
+        <translation>Onda</translation>
+    </message>
+    <message>
+        <source>up to %1 m</source>
+        <translation>fino a %1 m</translation>
+    </message>
+    <message>
+        <source>Highest on</source>
+        <translation>La più alta</translation>
+    </message>
+    <message>
+        <source>Here</source>
+        <translation>Qui</translation>
+    </message>
+    <message>
+        <source>not known at this time</source>
+        <translation>non noto a quest&apos;ora</translation>
+    </message>
+    <message>
+        <source>Against the direct one</source>
+        <translation>Rispetto alla diretta</translation>
+    </message>
+    <message>
+        <source>The worst on it</source>
+        <translation>Il peggio</translation>
+    </message>
+    <message>
+        <source>VMG</source>
+        <translation>VMG</translation>
+    </message>
+    <message>
+        <source>on this heading</source>
+        <translation>su questa prora</translation>
+    </message>
+    <message>
+        <source>Best VMG</source>
+        <translation>VMG migliore</translation>
+    </message>
+    <message>
+        <source>%1 kt at TWA %2°</source>
+        <translation>%1 kt a TWA %2°</translation>
+    </message>
+    <message>
+        <source>Its true heading</source>
+        <translation>Con prora vera</translation>
+    </message>
+    <message>
+        <source>or</source>
+        <translation>o</translation>
+    </message>
+    <message>
+        <source>Within %1 hours</source>
+        <translation>Entro %1 ore</translation>
+    </message>
+    <message>
+        <source>Boat</source>
+        <translation>Barca</translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation>Velocità</translation>
+    </message>
+    <message>
+        <source>True course and heading</source>
+        <translation>Rotta e prora vere</translation>
+    </message>
+    <message>
+        <source>Forecast</source>
+        <translation>Previsto</translation>
+    </message>
+    <message>
+        <source>Over the water, with the current</source>
+        <translation>Rispetto all&apos;acqua</translation>
+    </message>
+    <message>
+        <source>From the bow (TWA)</source>
+        <translation>Dalla prora (TWA)</translation>
+    </message>
+    <message>
+        <source>%1° to starboard</source>
+        <translation>%1° a dritta</translation>
+    </message>
+    <message>
+        <source>%1° to port</source>
+        <translation>%1° a sinistra</translation>
+    </message>
+    <message>
+        <source>Sea</source>
+        <translation>Mare</translation>
+    </message>
+    <message>
+        <source>%1 kt towards %2</source>
+        <translation>%1 kt verso %2</translation>
+    </message>
+    <message>
+        <source>Over the ground</source>
+        <translation>Sul fondo</translation>
+    </message>
+    <message>
+        <source>%1 NM in %2</source>
+        <translation>%1 NM in %2</translation>
+    </message>
+    <message>
+        <source>Way</source>
+        <translation>Percorso</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fatto</translation>
+    </message>
+    <message>
+        <source>To go</source>
+        <translation>Resta</translation>
+    </message>
+    <message>
+        <source>Degrees from true north. TWA: from the bow.</source>
+        <translation>Gradi dal nord vero. TWA: dalla prora.</translation>
     </message>
 </context>
 <context>

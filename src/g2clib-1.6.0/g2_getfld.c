@@ -2,8 +2,20 @@
 #include <stdlib.h>
 #include "grib2.h"
 
+static g2int getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
+                    gribfield **gfld);
+
 g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
                 gribfield **gfld)
+{
+      g2int ierr;
+      ierr=getfld(cgrib,ifldnum,unpack,expand,gfld);
+      g2_limits(NULL,NULL);
+      return(ierr);
+}
+
+static g2int getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
+                    gribfield **gfld)
 //$$$  SUBPROGRAM DOCUMENTATION BLOCK
 //                .      .    .                                       .
 // SUBPROGRAM:    g2_getfld 
@@ -240,6 +252,7 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
       g2int disc,ver,lensec0,lengrib,lensec,isecnum;
       g2int  *igds;
       g2int *bmpsave;
+      g2int npts,nbmp=0;
       g2float *newfld;
       gribfield  *lgfld;
 
@@ -251,8 +264,9 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
       ierr=0;
       numfld=0;
 
-      lgfld=(gribfield *)malloc(sizeof(gribfield));
+      lgfld=(gribfield *)calloc(1,sizeof(gribfield));
       *gfld=lgfld;
+      if (lgfld == 0) return(9);
 
       lgfld->locallen=0;
       lgfld->idsect=0;
@@ -301,6 +315,12 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
       iofst=iofst+32;
       lensec0=16;
       ipos=istart+lensec0;
+      if (lengrib < lensec0+4) {
+        printf("g2_getfld: bad length of the GRIB message.\n");
+        ierr=7;
+        return(ierr);
+      }
+      g2_limits(cgrib,cgrib+istart+lengrib);
 //
 //  Currently handles only GRIB Edition 2.
 //  
@@ -335,6 +355,14 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
         iofst=iofst+8;
         //printf(" lensec= %ld    secnum= %ld \n",lensec,isecnum);
         //
+        //  The section, and the end of the message after it, have to be there
+        //
+        if ( lensec<5 || ipos+lensec+4 > istart+lengrib ) {
+          printf("g2_getfld: section %ld is longer than its message.\n",(long)isecnum);
+          ierr=7;
+          return(ierr);
+        }
+        //
         //  Check to see if section number is valid
         //
         if ( isecnum<1 || isecnum>7 ) {
@@ -347,6 +375,7 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
         //
         if (isecnum == 1) {
           iofst=iofst-40;       // reset offset to beginning of section
+          free(lgfld->idsect);
           jerr=g2_unpack1(cgrib,&iofst,&lgfld->idsect,&lgfld->idsectlen);
           if (jerr !=0 ) {
             ierr=15;
@@ -360,6 +389,7 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
         if (isecnum == 2) {
           iofst=iofst-40;       // reset offset to beginning of section
           free(lgfld->local);
+          lgfld->local=0;
           jerr=g2_unpack2(cgrib,&iofst,&lgfld->locallen,&lgfld->local);
           if (jerr != 0) {
             ierr=16;
@@ -385,6 +415,11 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
             lgfld->interp_opt=igds[3];
             lgfld->igdtnum=igds[4];
             free(igds);
+            if (lgfld->ngrdpts > G2_MAX_POINTS) {
+              printf("g2_getfld: too many grid points.\n");
+              ierr=10;
+              return(ierr);
+            }
           }
           else {
             ierr=10;
@@ -422,9 +457,10 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
         //
         if (isecnum == 5 && numfld == ifldnum) {
           iofst=iofst-40;       // reset offset to beginning of section
+          free(lgfld->idrtmpl);
           jerr=g2_unpack5(cgrib,&iofst,&lgfld->ndpts,&lgfld->idrtnum,
                           &lgfld->idrtmpl,&lgfld->idrtlen);
-          if (jerr == 0)
+          if (jerr == 0 && have3 && lgfld->ndpts <= lgfld->ngrdpts)
             have5=1;
           else {
             ierr=12;
@@ -440,15 +476,22 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
           if (unpack) {   // unpack bitmap
             iofst=iofst-40;           // reset offset to beginning of section
             bmpsave=lgfld->bmap;      // save pointer to previous bitmap
+            npts=lgfld->ngrdpts;
+            if (! have3) {
+              ierr=13;
+              return(ierr);
+            }
             jerr=g2_unpack6(cgrib,&iofst,lgfld->ngrdpts,&lgfld->ibmap,
                          &lgfld->bmap);
             if (jerr == 0) {
               have6=1;
+              if (lgfld->ibmap == 0) nbmp=npts;
               if (lgfld->ibmap == 254)     // use previously specified bitmap
-                 if( bmpsave!=0 ) 
+                 if( bmpsave!=0 && nbmp==npts ) 
                     lgfld->bmap=bmpsave;
                  else {
                     printf("g2_getfld: Prev bit-map specified, but none exist.\n");
+                    free(bmpsave);
                     ierr=17;
                     return(ierr);
                  }
@@ -456,6 +499,7 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
                  free(bmpsave);
             }
             else {
+              free(bmpsave);
               ierr=13;
               return(ierr);
             }
@@ -471,6 +515,11 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
         //
         if (isecnum==7 && numfld==ifldnum && unpack) {
           iofst=iofst-40;       // reset offset to beginning of section
+          if (! (have3 && have5 && have6) || (nbmp!=lgfld->ngrdpts && lgfld->bmap!=0)) {
+            printf("g2_getfld: the data section comes before the others.\n");
+            ierr=14;
+            return(ierr);
+          }
           jerr=g2_unpack7(cgrib,&iofst,lgfld->igdtnum,lgfld->igdtmpl,
                           lgfld->idrtnum,lgfld->idrtmpl,lgfld->ndpts,
                           &lgfld->fld);
@@ -482,8 +531,13 @@ g2int g2_getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand,
                if ( expand == 1 ) {
                   n=0;
                   newfld=(g2float *)calloc(lgfld->ngrdpts,sizeof(g2float));
+                  if (newfld == 0) return(14);
                   for (j=0;j<lgfld->ngrdpts;j++) {
-                      if (lgfld->bmap[j]==1) newfld[j]=lgfld->fld[n++];
+                      if (lgfld->bmap[j]!=1) continue;
+                      if (n < lgfld->ndpts)
+                          newfld[j]=lgfld->fld[n++];
+                      else                  // fewer values than the bitmap says
+                          lgfld->bmap[j]=0;
                   }
                   free(lgfld->fld);
                   lgfld->fld=newfld;

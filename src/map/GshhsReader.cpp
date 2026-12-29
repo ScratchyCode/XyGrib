@@ -171,8 +171,13 @@ GshhsReader::GshhsReader (const GshhsReader &model)
 GshhsReader::~GshhsReader () 
 {
     delete gshhsRangsReader;
-    if (isListCreator)
-        clearLists();
+    if (! isListCreator)
+        return;
+    clearLists();
+    for (int qual=0; qual<5; qual++)
+        for (auto *list : {lsPoly_level1[qual], lsPoly_level2[qual], lsPoly_level3[qual],
+                           lsPoly_level4[qual], lsPoly_boundaries[qual], lsPoly_rivers[qual]})
+            delete list;
 }
 
 //-----------------------------------------------------------------------
@@ -264,13 +269,17 @@ QString GshhsReader::getFileName_rivers (int quality) {
 //-----------------------------------------------------------------------
 bool GshhsReader::gshhsFilesExists(int quality)
 {
-    // TEMP probe
+    if (quality < 0 || quality > 4)
+        return false;
+    if (filesFound [quality])
+        return true;
     if (zu_can_read_file (qPrintable(getFileName_gshhs(quality))) == 0)
         return false;
     if (zu_can_read_file (qPrintable(getFileName_boundaries(quality))) == 0)
         return false;
     if (zu_can_read_file (qPrintable(getFileName_rivers(quality))) == 0)
         return false;
+    filesFound [quality] = true;            // (the others can still be downloaded)
     return true;
 }
 //-----------------------------------------------------------------------

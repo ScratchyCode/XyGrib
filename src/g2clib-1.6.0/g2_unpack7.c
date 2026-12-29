@@ -108,6 +108,10 @@ g2int g2_unpack7(unsigned char *cgrib,g2int *iofst,g2int igdsnum,g2int *igdstmpl
       }
 
       ipos=(*iofst/8);
+      if (idrstmpl == 0 || ndpts < 0) {
+         ierr=2;
+         return(ierr);
+      }
       lfld=(g2float *)calloc(ndpts ? ndpts : 1,sizeof(g2float));
       if (lfld == 0) {
          ierr=6;
@@ -115,8 +119,9 @@ g2int g2_unpack7(unsigned char *cgrib,g2int *iofst,g2int igdsnum,g2int *igdstmpl
       }
       *fld=lfld;
 
-      if (idrsnum == 0) 
-        simunpack(cgrib+ipos,idrstmpl,ndpts,lfld);
+      if (idrsnum == 0) {
+        if (simunpack(cgrib+ipos,idrstmpl,ndpts,lfld) != 0) return(7);
+      }
       else if (idrsnum == 2 || idrsnum == 3) {
         if (comunpack(cgrib+ipos,lensec,idrsnum,idrstmpl,ndpts,lfld) != 0) {
           return 7;
@@ -124,6 +129,7 @@ g2int g2_unpack7(unsigned char *cgrib,g2int *iofst,g2int igdsnum,g2int *igdstmpl
       }
       else if( idrsnum == 4 ) {
         // Grid point data - IEEE Floating Point Data
+        if ((idrstmpl[0] == 1 ? 4 : 8)*ndpts > lensec-5) return(7);
         static const int one = 1;
         int is_lsb = *((char*)&one) == 1;
         if (idrstmpl[0] == 1) {
@@ -177,7 +183,7 @@ g2int g2_unpack7(unsigned char *cgrib,g2int *iofst,g2int igdsnum,g2int *igdstmpl
             return(ierr);
         }
       }
-      else if (idrsnum == 50) {            // Spectral Simple
+      else if (idrsnum == 50 && ndpts > 0) {            // Spectral Simple
         simunpack(cgrib+ipos,idrstmpl,ndpts-1,lfld+1);
         rdieee(idrstmpl+4,lfld+0,1);
       }
@@ -193,12 +199,12 @@ g2int g2_unpack7(unsigned char *cgrib,g2int *iofst,g2int igdsnum,g2int *igdstmpl
         }
 #ifdef USE_JPEG2000
       else if (idrsnum == 40 || idrsnum == 40000) {
-        jpcunpack(cgrib+ipos,lensec-5,idrstmpl,ndpts,lfld);
+        if (jpcunpack(cgrib+ipos,lensec-5,idrstmpl,ndpts,lfld) != 0) return(7);
         }
 #endif  /* USE_JPEG2000 */
 #ifdef USE_PNG
       else if (idrsnum == 41 || idrsnum == 40010) {
-        pngunpack(cgrib+ipos,lensec-5,idrstmpl,ndpts,lfld);
+        if (pngunpack(cgrib+ipos,lensec-5,idrstmpl,ndpts,lfld) != 0) return(7);
         }
 #endif  /* USE_PNG */
 #ifdef USE_AEC

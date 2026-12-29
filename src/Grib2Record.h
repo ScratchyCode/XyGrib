@@ -75,11 +75,11 @@ class Grib2Record : public GribRecord
         void readAltitude (gribfield  *gfld);
         bool decodeIconField (gribfield  *gfld);
 
-        int pdtnum;      // = Product Definition Template Number(see Code Table 4.0)
-        int paramcat;    // Parameter category (see Code table 4.1)
-        int paramnumber; //Parameter number (see Code table 4.2)
+        int pdtnum{0};      // = Product Definition Template Number(see Code Table 4.0)
+        int paramcat{0};    // Parameter category (see Code table 4.1)
+        int paramnumber{0}; //Parameter number (see Code table 4.2)
         // added by david
-        int discipline;   //Discipline (see Code table 0.0
+        int discipline{0};   //Discipline (see Code table 0.0
 
 };
 

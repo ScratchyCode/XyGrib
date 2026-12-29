@@ -28,7 +28,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QNetworkProxy>
 #include <QNetworkProxyQuery>
 #include <QCryptographicHash>
+#include <QCoreApplication>
 #include <QFileDialog>
+#include <QPointer>
+#include <QTimer>
+#include <utility>
 
 #include "Settings.h"
 #include "Util.h"
@@ -44,12 +48,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //======================================================================
 static QHash <QString, QVariant> GLOB_hashSettings;
+static QHash <QString, QVariant> waitingSettings;       // see setSettingSoon()
 
 void Util::setSettings (const QHash <QString, QVariant> &h)
 {
     QHash<QString, QVariant>::const_iterator i = h.constBegin();
     while (i != h.constEnd()) {
         GLOB_hashSettings.insert(i.key(), i.value());
+        waitingSettings.remove (i.key());
         ++i;
     }
     Settings::setUserSettings (h);
@@ -58,7 +64,31 @@ void Util::setSettings (const QHash <QString, QVariant> &h)
 void Util::setSetting (const QString &key, const QVariant &value, bool sync)
 {
     GLOB_hashSettings.insert (key, value);
+    waitingSettings.remove (key);
     Settings::setUserSetting (key, value, sync);
+}
+//---------------------------------------------------------------------
+void Util::setSettingSoon (const QString &key, const QVariant &value)
+{
+    if (! QCoreApplication::instance ()) {
+        setSetting (key, value);
+        return;
+    }
+    static QPointer<QTimer> timer;
+    const auto write = [] {
+        const QHash <QString, QVariant> values = std::exchange (waitingSettings, {});
+        Settings::setUserSettings (values);
+    };
+    if (! timer) {
+        timer = new QTimer (QCoreApplication::instance ());
+        timer->setSingleShot (true);
+        timer->setInterval (500);
+        connect (timer, &QTimer::timeout, timer, write);
+        connect (QCoreApplication::instance (), &QCoreApplication::aboutToQuit, timer, write);
+    }
+    GLOB_hashSettings.insert (key, value);
+    waitingSettings.insert (key, value);
+    timer->start ();
 }
 //---------------------------------------------------------------------
 double Util::physicalMemory ()

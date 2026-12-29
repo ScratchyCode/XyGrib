@@ -20,12 +20,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <memory>
 #include <vector>
 
 #include "GribReader.h"
 #include "ForecastFields.h"
 #include "Util.h"
 #include "DataQString.h"
+#include "RouteWeather.h"
 #include "Therm.h"
 
 //-------------------------------------------------------------------------------
@@ -278,8 +281,6 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
             //-----------------------------------------
             || (rec->getDataType()==GRB_CAPE
                             && rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
-            || (rec->getDataType()==GRB_CAPE
-                            && rec->getLevelValue()==LV_PRIVATE && rec->getLevelValue()==0)
             || (rec->getDataType()==GRB_CIN
                     && rec->getLevelType()==LV_GND_SURF && rec->getLevelValue()==0)
             || (rec->getDataType()==GRB_WIND_GUST
@@ -589,6 +590,8 @@ bool GribReader::readGrib2Record(int id, g2int lgrib)
     g2int expand=1;
     int idrec=0;
 
+    if (lgrib < 100)        // the sections alone are longer than this
+        return false;
     cgrib = (unsigned char *) malloc (lgrib);
     if (cgrib == nullptr)
         return true;
@@ -623,10 +626,17 @@ bool GribReader::readGrib2Record(int id, g2int lgrib)
                     //DBG("LOAD FIELD idrec=%d/%d field=%ld/%ld numlocal=%ld",idrec,nbrecs, n+1,numfields, numlocal);
                     gribfield *field = gfld;
                     gribfield *synthetic = nullptr;
-                    bool skip = false;
+                    // a damaged message can have fewer values than points
+                    const bool isWhole = gfld->fld != nullptr
+                            && (gfld->ndpts >= gfld->ngrdpts
+                                || (gfld->expanded && gfld->bmap != nullptr));
+                    bool skip = ! isWhole;
                     std::vector<g2float> resampled;
 
-                    if (gfld->igdtnum == 101) {
+                    if (skip) {
+                        DBG ("Record %d: values missing", idrec);
+                    }
+                    else if (gfld->igdtnum == 101) {
                         int coordKind = 0;
                         if (iconCoordKind (gfld, coordKind)) {
                             // CLAT / CLON: remember the geometry, no record.
@@ -726,7 +736,8 @@ void GribReader::readGribFileContent (int nbrecs)
 
         id ++;
         if (version == 1) {
-            end = readGribRecord(id);
+            readGribRecord(id);     // a damaged one does not hide the next ones
+            end = false;
         }
         else {
             end = readGrib2Record(id, lgrib);
@@ -922,84 +933,83 @@ void  GribReader::copyFirstCumulativeRecord (DataCode dtc)
     }
 }
 //---------------------------------------------------------------------------------
-void  GribReader::copyMissingWaveRecords (DataCode dtc)
-{
-    std::set<time_t>  setdates = getListDates();
-    std::set<time_t>::iterator itd, itd2;
-    for (itd=setdates.begin(); itd!=setdates.end(); ++itd) {
-        time_t date = *itd;
-        GribRecord *rec = getRecord (dtc, date);
-        if (rec != nullptr)
-            continue;
-        itd2 = itd;
-        do {
-            ++itd2;	// next date
-            if (itd2 == setdates.end())
-                break;
-            time_t date2 = *itd2;
-            GribRecord *rec2 = getRecord (dtc, date2);
-            if (rec2) {
-                if (!rec2->isDuplicated()) {
-                    // create a copied record from date2
-                    GribRecord *r2 = new GribRecord (*rec2, false);
-                    r2->setRecordCurrentDate (date);
-                    storeRecordInMap (r2);
-                }
-                break;
-            }
-        } while (1);
-    }
-}
+// The data of a file can have different steps: the wind every 3 hours and the waves every
+// hour. At the times that only the others have, the values come from the two times around.
+// Never when they are more than RouteWeather::maxWindGap apart: they would be made up.
 //---------------------------------------------------------------------------------
-void  GribReader::interpolateMissingRecords (DataCode dtc)
+void  GribReader::fillMissingRecords (DataCode dtc)
 {
-    std::set<time_t>  setdates = getListDates();
-    std::set<time_t>::iterator itd, itd2;
-    for (itd=setdates.begin(); itd!=setdates.end(); ++itd) {
-        time_t date = *itd;
-        GribRecord *rec = getRecord (dtc, date);
-        if (rec != nullptr)
+    using Records = std::map<time_t, GribRecord *>;
+    const auto recordsOfTheFile = [this] (const DataCode &code) {
+        Records records;
+        if (const auto *list = getListOfGribRecords (code))
+            for (const auto &rec : *list)
+                if (rec && rec->isOk () && ! rec->isInterpolated ())
+                    records [rec->getRecordCurrentDate ()] = rec.get ();
+        return records;
+    };
+    const Records records = recordsOfTheFile (dtc);
+    if (records.empty ())
+        return;
+    const bool isEast  = dtc.dataType == GRB_WIND_VX;
+    const bool isNorth = dtc.dataType == GRB_WIND_VY;
+    Records others;                                 // the other component
+    if (isEast || isNorth)
+        others = recordsOfTheFile (DataCode (isEast ? GRB_WIND_VY : GRB_WIND_VX,
+                                             dtc.levelType, dtc.levelValue));
+    const auto isYesOrNo = [] (int type) {
+        return type == GRB_SNOW_CATEG || type == GRB_FRZRAIN_CATEG;
+    };
+
+    for (time_t date : getListDates ()) {
+        const auto next = records.lower_bound (date);
+        if (next == records.end ())
+            break;                                  // nothing is known any more
+        if (next->first == date || getRecord (dtc, date))
             continue;
-        itd2 = itd;
-        do {
-            ++itd2;	// next date
-            if (itd2 == setdates.end())
-                break;
-            time_t date2 = *itd2;
-            GribRecord *rec2 = getRecord (dtc, date2);
-            if (rec2) {
-                if (!rec2->isInterpolated()) {
-                    // create a copied record from date2
-                    GribRecord *r2 = new GribRecord (*rec2, false);
-                    r2->setRecordCurrentDate (date);
-                    r2->setInterpolated(true);
-                    storeRecordInMap (r2);
-                }
-                break;
+        const GribRecord &after = *next->second;
+        std::unique_ptr<GribRecord> rec (new GribRecord (after, false));
+        rec->setRecordCurrentDate (date);
+        rec->setInterpolated (true);
+        // What is about the hours before its time (rain, gusts) is right for this one too
+        if (! after.isAboutAPeriod () && ! isYesOrNo (dtc.dataType)) {
+            const bool isFirst = next == records.begin ();
+            const time_t from = isFirst ? date : std::prev (next)->first;
+            if (RouteWeather::Gap {from, next->first}.isTooLong ())
+                continue;
+            if (! isFirst) {
+                const GribRecord &before = *std::prev (next)->second;
+                const double share = double (date - from) / double (next->first - from);
+                const auto a = others.find (from), b = others.find (next->first);
+                if (! (a != others.end () && b != others.end ()
+                        ? rec->interpolateWind (isEast, before, after, *a->second, *b->second, share)
+                        : rec->interpolateInTime (before, after, share)))
+                    continue;
             }
-        } while (1);
+        }
+        storeRecordInMap (rec.release ());
     }
 }
 //---------------------------------------------------------------------------------
 void  GribReader::copyMissingWaveRecords ()
 {
-    copyMissingWaveRecords (DataCode(GRB_WAV_SIG_HT,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_DIR,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_PER,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_WND_DIR,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_WND_HT,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_WND_PER,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_SWL_DIR,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_SWL_HT,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_SWL_PER,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_PRIM_DIR,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_PRIM_PER,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_SCDY_DIR,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_SCDY_PER,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_WHITCAP_PROB,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_MAX_DIR,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_MAX_PER,LV_GND_SURF,0));
-    copyMissingWaveRecords (DataCode(GRB_WAV_MAX_HT,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_SIG_HT,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_PER,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_WND_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_WND_HT,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_WND_PER,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_SWL_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_SWL_HT,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_SWL_PER,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_PRIM_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_PRIM_PER,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_SCDY_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_SCDY_PER,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_WHITCAP_PROB,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_MAX_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_MAX_PER,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WAV_MAX_HT,LV_GND_SURF,0));
 }
 //---------------------------------------------------------------------------------
 void  GribReader::removeMissingWaveRecords ()
@@ -1023,35 +1033,36 @@ void  GribReader::removeMissingWaveRecords ()
 //---------------------------------------------------------------------------------
 void GribReader::interpolateMissingRecords ()
 {
-    interpolateMissingRecords (DataCode(GRB_WIND_GUST,LV_GND_SURF,0));
-    interpolateMissingRecords (DataCode(GRB_WIND_GUST,LV_ABOV_GND,10));
-    interpolateMissingRecords (DataCode(GRB_TEMP,LV_ABOV_GND,2));
-    interpolateMissingRecords (DataCode(GRB_HUMID_REL, LV_ABOV_GND, 2));
+    fillMissingRecords (DataCode(GRB_PRESSURE_MSL,LV_MSL,0));
+    fillMissingRecords (DataCode(GRB_WIND_GUST,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WIND_GUST,LV_ABOV_GND,10));
+    fillMissingRecords (DataCode(GRB_TEMP,LV_ABOV_GND,2));
+    fillMissingRecords (DataCode(GRB_HUMID_REL, LV_ABOV_GND, 2));
 
-    interpolateMissingRecords (DataCode(GRB_CLOUD_TOT,   LV_ATMOS_ALL, 0));
-    interpolateMissingRecords (DataCode(GRB_PRECIP_TOT,  LV_GND_SURF, 0));
-    interpolateMissingRecords (DataCode(GRB_PRECIP_RATE, LV_GND_SURF, 0));
-    interpolateMissingRecords (DataCode(GRB_SNOW_CATEG,  LV_GND_SURF, 0));
-    interpolateMissingRecords (DataCode(GRB_FRZRAIN_CATEG, LV_GND_SURF, 0));
+    fillMissingRecords (DataCode(GRB_CLOUD_TOT,   LV_ATMOS_ALL, 0));
+    fillMissingRecords (DataCode(GRB_PRECIP_TOT,  LV_GND_SURF, 0));
+    fillMissingRecords (DataCode(GRB_PRECIP_RATE, LV_GND_SURF, 0));
+    fillMissingRecords (DataCode(GRB_SNOW_CATEG,  LV_GND_SURF, 0));
+    fillMissingRecords (DataCode(GRB_FRZRAIN_CATEG, LV_GND_SURF, 0));
 
     for (const ForecastField &field : ForecastFields::all())
         if (! ForecastFields::isCategorical (field.dataType))
-            interpolateMissingRecords (field.code ());
+            fillMissingRecords (field.code ());
 
-    interpolateMissingRecords (DataCode(GRB_WIND_VX,LV_ABOV_GND,10));
-    interpolateMissingRecords (DataCode(GRB_WIND_VY,LV_ABOV_GND,10));
+    fillMissingRecords (DataCode(GRB_WIND_VX,LV_ABOV_GND,10));
+    fillMissingRecords (DataCode(GRB_WIND_VY,LV_ABOV_GND,10));
 
-    interpolateMissingRecords (DataCode(GRB_WIND_SPEED,LV_ABOV_GND,10));
-    interpolateMissingRecords (DataCode(GRB_WIND_DIR,LV_ABOV_GND,10));
+    fillMissingRecords (DataCode(GRB_WIND_SPEED,LV_ABOV_GND,10));
+    fillMissingRecords (DataCode(GRB_WIND_DIR,LV_ABOV_GND,10));
 
-    interpolateMissingRecords (DataCode(GRB_WIND_VX,LV_GND_SURF,0));
-    interpolateMissingRecords (DataCode(GRB_WIND_VY,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WIND_VX,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_WIND_VY,LV_GND_SURF,0));
 
-    interpolateMissingRecords (DataCode(GRB_CUR_VX,LV_GND_SURF,0));
-    interpolateMissingRecords (DataCode(GRB_CUR_VY,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_CUR_VX,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_CUR_VY,LV_GND_SURF,0));
 
-    interpolateMissingRecords (DataCode(GRB_CUR_DIR,LV_GND_SURF,0));
-    interpolateMissingRecords (DataCode(GRB_CUR_SPEED,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_CUR_DIR,LV_GND_SURF,0));
+    fillMissingRecords (DataCode(GRB_CUR_SPEED,LV_GND_SURF,0));
 }
 
 //---------------------------------------------------------------------------------

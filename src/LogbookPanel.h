@@ -40,6 +40,7 @@ class QTableWidget;
 class AngleSpinBox;
 class GriddedPlotter;
 class RoutePanel;
+namespace PanelTools {class Sheet;}
 
 //---------------------------------------------------------------------------
 // "Logbook", in the menu Sea: the fixes noted on board, the drift that was met
@@ -144,9 +145,9 @@ class LogbookPanel : public QDockWidget
         void updateTable (std::optional<double> chosenTime);
         void updateResult ();
         void updateLayer ();
-        QStringList legLines (size_t index) const;
-        QStringList steeringLines (size_t index) const;
-        QStringList passageLines (size_t index) const;
+        void addSteering (PanelTools::Sheet &sheet, QStringList &notes, size_t index) const;
+        void addLeg (PanelTools::Sheet &sheet, QStringList &notes, size_t index) const;
+        void addPassage (PanelTools::Sheet &sheet, QStringList &notes, size_t index) const;
 };
 
 #endif

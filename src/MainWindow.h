@@ -122,6 +122,8 @@ public slots:
         void updateGraphicsParameters ();
         void slotWindArrows (bool b);
         void slotChangeFonts ();
+        void slotChangeTextSize (QAction *action);
+        void updateFonts ();
 
         void slotChangeSkin (bool b);
 
@@ -150,41 +152,41 @@ public slots:
 
     private:
         std::shared_ptr<GshhsReader> gshhsReader;
-        Projection  *proj;
+        Projection  *proj{};
         
         QString      gribFileName;
         QString      gribFilePath;
         
-        QNetworkAccessManager *networkManager;
+        QNetworkAccessManager *networkManager{};
 
-        DialogProxy      *dialogProxy;
-        DialogUnits      *dialogUnits;
-        DialogFonts      *dialogFonts;
-        DialogGraphicsParams *dialogGraphicsParams;
+        DialogProxy      *dialogProxy{};
+        DialogUnits      *dialogUnits{};
+        DialogFonts      *dialogFonts{};
+        DialogGraphicsParams *dialogGraphicsParams{};
         
-        DialogSelectMetar    *dialogSelectMetar;
+        DialogSelectMetar    *dialogSelectMetar{};
         QList <MetarWidget *> listAllMetars;
         
-        Terrain      *terre;
+        Terrain      *terre{};
         class DialogDownloadMaps *dialogMaps = nullptr;
-        MenuBar      *menuBar;
-        QToolBar     *toolBar;
-        BoardPanel   *boardPanel;
+        MenuBar      *menuBar{};
+        QToolBar     *toolBar{};
+        BoardPanel   *boardPanel{};
         class RoutePanel *routePanel;
         class LogbookPanel *logbookPanel;
         class DepthLayer *depthLayer;
-        QStatusBar   *statusBar;
-        DateChooser  *dateChooser;
-        ColorScaleWidget *colorScaleWidget;
+        QStatusBar   *statusBar{};
+        DateChooser  *dateChooser{};
+        ColorScaleWidget *colorScaleWidget{};
 
         QString errorMessage;
-        QNetworkReply *reply;
-        bool downloadError;
+        QNetworkReply *reply{};
+        bool downloadError = false;
         bool startCheckUpdateFlag = false;
         QString maintenanceToolLocation = "";
 
 
-        QMenu    *menuPopupBtRight;
+        QMenu    *menuPopupBtRight{};
         
         void    connectSignals();
         void    openMeteotable (double lon, double lat, const QString& name);
@@ -223,13 +225,13 @@ public slots:
         bool routeToolTip = false;      // shown now
         void openDownloadedFile (const QString& fileName, int missing);
         void downloadForRoute (double west, double south, double east, double north,
-                               const QString& model, int days);
+                               const QString& model, int days, bool isLight);
         void updateGriddedData ();
 
-        bool selectToggled; // true - select mode, false - pan mode
+        bool selectToggled = false; // true - select mode, false - pan mode
         void setSelectPanToggle(bool isSelect);
 
-        void closeEvent (QCloseEvent *) {QApplication::quit();}
+        void closeEvent (QCloseEvent *event);
         void moveEvent  (QMoveEvent *event);
         void resizeEvent(QResizeEvent *event);
         void createToolBar ();

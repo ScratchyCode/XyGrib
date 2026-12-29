@@ -126,10 +126,21 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
                     || gfld->igdtmpl[0]==8);
     Ni = gfld->igdtmpl[7];
     Nj = gfld->igdtmpl[8];
-    if (Ni<=1 || Nj<=1) {
+    // A damaged message can declare a grid other than the one of its values.
+    hasBMS = (gfld->ibmap == 0 || gfld->ibmap == 254);
+    const g2int nbValues = hasBMS && gfld->expanded ? gfld->ngrdpts : gfld->ndpts;
+    if (Ni<=1 || Nj<=1 || (int64_t) Ni*Nj > nbValues
+            || gfld->fld == nullptr || (hasBMS && gfld->bmap == nullptr)) {
         DBG ("Record %d: Ni=%d Nj=%d",id,Ni,Nj);
         ok = false;
         return;
+    }
+    for (double angle : {xmin, xmax, ymin, ymax}) {
+        if (! (fabs (angle) <= 1000)) {
+            DBG ("Record %d: bad grid limits",id);
+            ok = false;
+            return;
+        }
     }
     savXmin = xmin;
     savXmax = xmax;
@@ -138,6 +149,8 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
     savDi = Di;
     savDj = Dj;
     if( gfld->igdtnum != 30 && gfld->igdtnum != 20 ) {
+        if ((scanFlags & 0x80) != 0 && xmin > xmax)     // from east to west
+            std::swap (xmin, xmax);
         while ( xmin> xmax   &&  Di >0) {   // horizontal size > 360 °
             xmin -= 360.0;
         }
@@ -239,17 +252,13 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
     isScanJpositive = (scanFlags&0x40) !=0;
     isAdjacentI     = (scanFlags&0x20) ==0;
     //----------------------------------------
-    // BMS
-    //----------------------------------------
-    hasBMS = (gfld->ibmap == 0 || gfld->ibmap == 254);
-    //----------------------------------------
     // Product
     //----------------------------------------
     analyseProductDefinitionTemplate (gfld);
     //----------------------------------------
     // Data
     //----------------------------------------
-    size_t size = Ni*Nj;
+    size_t size = (size_t) Ni*Nj;
     auto ptr = new data_t[size];
     this->data = std::shared_ptr<data_t>(ptr, std::default_delete<data_t[]>());
 
@@ -263,7 +272,7 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
                 case 64:  /* 0100 0000 */ indgfld =          j*Ni +i;          break;
                 case 192: /* 1100 0000 */ indgfld =          j*Ni +(Ni -i -1); break;
                 case 32:  /* 0010 0000 */ indgfld =          i*Nj +(Nj -j -1); break;
-                case 160: /* 1010 0000 */ indgfld = (Ni -i -1)*Nj +(Ni -i -1); break;
+                case 160: /* 1010 0000 */ indgfld = (Ni -i -1)*Nj +(Nj -j -1); break;
                 case 96:  /* 0110 0000 */ indgfld =          i*Nj +j;          break;
                 case 224: /* 1110 0000 */ indgfld = (Ni -i -1)*Nj +j;          break;
                 case 80:  /* 0101 0000 */ indgfld = ( j % 2 == 0 ?

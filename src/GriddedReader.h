@@ -88,10 +88,10 @@ class GriddedReader : public DataReaderAbstract
         virtual bool hasAmbiguousHeader () {return false;}
         
     protected:
-        bool   ok;
+        bool   ok{false};
         QString fileName;
-        long    fileSize;
-        double xmin,xmax, ymin,ymax;
+        long    fileSize{0};
+        double xmin{0},xmax{0}, ymin{0},ymax{0};
 
         std::set<time_t>   setAllDates;
         std::set<DataCode> setAllDataCode;

@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "grib2.h"
 
-   int dec_jpeg2000(char *,g2int ,g2int *);
+   int dec_jpeg2000(char *,g2int ,g2int *,g2int);
 
 g2int jpcunpack(unsigned char *cpack,g2int len,g2int *idrstmpl,g2int ndpts,
                 g2float *fld)
@@ -58,7 +58,11 @@ g2int jpcunpack(unsigned char *cpack,g2int len,g2int *idrstmpl,g2int ndpts,
             fprintf(stderr,"Could not allocate space in jpcunpack.\n  Data field NOT upacked.\n");
             return(1);
          }
-         iret=(g2int)dec_jpeg2000(cpack,len,ifld);
+         iret=(g2int)dec_jpeg2000((char *)cpack,len,ifld,ndpts);
+         if (iret != 0) {
+            free(ifld);
+            return(1);
+         }
          for (j=0;j<ndpts;j++) {
            fld[j]=(((g2float)ifld[j]*bscale)+ref)*dscale;
          }

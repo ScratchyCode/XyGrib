@@ -16,6 +16,13 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QSemaphore>
+#include <QThread>
+#include <QThreadPool>
+#include <algorithm>
+#include <functional>
+#include <vector>
+
 #include "GriddedPlotter.h"
 #include "ForecastFields.h"
 #include "DataQString.h"
@@ -491,6 +498,26 @@ void GriddedPlotter::collectCoveredZone (const Projection *proj,
 // draw colored map
 
 //--------------------------------------------------------------------------
+// The rows of an image, some for each processor. Only for calculations that write
+// nothing but their own rows.
+//--------------------------------------------------------------------------
+static void forAllRows (int rows, const std::function<void (int first, int last)> &draw)
+{
+    const int parts = rows < 64 ? 1 : std::clamp (QThread::idealThreadCount (), 1, 8);
+    QSemaphore done;
+    for (int k = 1; k < parts; k++) {
+        const auto part = [&draw, &done, rows, parts, k] {
+            draw (rows * k / parts, rows * (k+1) / parts);
+            done.release ();
+        };
+        if (! QThreadPool::globalInstance ()->tryStart (part))
+            part ();                        // they are all busy
+    }
+    draw (0, rows / parts);
+    done.acquire (parts - 1);
+}
+
+//--------------------------------------------------------------------------
 // Common part of the color maps: one sample for every block of 2x2 logical
 // pixels, enlarged to the size of the map. colorAt (lon, lat, &rgb) returns
 // false where there is no data. When smooth, the enlargement interpolates
@@ -509,18 +536,40 @@ static void drawColorMapSamples (QPainter &pnt, const Projection *proj,
         return;
     QImage image (nx, ny, QImage::Format_ARGB32_Premultiplied);
     image.fill (0);
-    for (int j = 0; j < ny; j++) {
-        QRgb *line = reinterpret_cast<QRgb *> (image.scanLine (j));
-        for (int i = 0; i < nx; i++) {
-            double lon, lat;
-            proj->screen2map (block * i + block / 2, block * j + block / 2,
-                              &lon, &lat);
-            if (! rec->isXInMap (lon))
-                lon += 360.0;    // tour complet ?
-            QRgb rgb;
-            if (rec->isPointInMap (lon, lat) && colorAt (lon, lat, &rgb))
-                line[i] = qPremultiply (rgb);
-        }
+    uchar *pixels = image.bits ();
+    const qsizetype lineSize = image.bytesPerLine ();
+    const auto place = [&] (int i, int j, double *lon, double *lat) {
+        proj->screen2map (block * i + block / 2, block * j + block / 2, lon, lat);
+    };
+    const auto drawPoint = [&] (int i, int j, double lon, double lat) {
+        if (! rec->isXInMap (lon))
+            lon += 360.0;    // tour complet ?
+        QRgb rgb;
+        if (rec->isPointInMap (lon, lat) && colorAt (lon, lat, &rgb))
+            reinterpret_cast<QRgb *> (pixels + j*lineSize) [i] = qPremultiply (rgb);
+    };
+    if (proj->isCylindrical ()) {
+        // Each column has its longitude and each row its latitude: they are asked
+        // once, and here, because PROJ answers one thread at a time.
+        std::vector<double> lons (nx), lats (ny);
+        double unused;
+        for (int i = 0; i < nx; i++)
+            place (i, 0, &lons [i], &unused);
+        for (int j = 0; j < ny; j++)
+            place (0, j, &unused, &lats [j]);
+        forAllRows (ny, [&] (int first, int last) {
+            for (int j = first; j < last; j++)
+                for (int i = 0; i < nx; i++)
+                    drawPoint (i, j, lons [i], lats [j]);
+        });
+    }
+    else {
+        for (int j = 0; j < ny; j++)
+            for (int i = 0; i < nx; i++) {
+                double lon, lat;
+                place (i, j, &lon, &lat);
+                drawPoint (i, j, lon, lat);
+            }
     }
     pnt.save ();
     pnt.setRenderHint (QPainter::SmoothPixmapTransform, smooth);

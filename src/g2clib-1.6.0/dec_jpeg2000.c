@@ -9,7 +9,7 @@
 #define JAS_1_700_2
 
 
-   int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
+   int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld,g2int npts)
 /*$$$  SUBPROGRAM DOCUMENTATION BLOCK
 *                .      .    .                                       .
 * SUBPROGRAM:    dec_jpeg2000      Decodes JPEG2000 code stream
@@ -24,7 +24,7 @@
 * PROGRAM HISTORY LOG:
 * 2002-12-02  Gilbert
 *
-* USAGE:     int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld)
+* USAGE:     int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld,g2int npts)
 *
 *   INPUT ARGUMENTS:
 *      injpc - Input JPEG2000 code stream.

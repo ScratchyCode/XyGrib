@@ -18,6 +18,7 @@
 #include "Projection.h"
 #include "RoutePanel.h"
 #include "Settings.h"
+#include "SheetText.h"
 #include "Util.h"
 #include "tst_logbook.h"
 
@@ -94,7 +95,7 @@ Button * buttonWith (const QWidget *widget, const QString &text, int number = 0)
 }
 QString textOf (const QWidget *panel, const char *label)
 {
-    return panel->findChild<QLabel *> (label)->text ();
+    return sheetText (panel->findChild<QLabel *> (label)->text ());
 }
 
 // Writes a fix in the panel and saves it.
@@ -664,15 +665,15 @@ void TestLogbook::panelTellsWhatToSteer ()
     Panels p ({ a, b });
     const QString text = textOf (p.logbook, "result");
     // 55 NM to go, nearly north; from 3 kt of current from the west
-    QVERIFY2 (text.contains ("Off the line from the start of the passage: 3.0 NM towards 090°"),
+    QVERIFY2 (text.contains ("Off the line from the start | 3.0 NM towards 090°"),
               qPrintable (text));
-    QVERIFY2 (text.contains ("true heading <b>320°</b> (compass 316°)"), qPrintable (text));
+    QVERIFY2 (text.contains ("true heading 320° / (compass 316°)"), qPrintable (text));
     // Remembered at once, not when the program ends
     p.logbook->findChildren<AngleSpinBox *> ().at (2)->setValue (43.9);
     QCOMPARE (Util::getSetting ("logbook_destinationLat", 0).toDouble (), 43.9);
     // An older fix is only looked at
     p.logbook->findChild<QTableWidget *> ()->selectRow (0);
-    QVERIFY (! textOf (p.logbook, "result").contains ("true heading <b>"));
+    QVERIFY (! textOf (p.logbook, "result").contains ("true heading "));
     p.logbook->findChild<QTableWidget *> ()->selectRow (1);
     p.logbook->findChild<QDoubleSpinBox *> ("speedToKeep")->setValue (2.5);
     QVERIFY (textOf (p.logbook, "result").contains ("stronger than the boat"));
@@ -698,7 +699,7 @@ void TestLogbook::panelComparesWithTheForecast ()
     // 0.5 m/s at the hour 0, 1 at the hour 6: from 0 to 2, 0.583 on average
     QVERIFY (close (fix.forecastCurrent.speed (), 0.583 * 3600/1852, 0.01));
     QVERIFY (closeAngle (fix.forecastCurrent.towards (), 90, 0.1));
-    QVERIFY (textOf (p.logbook, "result").contains ("Current of the forecast: <b>1.1 kt towards 090°"));
+    QVERIFY (textOf (p.logbook, "result").contains ("Forecast current | 1.1 kt towards 090°"));
 }
 
 void TestLogbook::routeStartsFromTheLastFix ()

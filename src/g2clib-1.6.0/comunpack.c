@@ -75,6 +75,13 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
          return(0);
       }
 
+      if (ndpts == 0) return(0);
+
+      // Every group has at least one point, and nothing takes more than 32 bits.
+      if (ngroups < 0 || ngroups > ndpts || nbitsgref > 32 || nbitsgwidth > 32
+             || nbitsglen > 32 || nbitsd > 32
+             || (idrsnum == 3 && ndpts < idrstmpl[16])) return(1);
+
       iofst=0;
       ifld=(g2int *)calloc(ndpts,sizeof(g2int));
       //printf("ALLOC ifld: %d %x\n",(int)ndpts,ifld);
@@ -182,6 +189,12 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
 //  Extract Each Group's length (number of values in each group)
 //
       glen=(g2int *)calloc(ngroups,sizeof(g2int));
+      if (glen == NULL) {
+        free(ifld);
+        free(gwidth);
+        free(gref);
+        return(1);
+      }
       //printf("ALLOC glen: %d %x\n",(int)ngroups,glen);
       //printf("SAG3: %ld %ld %ld %ld %ld \n",nbitsglen,ngroups,iofst,idrstmpl[13],idrstmpl[12]);
       if (nbitsglen != 0) {
@@ -204,6 +217,10 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
       totBit = 0;
       totLen = 0;
       for (j=0;j<ngroups;j++) {
+        if (glen[j] < 0 || glen[j] > ndpts || gwidth[j] > 32) {
+          totLen = -1;
+          break;
+        }
         totBit += (gwidth[j]*glen[j]);
         totLen += glen[j];
       }
@@ -237,6 +254,13 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
       else if ( idrstmpl[6]==1 || idrstmpl[6]==2 ) {
          // missing values included
          ifldmiss=(g2int *)malloc(ndpts*sizeof(g2int));
+         if (ifldmiss == NULL) {
+           free(ifld);
+           free(gwidth);
+           free(glen);
+           free(gref);
+           return(1);
+         }
          //printf("ALLOC ifldmiss: %d %x\n",(int)ndpts,ifldmiss);
          for (j=0;j<ndpts;j++) ifldmiss[j]=0;
          n=0;

@@ -20,12 +20,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef PANELTOOLS_H
 #define PANELTOOLS_H
 
+#include <QColor>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QString>
+#include <QStringList>
 #include <initializer_list>
 
 #include "SailRoute.h"
@@ -48,6 +51,42 @@ QHBoxLayout *row (std::initializer_list<QWidget *> widgets);
 QFormLayout *formLayout (QWidget *parent);
 QLabel      *wrappedLabel (const QString &text = QString ());
 QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets);
+
+// Results as a scheme that can be read at a glance: "label  value", in sections with a
+// title. No italics, and nothing said twice.
+class Sheet
+{
+    public:
+        enum Titles { ABOVE,            // of their section: narrow, for a panel
+                      BESIDE };         // on its left: low, for what is near the mouse
+        explicit Sheet (Titles titles = ABOVE) : titles (titles) {}
+        void section (const QString &title);            // shown with its first row
+        void row (const QString &label, const QString &value);
+        void wide (const QString &text);                // over all the columns
+        QString html () const;                          // empty without rows
+        // White on a colour that is a warning, or black on yellow
+        static QString badge (const QString &text, const QColor &color);
+        static QString bold (const QString &text) {return "<b>" + text + "</b>";}
+    private:
+        Titles  titles;
+        QString pending;                // title without rows yet
+        QString rows;
+        void addRow (const QStringList &cells);
+};
+
+// "Choose on the map": while it is on, the next click on the map is for it, and it
+// says so. The program can turn it on too, when that place is the next one needed:
+// a click on the button then finds it on already, and leaves it on.
+class PickButton : public QPushButton
+{
+    public:
+        PickButton ();
+        void turnOnFirst ();            // before the user asks for it
+    protected:
+        void nextCheckState () override;
+    private:
+        bool notAskedYet = false;
+};
 
 // Keys and wheel in the fields of a panel, see eventFilter().
 class FieldKeys : public QObject

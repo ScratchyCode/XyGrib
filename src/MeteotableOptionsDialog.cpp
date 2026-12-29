@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QPainter>
 #include <QColorDialog>
 #include <QFontDialog>
+#include <QScrollBar>
 
 #include "ForecastFields.h"
 #include "MeteotableOptionsDialog.h"
@@ -38,7 +39,7 @@ DialogMeteotableOptions::DialogMeteotableOptions()
     setupUi(this);
     initInterface();
 
-    if (Util::getSetting("showDarkSkin", true).toBool())
+    if (Util::isDarkSkin ())
         this->setStyleSheet(dmoStyleSheet);
     
     connect(btCancel, SIGNAL(clicked()), this, SLOT(slotBtCancel()));
@@ -118,6 +119,14 @@ void DialogMeteotableOptions::initInterface()
                 Util::getSetting("MTABLE_showWindBeauforts", true).toBool() );
     cbSunMoonAlmanac->setChecked (
                 Util::getSetting("MTABLE_showSunMoonAlmanac", true).toBool() );
+
+    // The names as long as they are
+    int width = 0;
+    for (const QListWidget *list : { listHiddenData, listVisibleData })
+        width = std::max (width, list->sizeHintForColumn (0) + list->verticalScrollBar ()->sizeHint ().width ()
+                                    + 2*list->frameWidth () + 4);
+    for (QListWidget *list : { listHiddenData, listVisibleData })
+        list->setMinimumWidth (std::min (width, 450));
 }
 //=============================================================================
 void DialogMeteotableOptions::slotChangeVisibleItems()

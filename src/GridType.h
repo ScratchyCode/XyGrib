@@ -106,7 +106,7 @@ private:
     double lat_ll_deg{0.0};
     double delta_lon_deg{0.0};
     double delta_lat_deg{0.0};
-    double s;
+    double s{0.0};
 };
 
 /* --------------------------------------------------

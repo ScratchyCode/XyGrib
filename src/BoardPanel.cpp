@@ -380,6 +380,15 @@ BoardPanel::BoardPanel (QWidget *parent)
     
 }
 //---------------------------------------------------------------
+void BoardPanel::updateFonts ()
+{
+    updateLabelsSizes ();
+    mainFrame->setMinimumWidth (0);
+    mainFrameLay->activate ();
+    mainFrame->adjustSize ();
+    mainFrame->setMinimumWidth (mainFrame->width ());
+}
+//---------------------------------------------------------------
 void BoardPanel::updateLabelsSizes()
 {
     QFontMetrics fmt(qApp->font());

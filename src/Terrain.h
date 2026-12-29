@@ -337,7 +337,7 @@ private:
     QPoint   pressPosition;
     double   selX0, selY0, selX1, selY1;   // sélection de zone (repère carte)
     double   globalX0, globalY0;		// global position of the mouse
-    double   specialZoneX0, specialZoneY0, specialZoneX1, specialZoneY1;   // special zone
+    double   specialZoneX0 = 0, specialZoneY0 = 0, specialZoneX1 = 0, specialZoneY1 = 0;   // special zone
     bool     mustShowSpecialZone;
     
     QColor  selectColor;

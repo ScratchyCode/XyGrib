@@ -276,6 +276,32 @@ void TestRendering::wheelNeverJumps ()
 }
 
 //-------------------------------------------------------------------------------
+// Where the map is gets saved, but not at each step: the disk was written several
+// times for every movement.
+//-------------------------------------------------------------------------------
+void TestRendering::placeIsWrittenWhenTheMapStops ()
+{
+    const auto written = [] {
+        return Settings::getApplicationNativeSetting ("main", "projectionCX", 0).toDouble ();
+    };
+    useProjection (Projection::PROJ_ZYGRIB);
+    view (30, 43, 60);
+    QTRY_COMPARE (written (), proj->getCX ());
+    const double before = written ();
+    for (int lon = 1; lon <= 5; lon++)
+        view (lon, 43, 60);
+    QCOMPARE (Util::getSetting ("projectionCX", 0).toDouble (), proj->getCX ());
+    QCOMPARE (written (), before);
+    QTRY_COMPARE (written (), proj->getCX ());
+
+    // A value written at once is not replaced by an older one that was waiting.
+    Util::setSettingSoon ("projectionCX", 1.5);
+    Util::setSetting ("projectionCX", 2.5);
+    QTest::qWait (700);
+    QCOMPARE (written (), 2.5);
+}
+
+//-------------------------------------------------------------------------------
 void TestRendering::areaIsShownWhole_data ()
 {
     QTest::addColumn<int> ("id");

@@ -537,6 +537,177 @@ void TestForecastData::damagedFilesAreLeftAlone ()
 }
 
 //-------------------------------------------------------------------------------
+// The first field of a GRIB1 file (temperature, 72 x 37, 12 bits) with some bytes
+// changed: the values that are not there are missing, a grid that makes no sense
+// is left out, and the other fields are read as usual.
+//-------------------------------------------------------------------------------
+void TestForecastData::damagedRecordsAreNotRead_data ()
+{
+    QTest::addColumn<int> ("position");         // in the grid (32) or data section
+    QTest::addColumn<QByteArray> ("bytes");
+    QTest::addColumn<bool> ("isRead");
+    QTest::addColumn<bool> ("endIsThere");
+
+    const int grid = 8 + 28, values = grid + 32;
+    QTest::newRow ("whole") << grid << QByteArray () << true << true;
+    QTest::newRow ("more columns than values") << grid+6 << QByteArray ("\x03\x00", 2) << true << false;
+    QTest::newRow ("columns not given") << grid+6 << QByteArray ("\xff\xff", 2) << false << false;
+    QTest::newRow ("a huge grid") << grid+6 << QByteArray ("\xff\x00\xff\x00", 4) << false << false;
+    QTest::newRow ("255 bits each") << values+10 << QByteArray ("\xff", 1) << false << false;
+    QTest::newRow ("no bits: all alike") << values+10 << QByteArray ("\x00", 1) << true << true;
+}
+
+void TestForecastData::damagedRecordsAreNotRead ()
+{
+    QFETCH (int, position);
+    QFETCH (QByteArray, bytes);
+    QFETCH (bool, isRead);
+    QFETCH (bool, endIsThere);
+    QByteArray body = contents (dataFile ("global.grb"));
+    body.replace (position, bytes.size (), bytes);
+    QTemporaryDir dir;
+    const QString name = dir.filePath ("damaged.grb");
+    QFile file (name);
+    QVERIFY (file.open (QIODevice::WriteOnly) && file.write (body) == body.size ());
+    file.close ();
+
+    GribReader reader;
+    reader.openFile (name, 8);
+    QVERIFY (reader.isOk ());
+    const std::set<time_t> dates = reader.getListDates ();
+    QCOMPARE (dates.size (), size_t (2));
+    const DataCode temperature (GRB_TEMP, LV_ABOV_GND, 2);
+    QVERIFY (reader.getRecord (temperature, *dates.rbegin ()) != nullptr);
+    QVERIFY (reader.getRecord (DataCode (GRB_PRESSURE_MSL, LV_MSL, 0), *dates.begin ()) != nullptr);
+    const GribRecord *record = reader.getRecord (temperature, *dates.begin ());
+    QCOMPARE (record != nullptr, isRead);
+    if (isRead) {                               // (the first row is the northern one)
+        QVERIFY (GribDataIsDef (record->getValue (0, record->getNj () - 1)));
+        QCOMPARE (GribDataIsDef (record->getValue (record->getNi () - 1, 0)), endIsThere);
+    }
+}
+
+//-------------------------------------------------------------------------------
+// The program used to be closed by lengths and counts that make no sense.
+//-------------------------------------------------------------------------------
+void TestForecastData::damagedMessagesDoNoHarm ()
+{
+    const QByteArray body = contents (dataFile ("packings.grb"));
+    QTemporaryDir dir;
+    const QString name = dir.filePath ("damaged.grb");
+    qsizetype start = 0;
+    int files = 0;
+    while (start >= 0 && start < body.size ()) {
+        qsizetype end = body.indexOf ("7777GRIB", start);
+        end = end < 0 ? body.size () : end + 4;
+        const QByteArray message = body.mid (start, end - start);
+        for (int i = 16; i < 240; i += 3)       // (the sections before the values)
+            for (char value : {char (0), char (0xff)}) {
+                QByteArray damaged = message;
+                damaged[i] = value;
+                QFile file (name);
+                QVERIFY (file.open (QIODevice::WriteOnly | QIODevice::Truncate));
+                file.write (damaged);
+                file.close ();
+                GribReader reader;
+                reader.openFile (name, 1);
+                files ++;
+            }
+        start = end;
+    }
+    QCOMPARE (files, 12 * 75 * 2);
+}
+
+//-------------------------------------------------------------------------------
+// The field of make_packings_grib.py.
+//-------------------------------------------------------------------------------
+void TestForecastData::everyPackingIsRead ()
+{
+    GribReader reader;
+    reader.openFile (dataFile ("packings.grb"), 12);
+    QVERIFY (reader.isOk ());
+    const std::set<time_t> dates = reader.getListDates ();
+    QCOMPARE (dates.size (), size_t (12));
+    int hour = 0;
+    for (time_t date : dates) {
+        const GribRecord *record = reader.getRecord (DataCode (GRB_TEMP, LV_ABOV_GND, 2), date);
+        QVERIFY (record != nullptr);
+        for (int j = 0; j < 19; j++)
+            for (int i = 0; i < 36; i++) {
+                const int point = (18 - j)*36 + i;          // from the north
+                const double value = record->getValue (i, j);
+                const double expected = 283.15 + 20 * std::cos (qDegreesToRadians (-90 + 10.0*j))
+                                                    * std::cos (qDegreesToRadians (10.0*i));
+                const bool isMissing = hour >= 6 && point >= 100 && point < 200;
+                QVERIFY2 (isMissing ? ! GribDataIsDef (value) : std::fabs (value-expected) < 0.02,
+                          qPrintable (QString ("hour %1, point %2: %3 instead of %4")
+                                      .arg (hour).arg (point).arg (value).arg (expected)));
+            }
+        hour ++;
+    }
+}
+
+//-------------------------------------------------------------------------------
+// The eight orders in which the points of a GRIB2 grid can be written.
+//-------------------------------------------------------------------------------
+void TestForecastData::everyScanningOrderIsRead_data ()
+{
+    QTest::addColumn<bool> ("eastwards");
+    QTest::addColumn<bool> ("northwards");
+    QTest::addColumn<bool> ("byRows");
+    for (bool eastwards : {true, false})
+        for (bool northwards : {true, false})
+            for (bool byRows : {true, false})
+                QTest::addRow ("%s, %s, by %s", eastwards ? "eastwards" : "westwards",
+                               northwards ? "northwards" : "southwards", byRows ? "rows" : "columns")
+                    << eastwards << northwards << byRows;
+}
+
+void TestForecastData::everyScanningOrderIsRead ()
+{
+    QFETCH (bool, eastwards);
+    QFETCH (bool, northwards);
+    QFETCH (bool, byRows);
+    const int ni = 5, nj = 3;                   // from 10° E and 40° N, every degree
+    const auto value = [] (int i, int j) {return g2float (i + 100*j);};
+    std::vector<g2float> values;
+    for (int k = 0; k < ni*nj; k++) {
+        const int i = byRows ? k % ni : k / nj, j = byRows ? k / ni : k % nj;
+        values.push_back (value (eastwards ? i : ni-1-i, northwards ? j : nj-1-j));
+    }
+    const g2int west = 10000000, east = 14000000, south = 40000000, north = 42000000;
+    std::vector<g2int> grid {
+        6, 0, 0, 0, 0, 0, 0, ni, nj, 0, 0,
+        northwards ? south : north, eastwards ? west : east, 0x30,
+        northwards ? north : south, eastwards ? east : west, 1000000, 1000000,
+        (eastwards ? 0 : 0x80) | (northwards ? 0x40 : 0) | (byRows ? 0 : 0x20)};
+    std::vector<g2int> product {0, 0, 2, 0, 0, 0, 0, 1, 6, 103, 0, 2, 255, 0, 0};
+    gribfield field {};
+    field.version = 2;
+    field.igdtlen = grid.size ();
+    field.igdtmpl = grid.data ();
+    field.ipdtlen = product.size ();
+    field.ipdtmpl = product.data ();
+    field.ngrdpts = field.ndpts = values.size ();
+    field.ibmap = 255;
+    field.unpacked = field.expanded = 1;
+    field.fld = values.data ();
+
+    const Grib2Record record (&field, 1, 98, runDate (), 0);
+    QVERIFY (record.isOk ());
+    QCOMPARE (record.getNi (), ni);
+    QCOMPARE (record.getNj (), nj);
+    for (int j = 0; j < nj; j++)
+        for (int i = 0; i < ni; i++) {
+            double lon, lat;
+            record.getXY (i, j, &lon, &lat);
+            QCOMPARE (lon, 10.0 + i);
+            QCOMPARE (lat, 40.0 + j);
+            QCOMPARE (double (record.getValue (i, j)), double (value (i, j)));
+        }
+}
+
+//-------------------------------------------------------------------------------
 void TestForecastData::downloadsAndJoinsTheFiles ()
 {
     const QByteArray body = contents (sampleFile ());

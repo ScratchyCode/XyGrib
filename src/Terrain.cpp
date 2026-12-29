@@ -301,12 +301,12 @@ void Terrain::createCrossCursor ()
         * B=0 and M=1 gives white.
         * B=0 and M=0 gives transparent.
         * B=1 and M=0 gives an XOR'd result.*/
-    QPixmap *crossBits = new QPixmap(32,32);
-    QBitmap *crossMask = new QBitmap(32,32);
-    crossBits->fill(Qt::color0);
-    crossMask->clear();
-    QPainter pb (crossBits);
-    QPainter pm (crossMask);
+    QPixmap crossBits (32,32);
+    QBitmap crossMask (32,32);
+    crossBits.fill(Qt::color0);
+    crossMask.clear();
+    QPainter pb (&crossBits);
+    QPainter pm (&crossMask);
     QPen pen1(Qt::color1);
     pen1.setWidth(1);
     pb.setPen(pen1);
@@ -326,8 +326,8 @@ void Terrain::createCrossCursor ()
     pb.end();
     pm.end();
 
-    crossBits->setMask(*crossMask);
-    myCrossCursor = QCursor(*crossBits);
+    crossBits.setMask(crossMask);
+    myCrossCursor = QCursor(crossBits);
     
     int v = 180;
     selectColor     = QColor(v,v,v);
@@ -409,7 +409,8 @@ void Terrain::indicateWaitingMap()
 Terrain::~Terrain ()
 {
     delete lastGLProj;
-    lastGLProj = nullptr;
+    delete griddedPlot;
+    delete drawer;
 }
 
 //-------------------------------------------------------------------------------
@@ -419,9 +420,9 @@ void Terrain::setProjection(Projection *proj)
     this->proj = proj;
     proj->setScreenSize( width(), height());
     
-    Util::setSetting("projectionCX", proj->getCX(), false);
-    Util::setSetting("projectionCY", proj->getCY(), false);
-    Util::setSetting("projectionScale",  proj->getScale());	
+    Util::setSettingSoon ("projectionCX", proj->getCX());
+    Util::setSettingSoon ("projectionCY", proj->getCY());
+    Util::setSettingSoon ("projectionScale", proj->getScale());
     
     QList<POI*> lpois = getListPOIs();
     for (auto lpoi : lpois) {
@@ -1049,13 +1050,10 @@ void Terrain::zoomOnFileZone ()
 //---------------------------------------------------------
 void  Terrain::setSpecialZone  (double x0, double y0, double x1, double y1)
 {
-    double tmp;
-    if (x0 > y0) {
-        tmp=x0; x0=x1; x1=tmp;
-    }
-    if (y0 > y0) {
-        tmp=y0; y0=y1; y1=tmp;
-    }
+    if (x0 > x1)
+        std::swap (x0, x1);
+    if (y0 > y1)
+        std::swap (y0, y1);
     specialZoneX0 = x0;
     specialZoneY0 = y0;
     specialZoneX1 = x1;
@@ -1995,9 +1993,6 @@ void Terrain::renderLayersGL ()
         glGeom.valid = false;
         glGeomUploaded = false;
     }
-    // The RANGS reader draws its own (detailed) base map and its coast
-    // outlines; in that mode the strokes must stay on the painter path.
-    const bool rangsBase = (gshhs == nullptr || gshhs->usesRangsReader ());
 
     // Place names and city dots: collected as data and drawn as textured GPU
     // quads from the label atlas, so there is no place-name raster layer to

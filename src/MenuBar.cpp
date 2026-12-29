@@ -419,6 +419,16 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                         tr("Units"), "Ctrl+U", "","");
         acOptions_Fonts = addAction (menuOptions,
                         tr("Fonts"), "Ctrl+E", "","");
+        QMenu *menuTextSize = menuOptions->addMenu (tr("Text size"));
+        acOptions_GroupTextSize = new QActionGroup (this);
+        const struct {int percent; QString name;} sizes [] = {
+                { 100, tr("Normal") }, { 120, tr("Large") }, { 140, tr("Very large") } };
+        for (const auto &size : sizes) {
+            QAction *action = addActionCheck (menuTextSize, size.name, "", "");
+            action->setData (size.percent);
+            action->setChecked (size.percent == Font::textSize ());
+            acOptions_GroupTextSize->addAction (action);
+        }
         // for dark skin selection
         acOptions_DarkSkin = addActionCheck (menuOptions,
                         tr("Dark Skin"), "", "","");

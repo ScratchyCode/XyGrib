@@ -1,4 +1,14 @@
 #include "grib2.h"
+#include <stddef.h>
+
+//  The message that is being read, see grib2.h
+static _Thread_local const unsigned char *msg_begin=NULL, *msg_end=NULL;
+
+void g2_limits(const unsigned char *begin, const unsigned char *end)
+{
+      msg_begin=begin;
+      msg_end=end;
+}
 
 void gbit(unsigned char *in,g2int *iout,g2int iskip,g2int nbyte)
 {
@@ -29,9 +39,18 @@ void gbits(const unsigned char *in, g2int *iout,g2int iskip,g2int nbyte,g2int ns
       g2int nbit,index;
       static g2int ones[]={1,3,7,15,31,63,127,255};
 
+      g2int last=INT64_MAX;
+      if (msg_begin != NULL && in >= msg_begin && in <= msg_end)
+         last = 8*(g2int)(msg_end-in);
+
 //     nbit is the start position of the field in bits
       nbit = iskip;
       for (i=0;i<n;i++) {
+         if (nbyte <= 0 || nbit < 0 || nbit > last-nbyte) {
+            *(iout+i) = 0;
+            nbit = nbit + nbyte + nskip;
+            continue;
+         }
          bitcnt = nbyte;
          index=nbit/8;
          ibit=nbit%8;
