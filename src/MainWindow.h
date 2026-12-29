@@ -218,6 +218,7 @@ public slots:
         void updateBoardPanel ();
         void showRouteToolTip (QMouseEvent *e);
         bool routeToolTip = false;      // shown now
+        void openDownloadedFile (const QString& fileName, int missing);
         void downloadForRoute (double west, double south, double east, double north,
                                const QString& model, int days);
         void updateGriddedData ();

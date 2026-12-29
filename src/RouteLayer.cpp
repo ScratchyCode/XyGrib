@@ -114,14 +114,18 @@ RouteLayer::Section RouteLayer::sectionOf (const Point &p)
         return WITHOUT_WIND;
     if (p.engine)
         return ENGINE;
-    return p.sail == SailRoute::SAIL_NO_GO || p.sail == SailRoute::SAIL_DEAD_RUN
-                ? WIND_AHEAD_OR_BEHIND : SAILING;
+    if (p.sail == SailRoute::SAIL_NO_GO || p.sail == SailRoute::SAIL_DEAD_RUN)
+        return WIND_AHEAD_OR_BEHIND;
+    // The boat could go straight, but tacking or gybing it gains more: the speed
+    // is that one, and the line is not the one sailed.
+    return p.zigzag ? TACKING : SAILING;
 }
 // Different in lightness too, for those who do not tell red from green.
 QColor RouteLayer::colorOf (Section section)
 {
     switch (section) {
         case SAILING:              return QColor (0, 175, 65);
+        case TACKING:              return QColor (255, 140, 0);
         case WIND_AHEAD_OR_BEHIND: return QColor (205, 0, 0);
         case ENGINE:               return QColor (140, 40, 225);
         default:                   return QColor (110, 110, 110);

@@ -35,6 +35,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "DialogBoxBase.h"
 #include "FileLoaderGRIB.h"
 
+class GriddedReader;
+
 class DialogLoadGRIB : public DialogBoxBase
 { Q_OBJECT
     public:
@@ -43,12 +45,16 @@ class DialogLoadGRIB : public DialogBoxBase
         
         void setZone (double x0, double y0, double x1, double y1);
         
+        // Returns the file to open, or an empty name. missing: how many of the fields
+        // or hours asked the server did not have.
         static QString getFile (QNetworkAccessManager *manager, QWidget *parent,
-                        double x0, double y0, double x1, double y1);
+                        double x0, double y0, double x1, double y1, int *missing = nullptr);
         // With the model, the period and the wind already chosen
         static QString getFileForRoute (QNetworkAccessManager *manager, QWidget *parent,
                         double x0, double y0, double x1, double y1,
-                        const QString &model, int days);
+                        const QString &model, int days, int *missing = nullptr);
+        // What to say about them, once the file is open
+        static QString missingDataText (int missing, GriddedReader *reader);
 
     public slots:
         void slotBtOK();
@@ -76,6 +82,7 @@ class DialogLoadGRIB : public DialogBoxBase
         FileLoaderGRIB    *loadgrib;
         QNetworkAccessManager *networkManager;
         QString  savedFileName;
+        int      missingData;       // in that file: see getFile()
         
         bool     loadInProgress;
         void     endDownload ();

@@ -46,7 +46,8 @@ class RouteLayer
         };
         // What moves the boat: each one has its colour on the line, the same
         // one in the results of the panel.
-        enum Section { SAILING, WIND_AHEAD_OR_BEHIND, ENGINE, WITHOUT_WIND };
+        enum Section { SAILING, TACKING, WIND_AHEAD_OR_BEHIND, ENGINE, WITHOUT_WIND };
+        static const int SECTIONS = WITHOUT_WIND + 1;
         static Section sectionOf (const SailRoute::Point &point);
         static QColor  colorOf (Section section);
 

@@ -3,15 +3,18 @@
 **Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
 preparare la navigazione a vela con un approccio "venimo facenno".
 
+**Versione 1.6.0 del 29 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
+proiettata sul vento previsto, le correnti marine, i fondali, l'avviso se la rotta tocca terra e la guida in italiano.
+
 **[Presentazione](https://scratchycode.github.io/XyGrib/)** ·
 **[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
 **[Segnala un problema](https://github.com/ScratchyCode/XyGrib/issues/new/choose)**
 
 ![Rotta da Ostia alle Bocche di Bonifacio con pioggia, isobare e vento previsti](docs/immagini/rotta-tirreno.jpg)
 
-*Da Ostia alle Bocche di Bonifacio: verde a vela, rosso con il vento in prua o in poppa piena, viola a
-motore. La mappa mostra pioggia, isobare e vento all'ora della partenza, con un fronte in arrivo da
-nord-ovest. Il pannello dice il vento che la barca incontra ora per ora.*
+*Da Ostia alle Bocche di Bonifacio: verde a vela, arancione dove si va a bordi, rosso con il vento in prua o in
+poppa piena, viola a motore. La mappa mostra pioggia, isobare e vento all'ora della partenza, con un fronte in
+arrivo da nord-ovest. Il pannello dice il vento che la barca incontra ora per ora.*
 
 ## Scaricarlo
 
@@ -31,6 +34,11 @@ Chi preferisce può scaricare il pacchetto
 [XyGrib-Ubuntu.deb](https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Ubuntu.deb).
 
 **Altri sistemi:** si compila seguendo [INSTALL.md](INSTALL.md).
+
+**Impronte SHA-256:** i file non sono firmati. Per controllare che il tuo sia identico a quello pubblicato,
+confronta la sua impronta con quella nella
+[pagina della versione](https://github.com/ScratchyCode/XyGrib/releases/latest). La
+[presentazione](https://scratchycode.github.io/XyGrib/#impronte) spiega come si fa.
 
 ## I primi cinque minuti
 
@@ -57,14 +65,28 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 - Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti
   di bordo.
 - I fondali sono indicativi. La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma
-  non vede scogli, secche e isole piccole.
-- La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca.
+  non vede scogli, secche e isole piccole, e non controlla i bordi.
+- La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca. Di bolina con
+  vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste non sono usate.
 
-## Raccontaci com'è andata
+## Usarlo bene
+
+È uno strumento teorico: conta l'esperienza in mare. La stima va rifatta spesso, con ogni previsione nuova e
+partendo da dove sei, e va confrontata con quello che la barca fa davvero.
 
 Il confronto più utile è con una navigazione vera: che velocità stimava il programma e che velocità
 hai fatto, con quale vento e quale barca. C'è un
 [modulo già pronto](https://github.com/ScratchyCode/XyGrib/issues/new/choose), anche per i problemi.
+
+## Prossimi aggiornamenti
+
+In ordine di importanza, senza una data:
+
+1. **Bolina con vento forte.** Dalla 1.6.0 la stima cala sopra i 10 nodi di vento, a vela e a motore. Prima
+   una barca da crociera guadagnava controvento la stessa velocità con 16 e con 25 nodi, e l'arrivo era troppo
+   ottimista. I valori sono una media ragionata: servono navigazioni vere per correggerli.
+2. **Onde previste.** Usare quelle del modello, quando il file le ha, al posto della media.
+3. **Polare della tua barca.** Leggerla da un file, al posto delle curve generiche.
 
 ## Per chi vuole metterci le mani
 

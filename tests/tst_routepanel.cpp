@@ -466,12 +466,62 @@ void TestRoutePanel::eachPropulsionHasItsColour ()
         QVERIFY (hasColour (RouteLayer::WIND_AHEAD_OR_BEHIND));
         QVERIFY (texts (&panel).contains ("Wind ahead or right behind: <b>"));
     }
+    // Close hauled, but higher than the boat points well: it tacks
+    heading->setValue (48);
+    QTRY_COMPARE (panel.currentRoute ().track.front ().heading, 48.0);
+    QVERIFY (panel.currentRoute ().track [15].twa > 35);
+    QVERIFY (hasColour (RouteLayer::TACKING));
+    QVERIFY (texts (&panel).contains ("With tacks or gybes: <b>"));
+    for (const Point &p : panel.currentRoute ().track) {
+        const RouteLayer::Section section = RouteLayer::sectionOf (p);
+        QCOMPARE (section == RouteLayer::SAILING, ! p.zigzag && p.twa >= 35 && p.twa <= 165);
+        QCOMPARE (section == RouteLayer::TACKING, p.zigzag && p.twa >= 35 && p.twa <= 165);
+    }
     QComboBox *propulsion = comboWith (&panel, "Sails and engine");
     propulsion->setCurrentIndex (propulsion->findText ("Sails and engine"));
     panel.findChild<QDoubleSpinBox *> ("engineBelow")->setValue (60);
     panel.findChild<QDoubleSpinBox *> ("speed")->setValue (10);
     QTRY_VERIFY (panel.currentRoute ().track.front ().engine);
     QVERIFY (hasColour (RouteLayer::ENGINE));
+}
+
+//---------------------------------------------------------------------------
+// A hole in the forecast, and the land where the boat does not go straight
+//---------------------------------------------------------------------------
+void TestRoutePanel::tellsWhereItCanNotKnow ()
+{
+    QMainWindow window;
+    window.show ();
+    const auto told = [&] (const char *file, double heading, Plan::Propulsion propulsion) {
+        GribPlot plot;
+        plot.loadFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/") + file, nullptr, 100);
+        plot.setCurrentDate (*plot.getListDates ()->begin ());
+        Util::setSettings ({ { "route_heading", heading }, { "route_propulsion", int (propulsion) } });
+        RoutePanel panel (&window);
+        window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+        panel.show ();
+        panel.setPlotter (&plot);
+        choose (panel, 8, 42);
+        const bool done = QTest::qWaitFor ([&] {return ! panel.currentRoute ().empty ();});
+        const QString text = done ? texts (&panel) : QString ();
+        panel.setPlotter (nullptr);
+        return text;
+    };
+    const char *hole = "It has nothing between ";
+    const char *land = "The land is checked only on the line drawn";
+    const QString across = told ("sailing_hole.grb", 90, Plan::SAIL);
+    QVERIFY2 (across.contains (hole) && across.contains ("with more than 6 hours"), qPrintable (across));
+    QVERIFY (across.contains ("The file has no wind for 8 h 50 min"));
+    QVERIFY (across.contains ("Without a forecast: <b>8 h 50 min"));
+
+    const QString whole = told ("sailing.grb", 145, Plan::SAIL);
+    QVERIFY2 (! whole.isEmpty () && ! whole.contains (hole), qPrintable (whole));
+    QVERIFY2 (! whole.contains (land), qPrintable (whole));     // always on the beam
+    QVERIFY (told ("sailing.grb", 10, Plan::SAIL).contains (land));
+    // straight with the engine
+    Util::setSettings ({ { "route_engineBelow", 60 }, { "route_speed", 20 } });
+    const QString engine = told ("sailing.grb", 10, Plan::SAIL_AND_ENGINE);
+    QVERIFY2 (! engine.isEmpty () && ! engine.contains (land), qPrintable (engine));
 }
 
 //---------------------------------------------------------------------------

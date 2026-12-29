@@ -19,6 +19,7 @@ class TestSailRoute : public QObject
         void pointsOfSail ();
         void roughBoatIsPlausible ();
         void roughBoatIsLikeTheRealOnes ();
+        void theSeaSlowsDownUpwind ();
         void bestVmgIsNeverLower ();
 
         void byHeading ();
@@ -39,7 +40,9 @@ class TestSailRoute : public QObject
         void sailsWithTheWindOverTheWater ();
         void currentTooStrong ();
 
+        void windBetweenTwoTimes ();
         void readsTheWindOfTheFile ();
+        void aHoleIsNotFilled ();
         void readsTheCurrentOfTheFile ();
         void nothingWithoutAFile ();
 

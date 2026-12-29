@@ -14,6 +14,7 @@ body:
     id: vento
     attributes:
       label: Vento e mare
+      description: Servono soprattutto i tratti di bolina con più di 15 nodi di vento.
       placeholder: 15 nodi al traverso, onda di 1 m
     validations:
       required: true

@@ -80,6 +80,11 @@ using Sampler = std::function<Flow (const Position &, double time)>;
 // same.
 Flow windOverWater (const Flow &wind, const Flow &current);
 
+// The wind between two times of the forecast: k = 0 the first one, 1 the second. The
+// direction is that of the interpolated components, the strength is interpolated apart:
+// between 25 kt from south and 25 from west there are not 18 kt, but 25 from south-west.
+Flow windBetween (const Flow &first, const Flow &second, double k);
+
 //---------------------------------------------------------------------------
 // Boat
 //---------------------------------------------------------------------------
@@ -115,7 +120,7 @@ class BoatModel
 class RoughBoat : public BoatModel
 {
     public:
-        // efficiency: 1 is a racing crew on a flat sea with a clean hull.
+        // efficiency: 1 is a racing crew with a clean hull.
         RoughBoat (double waterlineLength, HullProfile profile, double efficiency = 0.9);
         double speed (double twa, double tws) const override;
 
@@ -123,6 +128,12 @@ class RoughBoat : public BoatModel
         HullProfile profile;
         double scale;               // kt
 };
+
+// What remains of the speed of a flat sea when it goes against the wind in the open
+// sea: 1 up to 10 kt of wind, then less and less. Under sail it stands for leeway, waves
+// and tacks, with the engine for waves and the wind on hull and mast. They are averages,
+// to be corrected with the logs of real boats.
+double upwindShare (double twa, double tws, bool engine = false);
 
 //---------------------------------------------------------------------------
 // Point of sail
@@ -169,8 +180,9 @@ struct Plan
     Position to;
     Path     path = GREAT_CIRCLE;
     Propulsion propulsion = CONSTANT_SPEED;
-    double   speed = 5;             // through the water: the constant one, that
-                                    // of the engine, that where the wind is unknown
+    double   speed = 5;             // through the water: the constant one, that of
+                                    // the engine (on a flat sea), that where the
+                                    // wind is unknown
     double   engineBelow = 3;       // speed under sail that is too little
     int      stepMinutes = 60;      // between the points
     Waypoints waypoints = NO_WAYPOINTS;

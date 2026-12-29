@@ -38,6 +38,7 @@ struct Frame
 
 struct Series
 {
+    bool isWind = true;         // or current
     bool components = true;
     std::vector<Frame> frames;  // in the order of time
 
@@ -74,6 +75,10 @@ SailRoute::Flow Series::at (double lon, double lat, double time) const
     if (! f0.known || ! f1.known)
         return SailRoute::Flow ();
     const double k = (time - previous.date) / (next->date - previous.date);
+    if (isWind)
+        return RouteWeather::Gap {previous.date, next->date}.isTooLong ()
+                    ? SailRoute::Flow () : SailRoute::windBetween (f0, f1, k);
+    // (a current that turns stops: its components are right)
     return SailRoute::Flow::fromComponents (f0.east + k*(f1.east - f0.east),
                                             f0.north + k*(f1.north - f0.north));
 }
@@ -115,9 +120,11 @@ Series findWind (GriddedReader *reader)
 }
 Series findCurrent (GriddedReader *reader)
 {
-    return find (reader, GRB_CUR_VX, GRB_CUR_VY, GRB_CUR_SPEED, GRB_CUR_DIR,
-                 { {LV_GND_SURF, 0}, {LV_BLW_SURF, 1}, {LV_BLW_SURF, 2},
-                   {LV_BLW_SURF, 3} });
+    Series series = find (reader, GRB_CUR_VX, GRB_CUR_VY, GRB_CUR_SPEED, GRB_CUR_DIR,
+                          { {LV_GND_SURF, 0}, {LV_BLW_SURF, 1}, {LV_BLW_SURF, 2},
+                            {LV_BLW_SURF, 3} });
+    series.isWind = false;
+    return series;
 }
 
 //---------------------------------------------------------------------------
@@ -151,4 +158,23 @@ bool RouteWeather::windPeriod (GriddedReader *reader, time_t *first, time_t *las
     *first = series.frames.front ().date;
     *last  = series.frames.back ().date;
     return true;
+}
+
+//---------------------------------------------------------------------------
+std::vector<RouteWeather::Gap> RouteWeather::windGaps (GriddedReader *reader)
+{
+    const Series series = findWind (reader);
+    const auto &frames = series.frames;
+    const auto apart = [&frames] (size_t i) {return frames [i+1].date - frames [i].date;};
+    std::vector<Gap> gaps;
+    for (size_t i = 0; i + 1 < frames.size (); i++) {
+        // (at the beginning and at the end there is only one to compare with)
+        const bool wider = frames.size () > 2
+                && (i == 0 || apart (i) > apart (i-1))
+                && (i + 2 == frames.size () || apart (i) > apart (i+1));
+        const Gap gap { frames [i].date, frames [i+1].date };
+        if (wider || gap.isTooLong ())
+            gaps.push_back (gap);
+    }
+    return gaps;
 }

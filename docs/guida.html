@@ -24,10 +24,12 @@
     <li><a href="#modello">Quale modello scegliere</a></li>
     <li><a href="#rotta">Proiettare la rotta</a></li>
     <li><a href="#risultato">Leggere il risultato</a></li>
+    <li><a href="#bolina">Di bolina con vento forte</a></li>
     <li><a href="#resa">Tarare la resa sulla tua barca</a></li>
     <li><a href="#lunga">Le traversate lunghe</a></li>
     <li><a href="#largo">Prima di perdere la rete</a></li>
     <li><a href="#problemi">Se qualcosa non va</a></li>
+    <li><a href="#prossimi">Prossimi aggiornamenti</a></li>
   </ul>
 </section>
 
@@ -85,7 +87,8 @@
     <li>Scegli la propulsione:
       <ul>
         <li>«Solo vela»: decide il vento. In bonaccia la barca aspetta.</li>
-        <li>«Vela e motore»: il motore parte quando a vela faresti meno di «Motore sotto».</li>
+        <li>«Vela e motore»: il motore parte quando a vela faresti meno di «Motore sotto». In «A motore»
+        scrivi la velocità con mare calmo: controvento il calcolo la riduce da solo.</li>
         <li>«Velocità costante»: sempre quella scritta, qualunque sia il vento.</li>
       </ul></li>
   </ol>
@@ -97,10 +100,13 @@
   <h2>Leggere il risultato</h2>
   <dl>
     <dt>Tratti verdi</dt><dd>Si va a vela con un buon angolo al vento.</dd>
-    <dt>Tratti rossi</dt><dd>Vento in prua o in poppa piena: dovrai bordeggiare o strambare, e la linea vera
-    non sarà quella disegnata.</dd>
+    <dt>Tratti arancioni</dt><dd>La barca potrebbe andare dritta, ma a bordi (o strambando) avanza di più: la velocità
+    è calcolata così. Di bolina succede sotto l'angolo migliore della carena, 45° per «Crociera».</dd>
+    <dt>Tratti rossi</dt><dd>Vento in prua, a meno di 35°, o in poppa piena: dovrai bordeggiare o strambare, e la
+    linea vera non sarà quella disegnata.</dd>
     <dt>Tratti viola</dt><dd>Si va a motore.</dd>
-    <dt>Tratti grigi tratteggiati</dt><dd>Il file non ha più previsione. Lì vale la velocità scritta in «Senza
+    <dt>Tratti grigi tratteggiati</dt><dd>Il file non ha il vento: la previsione è finita, oppure c'è un buco di più
+    di 6 ore tra un orario e l'altro. Lì vale la velocità scritta in «Senza
     previsione» (o in «A motore»), quindi l'orario di arrivo è solo un'ipotesi.</dd>
     <dt>Tratti gialli e neri, con un triangolo</dt><dd>«La rotta tocca terra»: vedi <a href="#terra">qui sotto</a>.</dd>
     <dt>Barca gialla</dt><dd>Dove saresti all'ora mostrata. Sposta il cursore del tempo e la vedi andare incontro
@@ -112,7 +118,7 @@
   <dl>
     <dt>Rv, rotta vera</dt><dd>La direzione della linea disegnata, in gradi dal nord geografico.</dd>
     <dt>Pv, prora vera</dt><dd>Dove punta la prua per seguire quella linea, sempre dal nord geografico. È diversa
-    dalla Rv quando si tiene conto della corrente; lo scarroccio non è calcolato. Per governare con la bussola
+    dalla Rv quando si tiene conto della corrente; lo scarroccio rallenta la stima ma non cambia la Pv. Per governare con la bussola
     vanno ancora considerate declinazione e deviazione.</dd>
     <dt>TWA</dt><dd>L'angolo tra la prora e il vento reale, quindi non parte dal nord: 0° è vento in prua, 90° al
     traverso, 180° in poppa.</dd>
@@ -120,9 +126,9 @@
     stringi o poggi troppo, accanto leggi la migliore, con il suo TWA e le due Pv da tenere, una per lato.</dd>
   </dl>
   <figure>
-    <img loading="lazy" src="immagini/rotta-tirreno.jpg" width="1047" height="916" alt="Rotta da Ostia alle Bocche di Bonifacio con tratti verdi e rossi, le piogge di un fronte e il pannello con il risultato">
-    <figcaption>Da Ostia alle Bocche di Bonifacio: si parte a vela con il vento da sud, poi arriva il fronte,
-    il vento gira a ovest e si bordeggia.</figcaption>
+    <img loading="lazy" src="immagini/rotta-tirreno.jpg" width="1047" height="916" alt="Rotta da Ostia alle Bocche di Bonifacio con tratti verdi, rossi e viola, le piogge di un fronte e il pannello con il risultato">
+    <figcaption>Da Ostia alle Bocche di Bonifacio: si parte a vela con il vento da sud, poi arriva il fronte, il
+    vento gira a ovest e rinforza. Dove a vela si farebbero meno di 3 nodi va il motore.</figcaption>
   </figure>
 
   <h3>Vedere fronti e cicloni</h3>
@@ -150,7 +156,8 @@
   un punto al largo del capo da doppiare, poi da lì all'arrivo.</p>
   <p>Il controllo usa le coste della mappa, precise a circa un chilometro, 200 metri con le «Mappe ad alta
   risoluzione». Non guarda il primo miglio dalla partenza e l'ultimo prima dell'arrivo, dove ci sono i porti,
-  e non conosce scogli, secche e isole piccole. Se l'avviso non c'è, la rotta va controllata lo stesso sulla
+  e non conosce scogli, secche e isole piccole. Guarda solo la linea disegnata: dove si va a bordi la barca se ne
+  allontana, e lì il controllo non vale. Se l'avviso non c'è, la rotta va controllata lo stesso sulla
   carta nautica.</p>
   <figure>
     <img loading="lazy" src="immagini/rotta-terra.jpg" width="1047" height="916" alt="Rotta da Genova a Palma: un triangolo giallo su Maiorca e l'avviso nel pannello">
@@ -158,17 +165,44 @@
   </figure>
 </section>
 
+<section id="bolina">
+  <h2>Di bolina con vento forte</h2>
+  <p>Controvento, con vento fresco, una barca vera va più piano di quanto dicono le curve: scarroccia, sbatte
+  sulle onde e perde tempo nelle virate. Il motore ha lo stesso problema. Per questo, sopra i 10 nodi di vento,
+  la stima cala. Per una «Crociera» di 11 metri, con la resa al 90 % e 5 nodi a motore:</p>
+  <div class="tabella"><table>
+    <tr><th>Vento</th><th>A vela, a bordi, verso il vento</th><th>A motore, con il vento in prua</th></tr>
+    <tr><td>10 nodi</td><td>3,2 nodi</td><td>5,0 nodi</td></tr>
+    <tr><td>15 nodi</td><td>3,3 nodi</td><td>4,5 nodi</td></tr>
+    <tr><td>20 nodi</td><td>3,0 nodi</td><td>4,0 nodi</td></tr>
+    <tr><td>25 nodi</td><td>2,7 nodi</td><td>3,5 nodi</td></tr>
+    <tr><td>30 nodi</td><td>2,4 nodi</td><td>3,0 nodi</td></tr>
+  </table></div>
+  <p>Dal traverso alla poppa non cambia nulla. È una media del mare aperto, legata solo al vento: le onde previste
+  non sono usate. Sottocosta, al riparo, puoi fare meglio; con onda corta e ripida, peggio. Se una rotta è
+  quasi tutta di bolina sopra i 20 nodi, tieni comunque un buon margine sull'arrivo.</p>
+  <p>Questo è uno strumento teorico, e conta l'esperienza in mare. Usalo così:</p>
+  <ul>
+    <li>Rifai la rotta con ogni previsione nuova, partendo da dove sei e all'ora di adesso. L'errore non si
+    accumula, e l'arrivo diventa più preciso man mano che ti avvicini.</li>
+    <li>Segna la stima e quello che hai fatto davvero. Dopo due o tre uscite sai di quanto sbaglia con la tua barca.</li>
+    <li><a href="https://github.com/ScratchyCode/XyGrib/issues/new/choose">Raccontacelo</a>: è così che questi numeri
+    possono migliorare.</li>
+  </ul>
+</section>
+
 <section id="resa">
   <h2>Tarare la resa sulla tua barca</h2>
-  <p>100 % è un equipaggio da regata, con mare piatto e carena pulita. Il programma parte da 90 %, ma il
+  <p>100 % è un equipaggio da regata con la carena pulita. Il programma parte da 90 %, ma il
   numero giusto lo dà la tua barca:</p>
   <ol>
-    <li>Durante una navigazione a vela segna ora, vento vero e velocità.</li>
+    <li>Durante una navigazione a vela segna ora, vento vero e velocità, meglio tra il traverso e il lasco.</li>
     <li>Confrontala con la velocità che il programma stimava con quel vento.</li>
     <li>Correggi in proporzione. Con la resa al 90 % stimava 6 nodi e ne hai fatti 5,4: metti 81&nbsp;%.</li>
   </ol>
-  <p>Con onda formata, carena sporca o barca carica la resa scende: meglio tenerla bassa e arrivare prima
-  del previsto.</p>
+  <p>Con la carena sporca o la barca carica la resa scende: meglio tenerla bassa e arrivare prima
+  del previsto. Non serve abbassarla per la bolina con vento forte, che ha già la sua correzione: rallenteresti
+  anche il resto della rotta. Con «Vela e motore», una resa più bassa fa anche partire prima il motore.</p>
 </section>
 
 <section id="lunga">
@@ -204,6 +238,9 @@
     <dt>Windows dice «PC protetto da Windows»</dt><dd>Il file non ha una firma digitale. Se lo hai scaricato da
     questa pagina, premi «Ulteriori informazioni» e poi «Esegui comunque».</dd>
     <dt>Il download è lento</dt><dd>Alcuni server rallentano gli scaricamenti lunghi. Scegli meno dati o meno giorni.</dd>
+    <dt>Dopo il download un avviso dice che mancano dei dati</dt><dd>Il server non aveva tutte le ore chieste. Se
+    manca il vento leggi tra quali orari: con un buco di più di 6 ore la rotta lì è grigia. Riprova più tardi, o
+    scegli un'altra corsa con «Disponibilità».</dd>
     <dt>Un modello chiede una chiave</dt><dd>Arome e Arpege sono di Météo-France, che dà una chiave gratuita a chi si
     registra. Si scrive in «Chiavi API...» nella finestra di download.</dd>
     <dt>Il computer rallenta</dt><dd>I file grandi occupano memoria. Attiva «Dopo il download, ritaglia su
@@ -215,12 +252,26 @@
   su GitHub</a>, meglio se con una foto dello schermo.</p>
 </section>
 
+<section id="prossimi">
+  <h2>Prossimi aggiornamenti</h2>
+  <p>In ordine di importanza, senza una data:</p>
+  <ol>
+    <li><strong>Bolina con vento forte.</strong> La correzione spiegata <a href="#bolina">qui sopra</a> c'è dalla
+    versione 1.6.0. Prima una barca da crociera guadagnava controvento la stessa velocità con 16 e con 25 nodi, e
+    l'arrivo era troppo ottimista. I valori sono una media ragionata: servono navigazioni vere per correggerli.</li>
+    <li><strong>Onde previste.</strong> Usare quelle del modello, quando il file le ha, al posto della media.</li>
+    <li><strong>Polare della tua barca.</strong> Leggerla da un file, al posto delle curve generiche.</li>
+  </ol>
+  <p>Le novità di ogni versione sono in
+  <a href="https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md">MODIFICHE.md</a>.</p>
+</section>
+
 <section>
   <div class="limiti">
     <h2>Prima di fidarti</h2>
     <p>XyGrib aiuta a preparare la navigazione. Non sostituisce le carte nautiche ufficiali, i bollettini, gli
     avvisi ai naviganti e gli strumenti di bordo. I fondali sono indicativi. L'avviso della terra non vede
-    scogli, secche e isole piccole.</p>
+    scogli, secche e isole piccole, e non vale dove si va a bordi.</p>
   </div>
 </section>
 

@@ -486,7 +486,7 @@ void TestModelRuns::addsTheCurrentsToAnyModel ()
     QByteArray current;                             // the last message but one
     for (qsizetype pos = 0, i = 0; pos < sailing.size (); i++) {
         const qsizetype end = sailing.indexOf ("7777", pos) + 4;
-        if (i == 8)
+        if (i == 10)
             current = sailing.mid (pos, end - pos);
         pos = end;
     }

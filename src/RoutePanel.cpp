@@ -274,8 +274,9 @@ QGroupBox *RoutePanel::createBoatBox ()
     sbEfficiency->setRange (50, 110);
     sbEfficiency->setSingleStep (5);
     sbEfficiency->setSuffix (" %");
-    sbEfficiency->setToolTip (tr ("Of the speeds under sail. 100 % is a racing crew on a flat sea "
-                                  "with a clean hull. Lower it if the real boat is slower."));
+    sbEfficiency->setToolTip (tr ("Of the speeds under sail. 100 % is a racing crew with a clean "
+                                  "hull. Lower it if the real boat is slower. Leeway and waves "
+                                  "against a fresh wind are already counted."));
     form->addRow (tr ("Efficiency:"), sbEfficiency);
 
     connect (sbLength, &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
@@ -721,7 +722,8 @@ void RoutePanel::updateFields ()
             break;
         case Plan::SAIL_AND_ENGINE:
             lbSpeed->setText (tr ("With the engine:"));
-            sbSpeed->setToolTip (tr ("Speed with the engine, and where the file has no wind"));
+            sbSpeed->setToolTip (tr ("Speed with the engine on a flat sea, and where the file has no "
+                                     "wind. Against a fresh wind the route uses a lower one."));
             break;
         case Plan::CONSTANT_SPEED:
             lbSpeed->setText (tr ("Speed:"));
@@ -873,7 +875,7 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
 
     // Wind along the route, and what moves the boat: the colours of the line
     double weakest = 1e9, strongest = 0;
-    std::array<double, 4> hoursOf {};
+    std::array<double, RouteLayer::SECTIONS> hoursOf {};
     for (size_t i = 0; i < route.track.size (); i++) {
         const Point &p = route.track [i];
         if (p.wind.known) {
@@ -895,6 +897,7 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     addSection (RouteLayer::SAILING, propulsion () == Plan::CONSTANT_SPEED
                                         ? tr ("At constant speed: <b>%1</b>")
                                         : tr ("Under sail: <b>%1</b>"));
+    addSection (RouteLayer::TACKING, tr ("With tacks or gybes: <b>%1</b>"));
     addSection (RouteLayer::WIND_AHEAD_OR_BEHIND, tr ("Wind ahead or right behind: <b>%1</b>"));
     addSection (RouteLayer::ENGINE, tr ("Engine: <b>%1</b>"));
     addSection (RouteLayer::WITHOUT_WIND, tr ("Without a forecast: <b>%1</b>"));
@@ -952,6 +955,14 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     if (route.hoursBecalmed > 0.01)
         notes << tr ("Becalmed, slower than %1 kt, for %2.")
                     .arg (number (SailRoute::becalmedSpeed, 0), durationText (route.hoursBecalmed));
+    // The land is known only under the line drawn
+    const double notStraight = hoursOf [RouteLayer::TACKING]
+                             + hoursOf [RouteLayer::WIND_AHEAD_OR_BEHIND];
+    if (notStraight > 0.01)
+        notes << tr ("The land is checked only on the line drawn. Where the boat tacks or gybes "
+                     "(%1) it leaves that line and the check is not valid: "
+                     "look at the nautical chart.")
+                    .arg (durationText (notStraight));
     // Where the wind is not known
     const QString speedThere = propulsion () == Plan::CONSTANT_SPEED ? QString ()
                 : " " + tr ("There the speed is the one written, %1 kt.").arg (number (sbSpeed->value ()));
@@ -969,6 +980,16 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
             note += " " + tr ("Its forecast ends on %1.").arg (Util::formatDateTimeShort (last));
         else if (departure < first)
             note += " " + tr ("Its forecast starts on %1.").arg (Util::formatDateTimeShort (first));
+        for (const RouteWeather::Gap &gap : RouteWeather::windGaps (plotter->getReader ()))
+            if (gap.isTooLong () && double (gap.to) > route.track.front ().time
+                                 && double (gap.from) < route.track.back ().time) {
+                note += " " + tr ("It has nothing between %1 and %2: with more than %3 hours from a "
+                                  "time to the next one the wind would be made up.")
+                                .arg (Util::formatDateTimeShort (gap.from),
+                                      Util::formatDateTimeShort (gap.to))
+                                .arg (RouteWeather::maxWindGap);
+                break;                      // one is enough to understand
+            }
         notes << note + speedThere;
     }
     // It is easy to compare them with the arrows of the map

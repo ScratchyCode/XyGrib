@@ -228,9 +228,10 @@ void TestSailRoute::roughBoatIsPlausible ()
                 QVERIFY (std::isfinite (v) && v >= 0);
                 QVERIFY (twa > 25 || v == 0);
                 QVERIFY (tws > 1 || v == 0);            // drifting
-                // more wind, more speed, until the sails are reefed
+                // more wind, more speed, until the sails are reefed (on a flat sea)
                 if (tws < 20)
-                    QVERIFY (v <= b.speed (twa, tws + 0.5) + 1e-9);
+                    QVERIFY (v / upwindShare (twa, tws) <= b.speed (twa, tws + 0.5)
+                                                    / upwindShare (twa, tws + 0.5) + 1e-9);
                 else if (tws >= 25)
                     QVERIFY (v >= b.speed (twa, tws + 0.5) - 1e-9);
             }
@@ -280,10 +281,39 @@ void TestSailRoute::roughBoatIsLikeTheRealOnes ()
     const auto compare = [&winds] (const RoughBoat &rough, const std::vector<Row> &real) {
         for (const Row &row : real)
             for (size_t i = 0; i < row.speeds.size (); i++)
-                QVERIFY (close (rough.speed (row.twa, winds [i]) / row.speeds [i], 1, 0.06));
+                QVERIFY (close (rough.speed (row.twa, winds [i])
+                                    / upwindShare (row.twa, winds [i]) / row.speeds [i], 1, 0.06));
     };
     compare (RoughBoat (waterlineLength (9.18),  HULL_STANDARD, 1), cruiser);
     compare (RoughBoat (waterlineLength (11.30), HULL_PLANING,  1), racer);
+}
+
+//---------------------------------------------------------------------------
+// Leeway, waves and tacks: only against the wind, and only when it is fresh.
+//---------------------------------------------------------------------------
+void TestSailRoute::theSeaSlowsDownUpwind ()
+{
+    for (bool engine : {false, true}) {
+        for (double twa = 0; twa <= 180; twa += 1)
+            for (double tws = 0; tws <= 60; tws += 1) {
+                const double share = upwindShare (twa, tws, engine);
+                QVERIFY (share >= 0.5 && share <= 1);
+                QCOMPARE (share < 1, twa < 90 && tws > 10);
+                QVERIFY (share >= upwindShare (twa, tws + 1, engine));
+                QVERIFY (share <= upwindShare (twa + 1, tws, engine));
+            }
+        // the wind on the beam or behind it changes nothing
+        QCOMPARE (upwindShare (90, 40, engine), 1.0);
+    }
+    QVERIFY (close (upwindShare (45, 25), 0.75, 1e-9));
+    QVERIFY (close (upwindShare (0, 25, true), 0.70, 1e-9));
+
+    // A cruiser of 11 m gains 3 to 3.5 kt against a moderate wind, less in a strong one.
+    const RoughBoat cruiser (waterlineLength (11), HULL_CRUISING, 0.9);
+    const auto vmg = [&cruiser] (double tws) {return cruiser.progress (0, tws);};
+    QVERIFY (vmg (12) > 3 && vmg (12) < 3.5);
+    QVERIFY (vmg (25) > 2.4 && vmg (25) < 0.85 * vmg (12));
+    QVERIFY (vmg (35) < vmg (25));
 }
 
 //---------------------------------------------------------------------------
@@ -515,6 +545,16 @@ void TestSailRoute::engineWhenTheSailsAreNotEnough ()
     plan.speed = 2;
     plan.engineBelow = 9;
     QCOMPARE (compute (plan, boat, wind (90, 15)).hoursOfEngine, 0.0);
+    // Against a strong wind the engine is slower too, not before it
+    plan.speed = 6;
+    const Route rough = compute (plan, boat, wind (0, 25));
+    QVERIFY (rough.track.front ().engine);
+    QVERIFY (close (rough.track.front ().speed, 6*0.7, 1e-9));
+    QVERIFY (close (rough.hours, 120/(6*0.7), 1e-3));
+    plan.speed = 3.5;               // 2.45: the sails do better
+    QCOMPARE (compute (plan, boat, wind (0, 25)).hoursOfEngine, 0.0);
+    plan.speed = 9;
+    QVERIFY (close (compute (plan, boat, wind (180, 25)).track.front ().speed, 9, 1e-9));
     // where the wind is not known nobody can tell
     plan.speed = 6;
     const Route unknown = compute (plan, boat, Sampler ());
@@ -718,6 +758,33 @@ void TestSailRoute::currentTooStrong ()
     QCOMPARE (tide.end, Route::COMPLETE);
 }
 
+//---------------------------------------------------------------------------
+// A front: the wind turns between two times, and does not drop.
+//---------------------------------------------------------------------------
+void TestSailRoute::windBetweenTwoTimes ()
+{
+    const Flow south = Flow::blowingFrom (180, 25), west = Flow::blowingFrom (270, 25);
+    const Flow half = windBetween (south, west, 0.5);
+    QVERIFY (close (half.speed (), 25, 1e-9));
+    QVERIFY (close (half.from (), 225, 1e-9));
+    for (double turn : {0.0, 30.0, 90.0, 179.0, 180.0, 181.0, 300.0})
+        for (double strong : {0.0, 5.0, 25.0}) {
+            const Flow end = Flow::blowingFrom (180 + turn, strong);
+            for (double k = 0; k <= 1.0001; k += 0.05) {
+                const Flow wind = windBetween (south, end, k);
+                QVERIFY (wind.known);
+                QVERIFY (close (wind.speed (), 25 + k*(strong - 25), 1e-6));
+            }
+            QVERIFY (close (windBetween (south, end, 0).from (), 180, 1e-6));
+            if (strong > 0)
+                QVERIFY (close (normalized180 (windBetween (south, end, 1).from () - 180 - turn),
+                                0, 1e-6));
+        }
+    QCOMPARE (windBetween (Flow::blowingFrom (0, 0), Flow::blowingFrom (0, 0), 0.5).speed (), 0.0);
+    QVERIFY (! windBetween (south, Flow (), 0.5).known);
+    QVERIFY (! windBetween (Flow (), south, 0.5).known);
+}
+
 //===========================================================================
 // See tests/data/make_sailing_grib.py
 //===========================================================================
@@ -741,11 +808,17 @@ void TestSailRoute::readsTheWindOfTheFile ()
     // between 350° and 10° there is the north; the weights are those of the time
     const Flow middle = wind (p, dateOf (0) + 1.5*HOUR);
     QVERIFY (close (normalized180 (middle.from ()), 0, 0.01));
-    QVERIFY (close (middle.speed (), 9.848*knots, 0.01));
-    const Flow third = wind (p, dateOf (3) + 3*HOUR);
-    const Flow a = wind (p, dateOf (3)), b = wind (p, dateOf (12));
-    QVERIFY (close (third.east, a.east*2/3 + b.east/3, 0.01));
-    QVERIFY (close (third.north, a.north*2/3 + b.north/3, 0.01));
+    QVERIFY (close (middle.speed (), 10*knots, 0.01));      // it turns, it does not drop
+    const Flow third = wind (p, dateOf (3) + 2*HOUR);
+    const Flow a = wind (p, dateOf (3)), b = wind (p, dateOf (9));
+    QVERIFY (close (third.speed (), a.speed ()*2/3 + b.speed ()/3, 0.01));
+    QVERIFY (close (third.from (), Flow::fromComponents (a.east*2 + b.east,
+                                                         a.north*2 + b.north).from (), 0.01));
+    // The hour 6 is not there, but 6 hours are not too many
+    const std::vector<RouteWeather::Gap> gaps = RouteWeather::windGaps (&reader);
+    QCOMPARE (gaps.size (), size_t (1));
+    QCOMPARE (gaps [0].from, dateOf (3));
+    QVERIFY (! gaps [0].isTooLong ());
     // not known before, after, outside
     QVERIFY (! wind (p, dateOf (-1)).known);
     QVERIFY (wind (p, dateOf (12)).known);
@@ -754,6 +827,48 @@ void TestSailRoute::readsTheWindOfTheFile ()
     QVERIFY (! wind ({8, 50}, dateOf (3)).known);
     // the same place one turn of the Earth away
     QVERIFY (wind ({368.3, 41.7}, dateOf (3)).known);
+}
+
+//---------------------------------------------------------------------------
+// The hour 9 was not on the server: from 3 to 12 the wind is not known.
+//---------------------------------------------------------------------------
+void TestSailRoute::aHoleIsNotFilled ()
+{
+    GribReader reader;
+    reader.openFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/sailing_hole.grb"), 100);
+    QVERIFY (reader.isOk ());
+    const std::vector<RouteWeather::Gap> gaps = RouteWeather::windGaps (&reader);
+    QCOMPARE (gaps.size (), size_t (1));
+    QCOMPARE (gaps [0].from, dateOf (3));
+    QCOMPARE (gaps [0].to, dateOf (12));
+    QCOMPARE (gaps [0].hours (), 9);
+    QVERIFY (gaps [0].isTooLong ());
+
+    const Sampler wind = RouteWeather::wind (&reader);
+    const Position p {8.3, 41.7};
+    for (double hour : {0.0, 1.5, 3.0, 12.0})
+        QVERIFY (wind (p, dateOf (0) + hour*HOUR).known);
+    for (double hour : {3.5, 9.0, 11.5})
+        QVERIFY (! wind (p, dateOf (0) + hour*HOUR).known);
+    // The current changes slowly: it is known until its last time
+    const Sampler current = RouteWeather::current (&reader);
+    QVERIFY (current (p, dateOf (4)).known);
+
+    // There the boat has the speed written, and the hours are told
+    Plan plan = headingPlan (90, 5, 12);
+    plan.from = p;
+    plan.departure = dateOf (0);
+    plan.propulsion = Plan::SAIL;
+    const Route route = compute (plan, boat, wind);
+    QVERIFY (close (route.hoursWithoutWind, 9 - 1/6.0, 0.01));
+    for (const Point &point : route.points)
+        if (! point.wind.known)
+            QVERIFY (close (point.speed, 5, 1e-9));
+
+    // Up to 6 hours between two times is what the models give
+    QVERIFY (! (RouteWeather::Gap {dateOf (0), dateOf (6)}).isTooLong ());
+    QVERIFY ((RouteWeather::Gap {dateOf (0), dateOf (7)}).isTooLong ());
+    QVERIFY (RouteWeather::windGaps (nullptr).empty ());
 }
 
 //---------------------------------------------------------------------------

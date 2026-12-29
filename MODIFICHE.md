@@ -1,5 +1,40 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.6.0
+Nella "Proiezione rotta":
+
+- **Bolina con vento forte**: la stima era troppo ottimista. Una barca da crociera di 11 m
+  guadagnava controvento 3,6 kt sia con 16 sia con 25 nodi di vento. Ora sopra i 10 nodi
+  la velocità di bolina cala per scarroccio, onde e virate: del 10 % con 16 nodi, del 25 %
+  con 25. Tra 60° e 90° dal vento la riduzione si annulla, e dal traverso alla poppa non
+  cambia nulla: non serve più abbassare la resa di tutta la rotta.
+- **Motore controvento**: "A motore" è la velocità con mare calmo. Con il vento in prua il
+  calcolo la riduce del 30 % con 25 nodi, al massimo della metà. Prima restava la stessa.
+- **Arancione dove si va a bordi**: se la barca stringe più del suo angolo migliore il
+  programma calcola già i bordi, ma tra 35° e quell'angolo (45° per "Crociera") la linea
+  era verde come se si andasse dritti. Vale anche per le strambate in poppa. Il rosso resta
+  per il vento in prua e in poppa piena.
+
+- **Buchi nella previsione**: se sul server manca un'ora, dopo il download un avviso dice
+  quanti dati mancano e tra quali orari non c'è il vento. Prima il messaggio spariva subito.
+  Dove tra un orario e il successivo passano più di 6 ore la rotta non inventa più il vento:
+  la linea è grigia e il pannello spiega perché.
+- **Vento che gira in fretta**: tra due orari l'intensità è calcolata a parte dalla
+  direzione. Prima, passando da 25 nodi da sud a 25 da ovest, a metà strada ne risultavano
+  18: il vento era sottostimato proprio al passaggio di un fronte.
+- **Terra e bordi**: "La rotta tocca terra" controlla la linea disegnata. Dove si va a bordi
+  la barca se ne allontana, e ora il pannello dice che lì il controllo non vale.
+
+Sull'esempio da Ostia alle Bocche di Bonifacio, con metà rotta controvento, l'arrivo a vela
+passa da 28 ore e mezza a 37 e mezza. I valori sono una media ragionata del mare aperto,
+non una misura: vanno corretti con le navigazioni vere. Le onde previste non sono usate.
+
+Il resto:
+
+- Pagina e README con versione, data e differenze dagli altri XyGrib. La pagina mostra anche
+  le impronte SHA-256 dei file pubblicati, che sono scritte pure nella pagina della versione.
+- Guida: "Di bolina con vento forte" e "Prossimi aggiornamenti". Immagini rifatte.
+
 ## Versione 1.5.1
 Nella "Proiezione rotta":
 
@@ -84,14 +119,15 @@ Nel pannello "Proiezione rotta":
 - **Poco vento**: sotto i 4 nodi la velocità cala in fretta e a 1 nodo è zero. Prima
   la barca andava quanto il vento anche con 1 o 2 nodi.
 - **Tanto vento**: oltre i 25 nodi la barca rallenta, soprattutto controvento (vele
-  ridotte e onde). È una correzione indicativa: le onde previste non sono usate.
-- **Resa**: 100 % è un equipaggio da regata con mare piatto e carena pulita. Parte da
+  ridotte). Di bolina rallenta già dai 10 nodi: vedi la versione 1.6.0. Sono correzioni
+  indicative: le onde previste non sono usate.
+- **Resa**: 100 % è un equipaggio da regata con la carena pulita. Parte da
   90 %; confrontandola con il proprio giornale di bordo si adatta alla barca vera.
 - **Da A a B** si sceglie la linea: ortodromica (più breve) o lossodromica (prua
   costante), con l'altra tratteggiata per confronto.
 
-Restano fuori: il tempo perso nelle virate, lo scarroccio, la deriva durante la
-bonaccia da A a B, e la ricerca della rotta con il vento migliore.
+Restano fuori: lo scarroccio nella prora, la deriva durante la bonaccia da A a B, e la
+ricerca della rotta con il vento migliore.
 
 ## Proiezione rotta
 Menu "Mare", voce "Proiezione rotta" (Ctrl+R): apre un pannello a destra della

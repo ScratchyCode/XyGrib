@@ -184,7 +184,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          {
+            cat packaging/note-di-rilascio.md
+            echo
+            echo '```'
+            sha256sum XyGrib-Windows.exe XyGrib-Ubuntu.deb
+            echo '```'
+          } > note.md
           gh release create "$GITHUB_REF_NAME" XyGrib-Windows.exe XyGrib-Ubuntu.deb \
             --title "XyGrib ${GITHUB_REF_NAME#v}" \
             --draft \
-            --notes-file packaging/note-di-rilascio.md
+            --notes-file note.md

@@ -9,3 +9,5 @@ curl -fsSL https://raw.githubusercontent.com/ScratchyCode/XyGrib/master/installa
 Le novità sono in [MODIFICHE.md](https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md).
 
 XyGrib è un aiuto per preparare la navigazione. Non sostituisce le carte nautiche ufficiali, i bollettini e gli strumenti di bordo.
+
+**Impronte SHA-256**, per controllare che il file scaricato sia identico a quello pubblicato. Si calcolano con `certutil -hashfile XyGrib-Windows.exe SHA256` su Windows e `sha256sum XyGrib-Ubuntu.deb` su Ubuntu:

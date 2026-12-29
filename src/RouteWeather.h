@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define ROUTEWEATHER_H
 
 #include <ctime>
+#include <vector>
 
 #include "SailRoute.h"
 
@@ -29,7 +30,8 @@ class GriddedReader;
 //---------------------------------------------------------------------------
 // Wind and current of the file open, whatever its model, for SailRoute: at a
 // place, and at any time between the first and the last ones that the file has
-// for them. Beyond, they are not known.
+// for them. Beyond, they are not known, and neither is the wind between two times
+// that are more than maxWindGap apart: it would be made up.
 //
 // The samplers point to the records of the reader: use them at once, the menu
 // can add and remove records.
@@ -42,6 +44,17 @@ SailRoute::Sampler current (GriddedReader *reader);
 
 // Times of the first and of the last wind. False: no wind.
 bool windPeriod (GriddedReader *reader, time_t *first, time_t *last);
+
+// Where the wind of the file has a hole, because an hour was not on the server: two
+// times farther apart than those before and after them, or than maxWindGap.
+const int maxWindGap = 6;           // hours: that of ECMWF after the sixth day
+struct Gap
+{
+    time_t from, to;                // the wind is known at these times, not between
+    int  hours () const {return int ((to - from + 1800) / 3600);}
+    bool isTooLong () const {return to - from > maxWindGap*3600 + 60;}
+};
+std::vector<Gap> windGaps (GriddedReader *reader);
 }
 
 #endif

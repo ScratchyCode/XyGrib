@@ -1644,16 +1644,16 @@ void MainWindow::slotFile_Load_GRIB ()
 //        DBG("Rect is: %f, %f,   %f, %f", x0, y0, x1, y1);
 
         // open the grib download dialog
-        QString fname = DialogLoadGRIB::getFile (networkManager, this, x0,y0,x1,y1);
+        int missing = 0;
+        QString fname = DialogLoadGRIB::getFile (networkManager, this, x0,y0,x1,y1, &missing);
 
         // Stop showing limited area model limits
         menuBar->cbModelRect->setCurrentIndex(0);
         slotModelRectChanged(0);
 
         // open the returned file
-        if (fname != "") {
-            openMeteoDataFile (fname);
-        }
+        if (fname != "")
+            openDownloadedFile (fname, missing);
     }
     else {
         QMessageBox::warning (this,
@@ -1665,10 +1665,22 @@ void MainWindow::slotFile_Load_GRIB ()
 void MainWindow::downloadForRoute (double west, double south, double east, double north,
                                    const QString& model, int days)
 {
+    int missing = 0;
     const QString fname = DialogLoadGRIB::getFileForRoute (networkManager, this,
-                                                west, south, east, north, model, days);
+                                        west, south, east, north, model, days, &missing);
     if (fname != "")
-        openMeteoDataFile (fname);
+        openDownloadedFile (fname, missing);
+}
+//---------------------------------------------
+// Tells what the server did not have: later nobody would know why it is missing.
+//---------------------------------------------
+void MainWindow::openDownloadedFile (const QString& fileName, int missing)
+{
+    openMeteoDataFile (fileName);
+    GriddedPlotter *plotter = terre->getGriddedPlotter ();
+    if (missing > 0 && plotter && plotter->isReaderOk ())
+        QMessageBox::warning (this, tr("Download a GRIB file"),
+                DialogLoadGRIB::missingDataText (missing, plotter->getReader ()));
 }
 //-----------------------------------------------
 void MainWindow::slotModelRectChanged(int sel)

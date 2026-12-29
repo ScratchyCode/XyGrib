@@ -1292,6 +1292,34 @@ La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sot
         <source>Waves and Currents</source>
         <translation>Onde e correnti</translation>
     </message>
+    <message>
+        <source>Fields or hours asked that the server did not have: %1.</source>
+        <translation>Campi o orari chiesti che il server non aveva: %1.</translation>
+    </message>
+    <message>
+        <source>The wind has no holes.</source>
+        <translation>Il vento non ha buchi.</translation>
+    </message>
+    <message>
+        <source>The wind is missing between these times:</source>
+        <translation>Il vento manca tra questi orari:</translation>
+    </message>
+    <message>
+        <source>%1 and %2</source>
+        <translation>%1 e %2</translation>
+    </message>
+    <message>
+        <source>Where they are more than %1 hours apart the projection of the route does not use the wind, and its line is grey.</source>
+        <translation>Dove sono distanti più di %1 ore la proiezione della rotta non usa il vento, e la linea è grigia.</translation>
+    </message>
+    <message>
+        <source>The wind of the file goes from %1 to %2.</source>
+        <translation>Il vento del file va da %1 a %2.</translation>
+    </message>
+    <message>
+        <source>Try again later, or choose another run with &quot;Availability&quot;.</source>
+        <translation>Riprova più tardi, oppure scegli un&apos;altra corsa con «Disponibilità».</translation>
+    </message>
 </context>
 <context>
     <name>DialogMeteotableOptions</name>
@@ -4691,10 +4719,6 @@ Procedere ?</translation>
         <translation>Una carena pesante è trattenuta dalla propria onda e supera di poco la velocità critica. Una leggera con la poppa piatta plana, e con vento fresco va molto più veloce.</translation>
     </message>
     <message>
-        <source>Of the speeds under sail. 100 % is a racing crew on a flat sea with a clean hull. Lower it if the real boat is slower.</source>
-        <translation>Delle velocità a vela. 100 % è un equipaggio da regata, con mare piatto e carena pulita. Abbassala se la barca vera è più lenta.</translation>
-    </message>
-    <message>
         <source>Efficiency:</source>
         <translation>Resa:</translation>
     </message>
@@ -4773,10 +4797,6 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>With the engine:</source>
         <translation>A motore:</translation>
-    </message>
-    <message>
-        <source>Speed with the engine, and where the file has no wind</source>
-        <translation>Velocità a motore, e dove il file non ha vento</translation>
     </message>
     <message>
         <source>Engine: not needed</source>
@@ -4949,6 +4969,26 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>Course, heading and wind: degrees from true north. TWA: degrees from the bow.</source>
         <translation>Rv, Pv e vento: gradi dal nord geografico. TWA: gradi dalla prora.</translation>
+    </message>
+    <message>
+        <source>Of the speeds under sail. 100 % is a racing crew with a clean hull. Lower it if the real boat is slower. Leeway and waves against a fresh wind are already counted.</source>
+        <translation>Delle velocità a vela. 100 % è un equipaggio da regata con la carena pulita. Abbassala se la barca vera è più lenta. Scarroccio e onde di bolina con vento fresco sono già contati.</translation>
+    </message>
+    <message>
+        <source>Speed with the engine on a flat sea, and where the file has no wind. Against a fresh wind the route uses a lower one.</source>
+        <translation>Velocità a motore con mare calmo, e dove il file non ha vento. Controvento, se il vento è fresco, il calcolo la riduce.</translation>
+    </message>
+    <message>
+        <source>With tacks or gybes: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Con bordi o strambate: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>The land is checked only on the line drawn. Where the boat tacks or gybes (%1) it leaves that line and the check is not valid: look at the nautical chart.</source>
+        <translation>La terra è controllata solo sulla linea disegnata. Dove si va a bordi o si stramba (%1) la barca se ne allontana e il controllo non vale: guarda la carta nautica.</translation>
+    </message>
+    <message>
+        <source>It has nothing between %1 and %2: with more than %3 hours from a time to the next one the wind would be made up.</source>
+        <translation>Non ha niente tra %1 e %2: con più di %3 ore da un orario all&apos;altro il vento sarebbe inventato.</translation>
     </message>
 </context>
 </TS>

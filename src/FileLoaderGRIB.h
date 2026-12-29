@@ -52,6 +52,8 @@ class FileLoaderGRIB : public QObject, FileLoader
         void getGribFile (const GribRequestParams& p);
         void stop();
         void abort();
+        // Fields or hours asked that the server did not have (HTTP 404)
+        int skipped () const {return localSkipped;}
 
     private:
         std::unique_ptr<QTemporaryFile> content;    // what was received so far

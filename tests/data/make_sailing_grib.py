@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes sailing.grb: wind and sea currents for the tests of the routes.
+"""Writes sailing.grb: wind and sea currents for the tests of the routes, and
+sailing_hole.grb: the same without the wind of the hour 9.
 
 One degree grid over 5-15 E and 38-46 N, the same wind everywhere, like the
 files of ECMWF (centre 98, currents as parameters 10-3-14 and 10-3-15):
@@ -7,12 +8,13 @@ files of ECMWF (centre 98, currents as parameters 10-3-14 and 10-3-15):
     hour 0    wind from 350 at 10 m/s   current 0.5 m/s towards the east
     hour 3    wind from  10 at 10 m/s
     hour 6                              current 1.0 m/s towards the east
+    hour 9    wind from  46 at  8 m/s
     hour 12   wind from  90 at  6 m/s
 
 The currents are not defined (bitmap) east of 12 E: land.
 
-Needs python3-eccodes and numpy. The file is kept in the repository: run this
-again only to change its contents.
+Needs python3-eccodes and numpy. The files are kept in the repository: run this
+again only to change their contents.
 """
 import os
 import eccodes as ec
@@ -52,18 +54,23 @@ def message(discipline, category, number, value, hour, surface, land=False):
     return h
 
 
-messages = []
-for hour, direction, speed in ((0, 350, 10), (3, 10, 10), (12, 90, 6)):
-    a = np.radians(direction)
-    messages += [
-        message(0, 2, 2, -speed * np.sin(a), hour, (ABOVE_GROUND, 10)),
-        message(0, 2, 3, -speed * np.cos(a), hour, (ABOVE_GROUND, 10))]
-for hour, speed in ((0, 0.5), (6, 1.0)):
-    messages += [message(10, 3, 14, speed, hour, (SURFACE, 0), land=True),
-                 message(10, 3, 15, 0.0, hour, (SURFACE, 0), land=True)]
+def write(name, winds):
+    messages = []
+    for hour, direction, speed in winds:
+        a = np.radians(direction)
+        messages += [
+            message(0, 2, 2, -speed * np.sin(a), hour, (ABOVE_GROUND, 10)),
+            message(0, 2, 3, -speed * np.cos(a), hour, (ABOVE_GROUND, 10))]
+    for hour, speed in ((0, 0.5), (6, 1.0)):
+        messages += [message(10, 3, 14, speed, hour, (SURFACE, 0), land=True),
+                     message(10, 3, 15, 0.0, hour, (SURFACE, 0), land=True)]
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    with open(out, "wb") as f:
+        for h in messages:
+            ec.codes_write(h, f)
+            ec.codes_release(h)
 
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sailing.grb")
-with open(out, "wb") as f:
-    for h in messages:
-        ec.codes_write(h, f)
-        ec.codes_release(h)
+
+winds = [(0, 350, 10), (3, 10, 10), (9, 46, 8), (12, 90, 6)]
+write("sailing.grb", winds)
+write("sailing_hole.grb", [w for w in winds if w[0] != 9])

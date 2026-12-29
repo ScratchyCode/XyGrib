@@ -152,11 +152,15 @@ void TestDownloadDialog::cropsAfterTheDownload ()
     messages.clear ();
     const QString target = dir.filePath ("eu.grb");
     Visitor user ([&] (QDialog *dialog) { answer (dialog, crop, target); });
+    int missing = -1;
     const QString file = DialogLoadGRIB::getFile (&network, nullptr, area.left (), area.top (),
-                                                  area.right (), area.bottom ());
+                                                  area.right (), area.bottom (), &missing);
     user.stop ();
 
     QCOMPARE (file, dir.filePath (opened));
+    // the grid and two hours, of all those asked
+    QCOMPARE (missing, int (network.asked.size ()) - 4);
+    QVERIFY (missing > 0);
     QCOMPARE (contents (target), expected);         // the whole file, untouched
     for (const QString &name : before)
         QCOMPARE (contents (dir.filePath (name)), QByteArray ("mine"));
@@ -176,6 +180,28 @@ void TestDownloadDialog::cropsAfterTheDownload ()
     double x0, y0, x1, y1;
     QVERIFY (reader.getZoneExtension (&x0, &y0, &x1, &y1));
     QCOMPARE (x1 - x0 < 1.5, opened != "eu.grb");
+}
+
+//-------------------------------------------------------------------------------
+void TestDownloadDialog::tellsWhatTheServerDidNotHave ()
+{
+    const auto told = [] (const char *file) {
+        GribReader reader;
+        reader.openFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/") + file, 100);
+        return DialogLoadGRIB::missingDataText (7, &reader);
+    };
+    const QString hole = told ("sailing_hole.grb");
+    QVERIFY2 (hole.contains ("did not have: 7."), qPrintable (hole));
+    QCOMPARE (hole.count (QChar (0x2022)), 1);
+    QVERIFY2 (hole.contains ("more than 6 hours apart"), qPrintable (hole));
+    // the hour 6 of the wind is missing, but the route can do without
+    const QString small = told ("sailing.grb");
+    QCOMPARE (small.count (QChar (0x2022)), 1);
+    QVERIFY2 (! small.contains ("hours apart"), qPrintable (small));
+    // no wind asked
+    const QString noWind = told ("icon2i.grb");
+    QVERIFY2 (noWind.contains ("did not have: 7."), qPrintable (noWind));
+    QCOMPARE (noWind.contains ("The wind"), false);
 }
 
 //-------------------------------------------------------------------------------

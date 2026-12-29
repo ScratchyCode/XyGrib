@@ -36,6 +36,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "DialogLoadGRIB.h"
 #include "DialogProxy.h"
 #include "GribCropper.h"
+#include "RouteWeather.h"
 #include "Util.h"
 
 DialogLoadGRIB *globalDial;
@@ -95,7 +96,7 @@ static QStringList wordsOf (const char *text)
 
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *parent,
-                        double x0, double y0, double x1, double y1)
+                        double x0, double y0, double x1, double y1, int *missing)
 {
     if (!globalDial)
     {
@@ -103,19 +104,59 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
     }
     globalDial->networkManager = netManager;
     globalDial->setZone (x0, y0, x1, y1);
-    return globalDial->run (parent);
+    const QString file = globalDial->run (parent);
+    if (missing)
+        *missing = globalDial->missingData;
+    return file;
 }
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::getFileForRoute (QNetworkAccessManager *netManager, QWidget *parent,
                         double x0, double y0, double x1, double y1,
-                        const QString &model, int days)
+                        const QString &model, int days, int *missing)
 {
     // Another window: the choices of the usual one stay as they are.
     DialogLoadGRIB dial (netManager, parent);
     dial.remembersChoices = false;
     dial.prepareForRoute (model, days);
     dial.setZone (x0, y0, x1, y1);
-    return dial.run (parent);
+    const QString file = dial.run (parent);
+    if (missing)
+        *missing = dial.missingData;
+    return file;
+}
+//-------------------------------------------------------------------------------
+// The wind is what matters most: a hole in it is told hour by hour.
+//-------------------------------------------------------------------------------
+QString DialogLoadGRIB::missingDataText (int missing, GriddedReader *reader)
+{
+    QString text = tr("Fields or hours asked that the server did not have: %1.").arg (missing);
+    time_t first = 0, last = 0;
+    if (RouteWeather::windPeriod (reader, &first, &last)) {
+        const std::vector<RouteWeather::Gap> gaps = RouteWeather::windGaps (reader);
+        if (gaps.empty ())
+            text += "\n\n" + tr("The wind has no holes.");
+        else {
+            const size_t MAX_LINES = 5;
+            bool tooLong = false;
+            text += "\n\n" + tr("The wind is missing between these times:");
+            for (size_t i = 0; i < gaps.size (); i++) {
+                tooLong = tooLong || gaps [i].isTooLong ();
+                if (i < MAX_LINES)
+                    text += "\n\u2022 " + tr("%1 and %2")
+                                    .arg (Util::formatDateTimeShort (gaps [i].from),
+                                          Util::formatDateTimeShort (gaps [i].to));
+            }
+            if (gaps.size () > MAX_LINES)
+                text += "\n\u2022 ...";
+            if (tooLong)
+                text += "\n" + tr("Where they are more than %1 hours apart the projection of the "
+                                  "route does not use the wind, and its line is grey.")
+                                    .arg (RouteWeather::maxWindGap);
+        }
+        text += "\n" + tr("The wind of the file goes from %1 to %2.").arg (Util::formatDateTimeShort (first),
+                                                  Util::formatDateTimeShort (last));
+    }
+    return text + "\n\n" + tr("Try again later, or choose another run with \"Availability\".");
 }
 //-------------------------------------------------------------------------------
 // Only what a route needs, because the servers can be slow: the wind and the
@@ -139,6 +180,7 @@ void DialogLoadGRIB::prepareForRoute (const QString &model, int days)
 QString DialogLoadGRIB::run (QWidget *parent)
 {
     savedFileName = "";     // of the previous download
+    missingData = 0;
     exec ();
     if (remembersChoices)
         saveParametersSettings ();
@@ -178,6 +220,7 @@ DialogLoadGRIB::DialogLoadGRIB (QNetworkAccessManager *netManager, QWidget *pare
     loadgrib = nullptr;
     networkManager = netManager;
     savedFileName = "";
+    missingData = 0;
     wholeDomain = false;
     setWindowTitle(tr("Download - GRIB"));
     loadInProgress = false;
@@ -348,6 +391,7 @@ void DialogLoadGRIB::slotGribDataReceived (QString receivedFile, QString fileNam
     Util::setSetting("gribFilePath", QFileInfo (target).absolutePath() );
     endDownload ();
     savedFileName = target;
+    missingData = loadgrib ? loadgrib->skipped () : 0;
     accept();
 }
 

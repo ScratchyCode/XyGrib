@@ -25,11 +25,15 @@
     <a href="guida.html">Guida</a>
     <a href="https://github.com/ScratchyCode/XyGrib">Codice sorgente</a>
   </div>
-  <p class="nota">Windows 10 e 11 a 64 bit. Un solo file, niente da installare.</p>
+  <p class="nota"><strong id="versione">Versione 1.6.0 del 29 dicembre 2026</strong>
+  (<a href="https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md">novità</a>).
+  Windows 10 e 11 a 64 bit: un solo file, niente da installare.</p>
+  <p class="nota">Rispetto agli altri XyGrib aggiunge la rotta proiettata sul vento previsto, le correnti marine, i
+  fondali, l'avviso se la rotta tocca terra e la guida in italiano.</p>
   <figure>
     <img src="immagini/rotta-tirreno.jpg" width="1047" height="916" alt="Piogge, isobare e vento sul Tirreno con la rotta da Ostia alle Bocche di Bonifacio, i waypoint con gli orari e il pannello con i dati della barca">
-    <figcaption>Da Ostia alle Bocche di Bonifacio con ICON-EU: in verde i tratti a vela, in rosso quelli con
-    il vento in prua o in poppa piena; quelli a motore, che qui non serve, sono viola. La mappa mostra pioggia,
+    <figcaption>Da Ostia alle Bocche di Bonifacio con ICON-EU: in verde i tratti a vela, in arancione
+    quelli a bordi, in rosso il vento in prua o in poppa piena, in viola il motore. La mappa mostra pioggia,
     isobare e vento all'ora della partenza; «Vento incontrato», nel pannello, è quello che la barca trova strada
     facendo.</figcaption>
   </figure>
@@ -68,6 +72,18 @@
   </div>
   <p>Se preferisci il pacchetto, scarica
   <a href="https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Ubuntu.deb">XyGrib-Ubuntu.deb</a>.</p>
+  <h3 id="impronte">Controllare il file scaricato</h3>
+  <p>I file non sono firmati. La loro impronta SHA-256 dice se quello che hai è identico a quello pubblicato:
+  se anche un solo carattere è diverso, cancellalo e scaricalo di nuovo.</p>
+  <dl id="elenco-impronte" hidden>
+    <dt>XyGrib-Windows.exe</dt><dd><code data-file="XyGrib-Windows.exe"></code></dd>
+    <dt>XyGrib-Ubuntu.deb</dt><dd><code data-file="XyGrib-Ubuntu.deb"></code></dd>
+  </dl>
+  <p>Le impronte sono anche nella <a href="https://github.com/ScratchyCode/XyGrib/releases/latest">pagina della
+  versione</a> su GitHub. Per calcolare quella del tuo file, apri un terminale nella cartella dove l'hai salvato e
+  scrivi, su Windows e su Ubuntu:</p>
+  <pre>certutil -hashfile XyGrib-Windows.exe SHA256
+sha256sum XyGrib-Ubuntu.deb</pre>
 </section>
 
 <section>
@@ -92,8 +108,8 @@
     <ul>
       <li>Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti di bordo.</li>
       <li>I fondali sono indicativi: non usarli sotto costa, vicino agli scogli o in acque basse.</li>
-      <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca, e non considera le onde.</li>
-      <li>La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma non vede scogli, secche e isole piccole, e non cerca il percorso migliore.</li>
+      <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca. Di bolina con vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste non sono usate.</li>
+      <li>La rotta è una linea tra due punti: il programma avvisa se tocca terra, ma non vede scogli, secche e isole piccole, non controlla i bordi e non cerca il percorso migliore.</li>
       <li>Una previsione resta una previsione: più è lontana nel tempo, meno è affidabile.</li>
     </ul>
   </div>
@@ -101,9 +117,12 @@
 
 <section>
   <h2>Provalo e raccontaci com'è andata</h2>
+  <p>È uno strumento teorico: conta l'esperienza in mare. Rifai la rotta con ogni previsione nuova, partendo da dove
+  sei, e guarda quanto la stima somiglia a quello che fa la tua barca.</p>
   <p>Il confronto più utile è quello con una navigazione vera: che velocità stimava il programma e che
   velocità hai fatto, con quale vento e quale barca. Scrivilo nelle
-  <a href="https://github.com/ScratchyCode/XyGrib/issues/new/choose">segnalazioni su GitHub</a>, insieme ai problemi che trovi.</p>
+  <a href="https://github.com/ScratchyCode/XyGrib/issues/new/choose">segnalazioni su GitHub</a>, insieme ai problemi che trovi.
+  Cosa cambierà è scritto nei <a href="guida.html#prossimi">prossimi aggiornamenti</a>.</p>
 </section>
 
 </main>
@@ -127,6 +146,27 @@ document.getElementById ("copia").addEventListener ("click", async function () {
     }
     setTimeout (() => { this.textContent = "Copia"; }, 2500);
 });
+// Versione, data e impronte dei file pubblicati adesso. Se GitHub non risponde
+// resta quello che è scritto nella pagina, con il link alla versione.
+(async function () {
+    try {
+        const risposta = await fetch ("https://api.github.com/repos/ScratchyCode/XyGrib/releases/latest");
+        if (! risposta.ok)
+            return;
+        const versione = await risposta.json ();
+        const giorno = new Date (versione.published_at).toLocaleDateString ("it-IT",
+                                    { day: "numeric", month: "long", year: "numeric" });
+        document.getElementById ("versione").textContent =
+                "Versione " + versione.tag_name.replace (/^v/, "") + " del " + giorno;
+        const caselle = [...document.querySelectorAll ("code[data-file]")];
+        for (const casella of caselle) {
+            const file = versione.assets.find (a => a.name === casella.dataset.file);
+            const impronta = /^sha256:([0-9a-f]{64})$/.exec (file && file.digest || "");
+            casella.textContent = impronta ? impronta [1] : "";
+        }
+        document.getElementById ("elenco-impronte").hidden = ! caselle.every (c => c.textContent);
+    } catch (e) {}
+}) ();
 </script>
 </body>
 </html>

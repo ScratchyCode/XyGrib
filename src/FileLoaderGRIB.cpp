@@ -521,10 +521,6 @@ void FileLoaderGRIB::fetchNextLocalUrl ()
             downloadError = true;
             return;
         }
-        if (localSkipped > 0) {
-            emit signalGribSendMessage (
-                    tr("Skipped %1 unavailable field(s).").arg (localSkipped));
-        }
         emit signalGribSendMessage (tr("Finish")
                 + QString (" %1 kb").arg (size / 1024.0, 0, 'f', 1));
         emit signalGribDataReceived (content->fileName (), localSuggested);

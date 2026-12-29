@@ -2,6 +2,23 @@
 
 In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.6.0
+- Route projection:
+  - The arrival was too optimistic against a fresh wind. Above 10 kt the speed close
+    hauled is lower, for leeway, waves and tacks: by 25 % at 25 kt, nothing from the beam
+    to the stern. With the engine too, that is slower against the wind.
+  - Orange where the boat could go straight but the speed is that of tacking or gybing:
+    until now it was green. Red is still for the wind ahead or right behind.
+  - Two times of the forecast more than 6 hours apart are not joined any more: there the
+    wind is not known, and the line is grey.
+  - Between two times the strength of the wind is interpolated apart from its direction:
+    when a front made it turn, it was too low.
+  - The panel tells that the check of the land is not valid where the boat tacks or gybes.
+- After a download a message tells what the server did not have, and between which times
+  the wind is missing.
+- The page and the notes of each release have the SHA-256 of the files. The guide has a
+  chapter on sailing against a strong wind, and one on the next updates.
+
 Changes in version 1.5.1
 - Route projection: the suggestions to head up, bear away, tack or gybe are gone.
   The panel tells the VMG and, when the boat points too high or sails too low, the

@@ -155,6 +155,20 @@ Flow windOverWater (const Flow &wind, const Flow &current)
     return Flow::fromComponents (wind.east - current.east, wind.north - current.north);
 }
 
+Flow windBetween (const Flow &first, const Flow &second, double k)
+{
+    if (! first.known || ! second.known)
+        return Flow ();
+    Flow wind = Flow::fromComponents (first.east  + k*(second.east  - first.east),
+                                      first.north + k*(second.north - first.north));
+    const double strength = first.speed () + k*(second.speed () - first.speed ());
+    // Opposite winds: halfway there is no direction, the nearest one is good
+    if (wind.speed () < 0.01 * strength)
+        wind = k < 0.5 ? first : second;
+    const double scale = wind.speed () > 0 ? strength / wind.speed () : 0;
+    return Flow::fromComponents (wind.east * scale, wind.north * scale);
+}
+
 //===========================================================================
 // Boat
 //===========================================================================
@@ -224,8 +238,8 @@ double BoatModel::progress (double twa, double tws, bool *zigzag) const
 // Speeds as shares of 2.43 x square root of the LWL: written like that, the
 // polars of boats of different lengths and of the same kind are nearly one.
 // These are the rounded means of polars published for racing (calculated for a
-// flat sea, a clean hull and a crew that makes no mistakes), hence the
-// efficiency. They begin at 4 kt of wind: below, the boat slows down quickly.
+// clean hull and a crew that makes no mistakes), hence the efficiency. They
+// begin at 4 kt of wind: below, the boat slows down quickly.
 //---------------------------------------------------------------------------
 namespace {
 
@@ -302,6 +316,14 @@ double between (double first, double last, double value)
 } // namespace
 
 //---------------------------------------------------------------------------
+double upwindShare (double twa, double tws, bool engine)
+{
+    const double lost = engine ? 0.5  * between (10, 35, tws)       // 30 % at 25 kt
+                               : 0.25 * between (10, 25, tws);
+    return 1 - lost * (1 - between (60, 90, twa));
+}
+
+//---------------------------------------------------------------------------
 RoughBoat::RoughBoat (double waterlineLength, HullProfile profile, double efficiency)
     : profile (profile),
       // (the curves of the planing hull have their own speeds)
@@ -319,9 +341,10 @@ double RoughBoat::speed (double twa, double tws) const
         curveAngle -= 5 * between (75, 60, twa);
         factor *= 1 - 0.1 * between (90, 135, twa);
     }
-    // Reefed sails and waves: they stop a boat more when it goes against them.
+    // Reefed sails: they slow down a boat more when it goes against the wind.
     const double lossPerKnot = 0.02 - 0.01 * between (60, 120, twa);
     factor *= std::max (0.6, 1 - lossPerKnot * std::max (0.0, tws - 25));
+    factor *= upwindShare (twa, tws);
     return scale * factor * (profile == HULL_PLANING
                                 ? planingCurves.at (curveAngle, tws)
                                 : displacementCurves.at (curveAngle, tws));
@@ -426,12 +449,12 @@ void Calculation::setSpeeds (Point &p, double heading) const
         if (plan.propulsion == Plan::CONSTANT_SPEED)
             return;
         const double sailing = boat.progress (p.twa, tws, &p.zigzag);
+        const double motoring = plan.speed * upwindShare (p.twa, tws, true);
         p.engine = plan.propulsion == Plan::SAIL_AND_ENGINE
-                    && sailing < std::min (plan.engineBelow, plan.speed);
+                    && sailing < std::min (plan.engineBelow, motoring);
         if (p.engine)
             p.zigzag = false;
-        else
-            p.speed = sailing;
+        p.speed = p.engine ? motoring : sailing;
     }
 }
 

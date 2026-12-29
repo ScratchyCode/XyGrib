@@ -384,7 +384,10 @@ Five pieces, so that each can change alone:
   there**, as another `BoatModel` beside `RoughBoat`; `RoutePanel::updateRoute()` chooses it.
 - `RouteWeather` — the samplers made from the file open, for every way a file can have the
   wind (components or speed and direction, 10 m or another level). The interpolation in
-  time is on the components, never on degrees: between 350° and 10° there is north.
+  time is never on degrees: between 350° and 10° there is north. For the wind the direction
+  comes from the components and the strength is interpolated apart (`windBetween`), or it
+  would drop when a front turns it; for the current only the components, because it does
+  stop when it turns.
 - `LandMap` — where a route crosses the land, from the coastlines `gshhs_*.rim` (the
   detailed ones if installed). A place is on land when the coastlines around it are odd;
   along the route it changes at every coastline crossed. Only the pieces of coast of the
@@ -394,7 +397,9 @@ Five pieces, so that each can change alone:
 - `RoutePanel` — the dock. The route is on the map only while the panel is open.
 
 Rules to keep:
-- Beyond the times of the file the wind is **not known**: never keep the last one.
+- Beyond the times of the file the wind is **not known**: never keep the last one. The same
+  between two times more than `RouteWeather::maxWindGap` apart (an hour missing on the
+  server, HTTP 404): never join them. The download tells it with `missingDataText()`.
 - The samplers point to the records of the reader. `Terrain::meteoDataClosing` comes before
   a file is deleted; the panel forgets the plotter then.
 - `RoughBoat` has two tables, as shares of 2.43 x √LWL: displacement hulls (the first three
@@ -402,18 +407,25 @@ Rules to keep:
   polars published by the ORC; the test `roughBoatIsLikeTheRealOnes` compares them with
   two real boats. Those polars begin at 4 kt of wind: what is below, and the loss above
   25 kt, are assumptions.
-- `Plan::speed` is the constant speed, that of the engine, and that where the wind is not
-  known: the panel changes its label. An engine speed is never lower than that of the
+- `upwindShare` is what a polar does not tell: against more than 10 kt of wind it takes off
+  a part of the speed for leeway, waves and tacks, and with the engine for waves and windage.
+  Nothing from the beam to the stern. The amounts are assumptions, to be corrected with
+  logs of real boats (`docs/guida.html#bolina` has a table of them: change them together).
+  The efficiency is for the boat and its crew, not for the sea. Leeway is not in the heading.
+- `Plan::speed` is the constant speed, that of the engine on a flat sea, and that where the
+  wind is not known: the panel changes its label. An engine speed is never lower than that of the
   sails, and its hours are counted only where the wind is known.
 - `Point::wind` is the wind of the forecast, over the ground. The boat is given
   `Point::windOnWater`, that is wind minus current: angle, speed and VMG come from
   that one. Show the first one, that is the one on the map, and say when they differ.
-- Colours (`RouteLayer::colorOf`, used by the panel too): green under sail, violet engine,
-  red head to wind or dead run, dashed grey without a forecast, yellow and black on land.
+- Colours (`RouteLayer::colorOf`, used by the panel too): green under sail, orange
+  where the speed is that of tacking or gybing, red head to wind or dead run (whatever the
+  speed), violet engine, dashed grey without a forecast, yellow and black on land.
   They are also colours of the wind: the white and dark borders of the line are needed.
   Change them together with `docs/`.
 - The warning of the land ignores the first mile, and the last one before a destination
-  (`LandMap::harbourMiles`). It knows no rocks or small islands: never call a route safe.
+  (`LandMap::harbourMiles`). It knows no rocks or small islands, and it looks only at the
+  line drawn, not at the tacks: never call a route safe.
 - Directions (course, heading, wind, tacks) are in degrees from true north, never "right" or
   "left". Only the TWA is from the bow, and the panel says so.
 - The best VMG (`betterVmg`) comes from the boat model, and is shown only when the boat

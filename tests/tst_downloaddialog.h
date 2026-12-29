@@ -15,6 +15,7 @@ class TestDownloadDialog : public QObject
         void initTestCase ();
         void cropsAfterTheDownload_data ();
         void cropsAfterTheDownload ();
+        void tellsWhatTheServerDidNotHave ();
         void boxIsForServersThatCantCrop_data ();
         void boxIsForServersThatCantCrop ();
         void windowKeepsItsSize ();
