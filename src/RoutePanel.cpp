@@ -23,16 +23,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTimeEdit>
-#include <QEvent>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QKeyEvent>
 #include <QLabel>
 #include <QLocale>
+#include <QMenu>
 #include <QPushButton>
-#include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QSplitter>
@@ -45,11 +43,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "AngleSpinBox.h"
 #include "GriddedPlotter.h"
 #include "GriddedReader.h"
+#include "PanelTools.h"
 #include "Projection.h"
 #include "RouteWeather.h"
 #include "ShallowIsobaths.h"
 #include "Util.h"
 
+using namespace PanelTools;
 using SailRoute::Plan;
 using SailRoute::Point;
 using SailRoute::Route;
@@ -58,39 +58,6 @@ namespace {
 
 const int HOUR = 3600;
 
-//---------------------------------------------------------------------------
-// Difference between the time zone of the program (menu Options, Units) and
-// UTC, in seconds.
-//---------------------------------------------------------------------------
-qint64 zoneOffset (qint64 date)
-{
-    const QDateTime t = Util::applyTimeZone (time_t (date));
-    return QDateTime (t.date (), t.time (), Qt::UTC).toSecsSinceEpoch () - date;
-}
-
-//---------------------------------------------------------------------------
-QString angleText (double degrees)          // 007°
-{
-    return QString ("%1°").arg (int (std::lround (degrees)) % 360, 3, 10, QChar ('0'));
-}
-QString positionText (const SailRoute::Position &p)
-{
-    return AngleSpinBox::format (p.lat, AngleSpinBox::LATITUDE) + " "
-         + AngleSpinBox::format (SailRoute::normalized180 (p.lon), AngleSpinBox::LONGITUDE);
-}
-QString number (double value, int decimals = 1)
-{
-    return QLocale ().toString (value, 'f', decimals);
-}
-QString durationText (double hours)         // 1 h 05 min
-{
-    const int minutes = int (std::lround (hours * 60));
-    if (minutes < 60)
-        return QString ("%1 min").arg (minutes);
-    if (minutes % 60 == 0)
-        return QString ("%1 h").arg (minutes / 60);
-    return QString ("%1 h %2 min").arg (minutes / 60).arg (minutes % 60, 2, 10, QChar ('0'));
-}
 QString shortDuration (double hours)        // +3h, +3h05
 {
     const int minutes = int (std::lround (hours * 60));
@@ -98,10 +65,6 @@ QString shortDuration (double hours)        // +3h, +3h05
     if (minutes % 60)
         s += QString ("%1").arg (minutes % 60, 2, 10, QChar ('0'));
     return s;
-}
-QString dayAndTime (const QDateTime &t)
-{
-    return QLocale ().toString (t, "ddd d MMM hh:mm");
 }
 qint64 toTheMinute (double time)
 {
@@ -130,54 +93,6 @@ QString pointOfSailName (SailRoute::PointOfSail sail)
     }
 }
 
-QHBoxLayout *row (std::initializer_list<QWidget *> widgets)
-{
-    auto *lay = new QHBoxLayout;
-    lay->setContentsMargins (0, 0, 0, 0);
-    lay->setSpacing (4);
-    for (QWidget *w : widgets)
-        lay->addWidget (w);
-    return lay;
-}
-
-QFormLayout *formLayout (QWidget *parent)
-{
-    auto *form = new QFormLayout (parent);
-    form->setContentsMargins (6, 4, 6, 4);
-    form->setVerticalSpacing (4);
-    form->setHorizontalSpacing (6);
-    form->setFieldGrowthPolicy (QFormLayout::AllNonFixedFieldsGrow);
-    return form;
-}
-
-QLabel *wrappedLabel (const QString &text = QString ())
-{
-    auto *label = new QLabel (text);
-    label->setWordWrap (true);
-    label->setTextInteractionFlags (Qt::TextSelectableByMouse);
-    return label;
-}
-
-QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets)
-{
-    auto *contents = new QWidget;
-    auto *lay = new QVBoxLayout (contents);
-    lay->setContentsMargins (4, 4, 4, 4);
-    lay->setSpacing (6);
-    for (QWidget *w : widgets)
-        lay->addWidget (w);
-    lay->addStretch (1);
-    auto *area = new QScrollArea;
-    area->setFrameShape (QFrame::NoFrame);
-    area->setHorizontalScrollBarPolicy (Qt::ScrollBarAlwaysOff);
-    area->setWidgetResizable (true);
-    area->setWidget (contents);
-    contents->setAutoFillBackground (false);        // that of the panel
-    area->setMinimumWidth (contents->minimumSizeHint ().width ()
-                           + area->verticalScrollBar ()->sizeHint ().width ());
-    return area;
-}
-
 void connectSwitch (QCheckBox *box, QAction *action)
 {
     box->setChecked (action->isChecked ());
@@ -201,24 +116,25 @@ RoutePanel::RoutePanel (QWidget *parent)
     // The results stay in view while the fields above them scroll.
     auto *splitter = new QSplitter (Qt::Vertical);
     splitter->setChildrenCollapsible (false);
-    splitter->addWidget (scrollArea ({createBoatBox (), createRouteBox (), createDepthBox ()}));
+    splitter->addWidget (scrollArea ({createBoatBox (), createRouteBox (), createLimitsBox (),
+                                      createDepthBox ()}));
     splitter->addWidget (scrollArea ({createResultBox ()}));
     splitter->setStretchFactor (0, 3);
     splitter->setStretchFactor (1, 2);
     setWidget (splitter);
 
-    // See eventFilter()
-    for (QWidget *w : splitter->findChildren<QWidget *> ())
-        if (qobject_cast<QAbstractSpinBox *> (w) || qobject_cast<QComboBox *> (w)) {
-            w->setFocusPolicy (Qt::StrongFocus);
-            w->installEventFilter (this);
-        }
+    FieldKeys::install (splitter);
 
     timerUpdate.setSingleShot (true);
     timerUpdate.setInterval (0);
     connect (&timerUpdate, &QTimer::timeout, this, &RoutePanel::updateRoute);
+    timerTime.setSingleShot (true);
+    timerTime.setInterval (250);
+    connect (&timerTime, &QTimer::timeout, this, &RoutePanel::askTime);
     connect (toggleViewAction (), &QAction::toggled, this, [this] (bool shown) {
         if (! shown) {
+            grip.reset ();
+            timerTime.stop ();
             stopPicking ();
             saveSettings ();
         }
@@ -356,6 +272,20 @@ QGroupBox *RoutePanel::createRouteBox ()
     chkOtherPath->setToolTip (tr ("Dashed, to compare the great circle and the rhumb line"));
     fields->addRow (cbPath);
     fields->addRow (chkOtherPath);
+    fields->addRow (wrappedLabel ("<i>" + tr ("To go around bad weather drag the line on the map: it "
+                    "gets a waypoint there. The waypoints can be moved, and removed with the right "
+                    "button.") + "</i>"));
+    btUndo = new QPushButton (tr ("Undo"));
+    btUndo->setToolTip (tr ("Undo the last change of the waypoints"));
+    btDirect = new QPushButton (tr ("Direct route"));
+    btDirect->setToolTip (tr ("Remove all the waypoints moved"));
+    fields->addRow (row ({btUndo, btDirect}));
+    chkMapTime = new QCheckBox (tr ("Weather of when the boat gets there"));
+    chkMapTime->setToolTip (tr ("When a waypoint is moved or clicked, the map goes to the time the boat "
+                                "is there: the low is shown where it will be then"));
+    fields->addRow (chkMapTime);
+    connect (btUndo, &QPushButton::clicked, this, &RoutePanel::undo);
+    connect (btDirect, &QPushButton::clicked, this, [this] {changeVia ({});});
     modeFields = new QStackedWidget;
     modeFields->addWidget (byHeading);
     modeFields->addWidget (toDestination);
@@ -459,6 +389,31 @@ QGroupBox *RoutePanel::createRouteBox ()
 }
 
 //---------------------------------------------------------------------------
+QGroupBox *RoutePanel::createLimitsBox ()
+{
+    auto *box = new QGroupBox (tr ("Weather limits"));
+    QFormLayout *form = formLayout (box);
+    const auto newBox = [this] (double highest, double step, int decimals, const QString &unit) {
+        auto *sb = new QDoubleSpinBox;
+        sb->setRange (0, highest);
+        sb->setDecimals (decimals);
+        sb->setSingleStep (step);
+        sb->setSuffix (" " + unit);
+        sb->setSpecialValueText (tr ("none"));
+        sb->setToolTip (tr ("Where the boat would meet more than this, the route has a red band"));
+        connect (sb, &QDoubleSpinBox::valueChanged, this, &RoutePanel::changed);
+        return sb;
+    };
+    sbMaxWind = newBox (100, 1, 0, "kt");
+    sbMaxWind->setObjectName ("maxWind");
+    sbMaxWaves = newBox (20, 0.5, 1, "m");
+    sbMaxWaves->setObjectName ("maxWaves");
+    form->addRow (tr ("Highest wind:"), sbMaxWind);
+    form->addRow (tr ("Highest waves:"), sbMaxWaves);
+    return box;
+}
+
+//---------------------------------------------------------------------------
 QGroupBox *RoutePanel::createResultBox ()
 {
     auto *box = new QGroupBox (tr ("Result"));
@@ -549,11 +504,25 @@ void RoutePanel::readSettings ()
     hasTo = setting ("hasDestination", false).toBool ();
     sbToLon->setValue (setting ("destinationLon", 0).toDouble ());
     sbToLat->setValue (setting ("destinationLat", 0).toDouble ());
+    chkMapTime->setChecked (setting ("mapFollows", true).toBool ());
+    sbMaxWind->setValue (setting ("maxWind", 30).toDouble ());
+    sbMaxWaves->setValue (setting ("maxWaves", 4).toDouble ());
+    for (const QString &place : setting ("via", "").toString ().split (';', Qt::SkipEmptyParts)) {
+        const QStringList angles = place.split (' ');
+        bool okLon = false, okLat = false;
+        const double lon = angles.value (0).toDouble (&okLon);
+        const double lat = angles.value (1).toDouble (&okLat);
+        if (okLon && okLat && std::fabs (lon) <= 180 && std::fabs (lat) < 90)
+            via.push_back ({lon, lat});
+    }
     settingValues = false;
 }
 //---------------------------------------------------------------------------
 void RoutePanel::saveSettings () const
 {
+    QStringList places;
+    for (const SailRoute::Position &p : via)
+        places << QString::number (p.lon, 'f', 6) + " " + QString::number (p.lat, 'f', 6);
     const QHash<QString, QVariant> settings {
         { "route_boatLength", sbLength->value () },
         { "route_boatLengthIsWaterline", cbLength->currentIndex () == 1 },
@@ -576,32 +545,12 @@ void RoutePanel::saveSettings () const
         { "route_departureLat", sbFromLat->value () },
         { "route_hasDestination", hasTo },
         { "route_destinationLon", sbToLon->value () },
-        { "route_destinationLat", sbToLat->value () } };
+        { "route_destinationLat", sbToLat->value () },
+        { "route_via", places.join (';') },
+        { "route_mapFollows", chkMapTime->isChecked () },
+        { "route_maxWind", sbMaxWind->value () },
+        { "route_maxWaves", sbMaxWaves->value () } };
     Util::setSettings (settings);
-}
-
-//---------------------------------------------------------------------------
-// The menus have shortcuts without Ctrl (the arrows move the map): in a field,
-// those keys are for the field. And the wheel scrolls the panel, it does not
-// change the values that happen to be under the mouse.
-//---------------------------------------------------------------------------
-bool RoutePanel::eventFilter (QObject *object, QEvent *event)
-{
-    if (event->type () == QEvent::ShortcutOverride) {
-        const auto *key = static_cast<QKeyEvent *> (event);
-        if (! (key->modifiers () & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
-            event->accept ();
-            return true;
-        }
-    }
-    else if (event->type () == QEvent::Wheel) {
-        const auto *w = qobject_cast<QWidget *> (object);
-        if (w && ! w->hasFocus ()) {
-            event->ignore ();
-            return true;
-        }
-    }
-    return QDockWidget::eventFilter (object, event);
 }
 
 //===========================================================================
@@ -657,6 +606,13 @@ void RoutePanel::pointPicked (double lon, double lat)
     const bool isDeparture = btPickFrom->isChecked ();
     if (! isDeparture && ! btPickTo->isChecked ())
         return;
+    // Far from the old one it is another route: the old waypoints would be anywhere.
+    // (Undo takes them back)
+    const AngleSpinBox *oldLon = isDeparture ? sbFromLon : sbToLon;
+    const AngleSpinBox *oldLat = isDeparture ? sbFromLat : sbToLat;
+    if (! via.empty () && SailRoute::greatCircleDistance ({oldLon->value (), oldLat->value ()},
+                                                          {lon, lat}) > 0.1 * route.miles)
+        changeVia ({});
     settingValues = true;
     (isDeparture ? sbFromLat : sbToLat)->setValue (lat);
     (isDeparture ? sbFromLon : sbToLon)->setValue (SailRoute::normalized180 (lon));
@@ -679,7 +635,121 @@ void RoutePanel::clearRoute ()
 {
     stopPicking ();
     hasFrom = hasTo = false;
+    via.clear ();
+    undoList.clear ();
+    grip.reset ();
     changed ();
+}
+
+//===========================================================================
+// Waypoints moved on the map
+//===========================================================================
+void RoutePanel::changeVia (const std::vector<SailRoute::Position> &places)
+{
+    const size_t MAX_UNDO = 100;
+    undoList.push_back (via);
+    if (undoList.size () > MAX_UNDO)
+        undoList.erase (undoList.begin ());
+    via = places;
+    changed ();
+}
+void RoutePanel::undo ()
+{
+    if (undoList.empty () || grip)
+        return;
+    via = undoList.back ();
+    undoList.pop_back ();
+    changed ();
+}
+
+//---------------------------------------------------------------------------
+bool RoutePanel::isHandle (const Projection *proj, const QPointF &mouse) const
+{
+    return mode () == Plan::TO_DESTINATION && layer.gripNear (proj, mouse);
+}
+bool RoutePanel::grab (const Projection *proj, const QPointF &mouse)
+{
+    grip = mode () == Plan::TO_DESTINATION ? layer.gripNear (proj, mouse) : std::nullopt;
+    gripMoved = false;
+    return bool (grip);
+}
+void RoutePanel::dragTo (const Projection *proj, const QPointF &mouse)
+{
+    if (! grip)                     // the route is not there any more
+        return;
+    if (! gripMoved) {
+        std::vector<SailRoute::Position> places = via;
+        if (grip->isNew)
+            places.insert (places.begin () + std::min (grip->index, places.size ()), grip->position);
+        changeVia (places);
+        gripMoved = true;
+    }
+    if (grip->index >= via.size ())
+        return;
+    double lon = 0, lat = 0;
+    proj->screen2map (int (std::lround (mouse.x ())), int (std::lround (mouse.y ())), &lon, &lat);
+    via [grip->index] = { SailRoute::normalized180 (lon), std::clamp (lat, -89.0, 89.0) };
+    timerTime.start ();
+    changed ();
+}
+void RoutePanel::drop (bool moved)
+{
+    if (! grip)
+        return;
+    if (moved || ! grip->isNew)
+        askTime ();
+    timerTime.stop ();
+    grip.reset ();
+    emit dragged (QString ());
+    changed ();                     // now the shoals too
+}
+
+//---------------------------------------------------------------------------
+const Point *RoutePanel::pointHeld () const
+{
+    if (grip)
+        for (const Point &p : route.track)
+            if (p.via == int (grip->index))
+                return &p;
+    return nullptr;
+}
+void RoutePanel::askTime ()
+{
+    if (! chkMapTime->isChecked ())
+        return;
+    if (timerUpdate.isActive ())
+        updateRoute ();
+    if (const Point *p = pointHeld ())
+        emit timeAsked (p->time);
+}
+
+//---------------------------------------------------------------------------
+bool RoutePanel::fillMenu (QMenu *menu, const Projection *proj, const QPointF &mouse)
+{
+    if (mode () != Plan::TO_DESTINATION)
+        return false;
+    const auto here = layer.gripNear (proj, mouse);
+    if (! here)
+        return false;
+    if (here->isNew)
+        menu->addAction (tr ("Add a waypoint here"), this, [this, here] {
+            std::vector<SailRoute::Position> places = via;
+            places.insert (places.begin () + std::min (here->index, places.size ()),
+                    { SailRoute::normalized180 (here->position.lon), here->position.lat });
+            changeVia (places);
+        });
+    else
+        menu->addAction (tr ("Remove this waypoint"), this, [this, here] {
+            std::vector<SailRoute::Position> places = via;
+            if (here->index < places.size ())
+                places.erase (places.begin () + here->index);
+            changeVia (places);
+        });
+    menu->addAction (tr ("Undo the last change of the waypoints"), this, &RoutePanel::undo)
+            ->setEnabled (! undoList.empty ());
+    menu->addAction (tr ("Direct route"), this, [this] {changeVia ({});})
+            ->setEnabled (! via.empty ());
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -710,6 +780,45 @@ SailRoute::RoughBoat RoutePanel::boat () const
 }
 
 //---------------------------------------------------------------------------
+std::optional<SailRoute::Position> RoutePanel::destination () const
+{
+    if (! hasTo || mode () != Plan::TO_DESTINATION)
+        return std::nullopt;
+    return SailRoute::Position { sbToLon->value (), sbToLat->value () };
+}
+std::optional<SailRoute::Position> RoutePanel::nextPlace (const SailRoute::Position &boat) const
+{
+    const auto end = destination ();
+    if (! end || via.empty ())
+        return end;
+    const auto ahead = SailRoute::stillAhead (route, via, boat);
+    return ahead.empty () ? end : ahead.front ();
+}
+SailRoute::RoughBoat RoutePanel::boatAtItsBest () const
+{
+    return SailRoute::RoughBoat (waterlineLength (), hull (), 1);
+}
+int RoutePanel::efficiency () const
+{
+    return sbEfficiency->value ();
+}
+void RoutePanel::startFrom (const SailRoute::Position &place, qint64 time)
+{
+    const auto ahead = SailRoute::stillAhead (route, via, place);
+    if (ahead.size () != via.size ())
+        changeVia (ahead);
+    settingValues = true;
+    sbFromLat->setValue (place.lat);
+    sbFromLon->setValue (SailRoute::normalized180 (place.lon));
+    settingValues = false;
+    hasFrom = true;
+    departureChosen = true;
+    stopPicking ();
+    setDeparture (time);
+    changed ();
+}
+
+//---------------------------------------------------------------------------
 void RoutePanel::updateFields ()
 {
     modeFields->setCurrentIndex (cbMode->currentIndex ());
@@ -734,6 +843,9 @@ void RoutePanel::updateFields ()
     sbEngineBelow->setEnabled (propulsion () == Plan::SAIL_AND_ENGINE);
     sbWaypoints->setEnabled (cbWaypoints->currentData ().toInt () != Plan::NO_WAYPOINTS);
     btClear->setEnabled (hasFrom || hasTo);
+    btUndo->setEnabled (! undoList.empty ());
+    btDirect->setEnabled (! via.empty ());
+    chkOtherPath->setEnabled (via.empty ());        // compared with the direct route then
 }
 
 //---------------------------------------------------------------------------
@@ -748,6 +860,7 @@ Plan RoutePanel::plan () const
     p.hours = sbHours->value ();
     p.to.lon = sbToLon->value ();
     p.to.lat = sbToLat->value ();
+    p.via = via;
     p.path = path ();
     p.propulsion = propulsion ();
     p.speed = sbSpeed->value ();
@@ -778,13 +891,18 @@ void RoutePanel::updateRoute ()
     if (! isHidden () && hasFrom && (hasTo || mode () == Plan::BY_HEADING)) {
         const SailRoute::RoughBoat boat = this->boat ();
         const SailRoute::Sampler noCurrent;
+        const SailRoute::WaveSampler waves = RouteWeather::waves (reader);
         const Plan p = plan ();
-        route = SailRoute::compute (p, boat, wind, current);
+        route = SailRoute::compute (p, boat, wind, current, waves);
         Plan other = p;
         other.waypoints = Plan::NO_WAYPOINTS;
         if (p.mode == Plan::BY_HEADING) {
             if (current && route.driftMiles > 0.05)
                 comparison = SailRoute::compute (other, boat, wind, noCurrent);
+        }
+        else if (! p.via.empty ()) {
+            other.via.clear ();
+            comparison = SailRoute::compute (other, boat, wind, current, waves);
         }
         else if (chkOtherPath->isChecked ()) {
             other.path = p.path == Plan::RHUMB_LINE ? Plan::GREAT_CIRCLE : Plan::RHUMB_LINE;
@@ -798,6 +916,8 @@ void RoutePanel::updateRoute ()
     updateTable ();
     updateModel ();
     emit routeChanged ();
+    if (gripMoved && grip)
+        emit dragged (textWhileDragging ());
 }
 
 //---------------------------------------------------------------------------
@@ -842,8 +962,9 @@ void RoutePanel::setNetwork (QNetworkAccessManager *manager, const QString &cach
 }
 void RoutePanel::updateShoals ()
 {
-    // (without a route it forgets what it was asking)
-    shoals = shoalMap ? shoalMap->along (route, endsInHarbour (), land) : ShoalMap::Result ();
+    // Without a route it forgets what it was asking. While a waypoint moves nothing is asked:
+    // the depths would arrive for places already left.
+    shoals = shoalMap && ! (grip && gripMoved) ? shoalMap->along (route, endsInHarbour (), land) : ShoalMap::Result ();
     layer.setShoals (shoals.shoals);
 }
 
@@ -861,10 +982,12 @@ void RoutePanel::updateMarks ()
         const Point &p = route.waypoints [i];
         const QString name = QString ("WP%1 · ").arg (i + 1);
         marks.push_back ({ p, name + (i + 1 == route.waypoints.size () ? endLabel ()
+                                    : p.via >= 0 ? shortDuration (p.hours)
                                     : tr ("Check") + " " + shortDuration (p.hours)) });
     }
     if (route.waypoints.empty ())
         marks.push_back ({ route.track.back (), endLabel () });
+    layer.setLimits (limits ());
     layer.setRoute (route, comparison, marks, land);
 }
 
@@ -897,6 +1020,8 @@ QStringList RoutePanel::shoalNotes () const
     QStringList notes;
     if (! shoalMap)
         return notes;
+    if (grip && gripMoved)
+        return { tr ("Shoals: they are checked when the waypoint is released.") };
     if (shoals.missing > 0.05)
         notes << (shoals.loading
                 ? tr ("Shoals: the depths are arriving, %1 NM still to be checked.")
@@ -945,12 +1070,15 @@ void RoutePanel::updateSummary ()
                         : tr ("for %1 NM, in %2 places").arg (howMuch).arg (land.size ()))
                  + ", " + tr ("beginning %1 NM from the departure (%2).")
                             .arg (number (first.from), positionText (first.first))
-                 + " " + tr ("Move the departure or the destination, or sail it in more legs.");
+                 + " " + (toDestination ? tr ("Drag the line on the map to go around it.")
+                                        : tr ("Move the departure, or change the heading."));
     }
     lines << shoalWarning ();
     lines << tr ("<b>%1 NM</b> in <b>%2</b>").arg (number (route.miles), durationText (route.hours));
     lines << (toDestination && route.end == Route::COMPLETE ? tr ("Arrival:") : tr ("End:"))
                 + " " + utcAndLocal (end.time);
+    if (hasDirectRoute ())
+        lines << comparisonTable ();
     if (toDestination) {
         const QString first = angleText (route.track.front ().course);
         const QString last  = angleText (end.course);
@@ -975,6 +1103,9 @@ void RoutePanel::updateSummary ()
     if (weakest <= strongest)
         lines << tr ("Wind that the boat meets: %1 to %2 kt, in each place at the time it gets there")
                     .arg (number (weakest, 0), number (strongest, 0));
+    const QString weather = weatherLines (notes);
+    if (! weather.isEmpty ())
+        lines << weather;
     const auto addSection = [&] (RouteLayer::Section section, const QString &text) {
         if (hoursOf [section] > 0.01)
             lines << QString ("<span style='background-color:#ffffff; color:%1'>&nbsp;\u25a0\u25a0&nbsp;</span> ")
@@ -1006,7 +1137,7 @@ void RoutePanel::updateSummary ()
         else if (r.end == Route::STOPPED)
             lines << tr ("With the sails only: stopped by the calm after %1 NM").arg (number (r.miles));
     }
-    if (! comparison.empty () && toDestination && comparison.end == Route::COMPLETE) {
+    if (! comparison.empty () && ! hasDirectRoute () && toDestination && comparison.end == Route::COMPLETE) {
         const QString miles = number (comparison.miles), time = durationText (comparison.hours);
         const QString first = angleText (comparison.track.front ().course);
         lines << (path () == Plan::GREAT_CIRCLE
@@ -1087,6 +1218,128 @@ void RoutePanel::updateSummary ()
     lbSummary->setText (lines.join ("<br>"));
 }
 
+//===========================================================================
+// Weather met, and the direct route to compare it with
+//===========================================================================
+SailRoute::Limits RoutePanel::limits () const
+{
+    const auto valueOf = [] (const QDoubleSpinBox *box) {
+        return box->value () > 0 ? box->value () : 1e9;         // none
+    };
+    return { valueOf (sbMaxWind), valueOf (sbMaxWaves) };
+}
+bool RoutePanel::hasDirectRoute () const
+{
+    return ! via.empty () && mode () == Plan::TO_DESTINATION && ! comparison.empty ();
+}
+//---------------------------------------------------------------------------
+QString RoutePanel::weatherLines (QStringList &notes) const
+{
+    const SailRoute::Exposure met = SailRoute::exposure (route, limits ());
+    const auto place = [] (const Point &p) {
+        return tr ("on %1, %2 NM from the departure").arg (utcAndLocal (p.time), number (p.miles));
+    };
+    QStringList lines;
+    if (met.highest)
+        lines << tr ("Waves that the boat meets: up to %1 m").arg (number (*met.highest->waves));
+    if (met.hoursBeyond > 0.01) {
+        QStringList worst;
+        if (met.strongest && met.strongest->wind.speed () > limits ().wind)
+            worst << tr ("%1 kt of wind").arg (number (met.strongest->wind.speed (), 0))
+                        + " " + place (*met.strongest);
+        if (met.highest && *met.highest->waves > limits ().waves)
+            worst << tr ("%1 m of waves").arg (number (*met.highest->waves))
+                        + " " + place (*met.highest);
+        lines << QString ("<b style='background-color:%1; color:#ffffff'>&nbsp;\u26a0 ")
+                        .arg (RouteLayer::colorBeyondLimits ().name ())
+                    + tr ("Beyond your limits") + "&nbsp;</b> "
+                    + tr ("for %1: %2.").arg (durationText (met.hoursBeyond), worst.join ("; "));
+    }
+    if (met.strongest && sbMaxWaves->value () > 0) {
+        if (! met.highest)
+            notes << tr ("The file has no waves on this route: only the wind is compared with your limits.");
+        else if (met.hoursWithoutWaves > 0.01)
+            notes << tr ("The waves are not known for %1 of the route.")
+                        .arg (durationText (met.hoursWithoutWaves));
+    }
+    return lines.join ("<br>");
+}
+//---------------------------------------------------------------------------
+QString RoutePanel::comparisonTable () const
+{
+    const SailRoute::Exposure mine = SailRoute::exposure (route, limits ());
+    const SailRoute::Exposure direct = SailRoute::exposure (comparison, limits ());
+    QString rows;
+    const auto add = [&rows] (const QString &title, const QString &a, const QString &b) {
+        const QString cell = "<td align='right' style='white-space:nowrap'>&nbsp;&nbsp;&nbsp;%1</td>";
+        rows += "<tr><td style='white-space:nowrap'>" + title + "</td>"
+                    + cell.arg (a) + cell.arg (b) + "</tr>";
+    };
+    // (short: three columns in a narrow panel)
+    const auto hours = [] (double h) {return h > 0.01 ? shortDuration (h).mid (1) : QString ("0h");};
+    const auto time = [&] (const Route &r) {
+        return r.end == Route::COMPLETE ? hours (r.hours) : tr ("does not arrive");
+    };
+    const auto wind = [] (const SailRoute::Exposure &e) {
+        return e.strongest ? number (e.strongest->wind.speed (), 0) + " kt" : QString ("-");
+    };
+    const auto waves = [] (const SailRoute::Exposure &e) {
+        return e.highest ? number (*e.highest->waves) + " m" : QString ("-");
+    };
+    add ("", "<b>" + tr ("Waypoints") + "</b>", "<b>" + tr ("Direct") + "</b>");
+    add (tr ("Distance"), number (route.miles) + " NM", number (comparison.miles) + " NM");
+    add (tr ("Duration"), time (route), time (comparison));
+    if (mine.strongest || direct.strongest)
+        add (tr ("Strongest wind"), wind (mine), wind (direct));
+    if (mine.highest || direct.highest)
+        add (tr ("Highest waves"), waves (mine), waves (direct));
+    add (tr ("Beyond the limits"), hours (mine.hoursBeyond), hours (direct.hoursBeyond));
+    add (tr ("Less than %1 kt of wind").arg (number (SailRoute::lightWind, 0)),
+         hours (mine.hoursOfLightWind), hours (direct.hoursOfLightWind));
+    if (route.hoursWithoutWind > 0.01 || comparison.hoursWithoutWind > 0.01)
+        add (tr ("Without a forecast"), hours (route.hoursWithoutWind),
+                                        hours (comparison.hoursWithoutWind));
+    return "<table cellspacing='0' cellpadding='1'>" + rows + "</table>";
+}
+//---------------------------------------------------------------------------
+QString RoutePanel::textWhileDragging () const
+{
+    const Point *p = pointHeld ();
+    if (! p)
+        return tr ("The boat does not get here");
+    QStringList lines;
+    lines << "<b>" + utcAndLocal (p->time) + "</b> (" + shortDuration (p->hours) + ")";
+    QStringList weather;
+    if (p->wind.known)
+        weather << tr ("Wind: %1 at %2 kt").arg (angleText (p->wind.from ()), number (p->wind.speed ()));
+    else
+        weather << tr ("Wind not known here at this time");
+    if (p->waves)
+        weather << tr ("waves %1 m").arg (number (*p->waves));
+    lines << weather.join (", ");
+    if (comparison.end == Route::COMPLETE && route.end == Route::COMPLETE) {
+        const auto withSign = [] (double value, const QString &text) {
+            return (value < 0 ? "-" : "+") + text;
+        };
+        const double miles = route.miles - comparison.miles, hours = route.hours - comparison.hours;
+        lines << tr ("Compared with the direct route: %1 NM, %2")
+                    .arg (withSign (miles, number (std::fabs (miles))),
+                          withSign (hours, durationText (std::fabs (hours))));
+    }
+    const SailRoute::Exposure met = SailRoute::exposure (route, limits ());
+    if (met.strongest) {
+        QString worst = tr ("Worst on the route: %1 kt").arg (number (met.strongest->wind.speed (), 0));
+        if (met.highest)
+            worst += ", " + tr ("waves %1 m").arg (number (*met.highest->waves));
+        lines << worst;
+    }
+    if (met.hoursBeyond > 0.01)
+        lines << "<b>\u26a0 " + tr ("Beyond your limits") + ": " + durationText (met.hoursBeyond) + "</b>";
+    if (! land.empty ())
+        lines << "<b>\u26a0 " + tr ("The route touches land") + "</b>";
+    return "<div style='white-space:pre'>" + lines.join ("<br>") + "</div>";
+}
+
 //---------------------------------------------------------------------------
 void RoutePanel::updateTable ()
 {
@@ -1105,9 +1358,12 @@ void RoutePanel::updateTable ()
                          : "-",
             positionText (p.position) };
         const QString tip = describe (p, name);
+        QFont font = tableWaypoints->font ();
+        font.setBold (p.via >= 0);              // moved by the user
         for (int col = 0; col < texts.size (); col++) {
             auto *item = new QTableWidgetItem (texts [col]);
             item->setToolTip (tip);
+            item->setFont (font);
             tableWaypoints->setItem (i, col, item);
         }
     }
@@ -1172,6 +1428,8 @@ void RoutePanel::askDownload ()
 QString RoutePanel::textUnderMouse (const Projection *proj, const QPointF &mouse)
 {
     QString title;
+    if (grip)
+        return QString ();                  // see dragged()
     const Point *point = layer.pointNear (proj, mouse, &title);
     if (layer.highlight (point))
         emit routeChanged ();
@@ -1270,6 +1528,8 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
         lines << speed;
         lines << tr ("Wind not known here at this time");
     }
+    if (p.waves)
+        lines << tr ("Waves: %1 m").arg (number (*p.waves));
     if (hasCurrent)
         lines << tr ("Current: %1 kt towards %2; over the ground %3 kt")
                     .arg (number (p.current.speed ()), angleText (p.current.towards ()),

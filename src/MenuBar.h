@@ -153,6 +153,7 @@ public:
 
     QAction *acView_CurrentArrow;
     QAction *acSea_Route;
+    QAction *acSea_Logbook;
     QAction *acSea_Depths;
     QAction *acSea_Seamarks;
 

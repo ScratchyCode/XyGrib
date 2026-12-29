@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <algorithm>
 #include <iostream>
 #include <cmath>
 #include <cassert>
@@ -198,9 +199,11 @@ void Projection_libproj::screen2map(int i, int j, double *x, double *y) const
     *x = (double)(res.u*RAD_TO_DEG);
     *y = (double)(res.v*RAD_TO_DEG);
 #else
+    // All four values: with a rubbish height or time (not a number) PROJ
+    // answers that no point is a number, and the map collapsed now and then.
     PJ_COORD data, res;
-    data.uv.u =  ((i-W/2.0)/scale+ CX)*111319.0 ;
-    data.uv.v =  ((H/2.0-j)/scale+ CY)*111319.0 ;
+    data = proj_coord (((i-W/2.0)/scale+ CX)*111319.0,
+                       ((H/2.0-j)/scale+ CY)*111319.0, 0, 0);
     res = proj_trans(libProj, PJ_INV, data);
     *x = proj_todeg (res.uv.u);
     *y = proj_todeg (res.uv.v);
@@ -208,101 +211,55 @@ void Projection_libproj::screen2map(int i, int j, double *x, double *y) const
     //printf("PROJ   screen2map (%3d %3d) -> (%f %f)\n", i,j, *x,*y);
 }
 //--------------------------------------------------------------
+void Projection_libproj::setMapPointInScreen(double x, double y, int pi, int pj)
+{
+    while (x > 180.0)
+        x -= 360.0;
+    while (x < -180.0)
+        x += 360.0;
+    double u, v;
+    projUnits(x, y, &u, &v);
+    CX = u - (pi - W/2.0)/scale;
+    CY = v + (pj - H/2.0)/scale;
+    updateBoundaries();
+}
+
+//--------------------------------------------------------------
+// The scale that shows the whole area, and the area in the middle. Computed in
+// projection units: a search by trial through screen2map() went wrong, down to
+// the smallest scale, when the area reached 180 degrees or a pole.
 void Projection_libproj::setVisibleArea(double x0, double y0, double x1, double y1)
 {
-//printf("setVisibleArea X(%f %f) Y(%f %f)\n", x0, x1,y0,y1);
-    if (x1 == x0) {
+    if (x0 > x1)
+        std::swap(x0, x1);
+    if (y0 > y1)
+        std::swap(y0, y1);
+    if (x1 == x0)
         x1 = x0+0.1;
-    }
-    if (y1 == y0) {
+    if (y1 == y0)
         y1 = y0+0.1;
-    }
-    if (x0 > x1) {
-        double a = x1; x1 = x0; x0 = a;
-    }
-    if (y0 > y1) {
-        double a = y1; y1 = y0; y0 = a;
-    }
-    while (x0 > 360) {
-        x0 -= 360;
-        x1 -= 360;
-    }
-    while (x0 < -360) {
-        x0 += 360;
-        x1 += 360;
-    }
-    while (y0 <= -98) {
-        y0 += 10;
-        y1 += 10;
-    }
-    while (y1 >= 98) {
-        y0 -= 10;
-        y1 -= 10;
-    }
-    if (x0 > 180. && x1 > 180.) {
-        // in this case screen2map returns -180 .. 0
-        x0 -= 360.;
-        x1 -= 360.;
-    }
-    
-    double sx, sy;
-    // On cherche l'échelle qui permet d'englober la zone
-    // En commençant par placer le coin haut gauche (x0,y1) de la zone
-    int n;
-    double dsc, smin, stest, smax, xx,yy;
-    sx = sy = scale;
-    // Vertical scale
-    stest = 0;
-    smin = 0.01;
-    smax = scalemax;
-    n = 0;
-    do {
-        dsc = stest;
-        stest = (smin+smax)/2.0;
-        dsc = fabs(dsc-stest);
-        setScale(stest);
-        setMapPointInScreen(x0,y1, 0,0);
-        screen2map(W, H,  &xx,&yy);
-        if (yy < y0)
-            smin = stest;
-        else
-            smax = stest;
-        //printf("Y %3d smin=%f smax=%f   %f -> %f\n", n,smin,smax, y1,yy);
-        n ++;
-    } while (n<30 && dsc>1e-4);
-    sy = stest;
 
-    // Horizontal scale
-    stest = 0;
-    smin = 0.01;
-    smax = scalemax;
-    n = 0;
-    do {
-        dsc = stest;
-        stest = (smin+smax)/2.0;
-        dsc = fabs(dsc-stest);
-        setScale(stest);
-        setMapPointInScreen(x0,y1, 0,0);
-        screen2map(W, H,  &xx,&yy);
-        if (xx > x1)
-            smin = stest;
-        else
-            smax = stest;
-        //printf("X %3d stest=%f    %f -> %f\n", n,stest, x1,xx);
-        n ++;
-    } while (n<30 && dsc>1e-4);
-    sx = stest;
+    // The poles are at infinity in some projections: an area that contains one
+    // is shown up to the last latitude that makes sense there.
+    double limit = 89.9;
+    if (currentProj == PROJ_MERCATOR)
+        limit = 85;
+    else if (currentProj == PROJ_CENTRAL_CYL)
+        limit = 72;
+    if (y0 < limit && y1 > limit)
+        y1 = limit;
+    if (y1 > -limit && y0 < -limit)
+        y0 = -limit;
 
-    if (sx < sy) {
-        setScale(sx);
-        setMapPointInScreen(x0, (y0+y1)/2, 0,H/2);
-    //printf("1\n");
-    }
-    else {
-    //printf("2\n");
-        setScale(sy);
-        setMapPointInScreen( (x0+x1)/2, y0, W/2,H);
-    }
+    double u0, v0, u1, v1;
+    projUnits(x0, y0, &u0, &v0);
+    projUnits(x1, y1, &u1, &v1);
+    const double du = fabs(u1-u0), dv = fabs(v1-v0);
+    if (!(du > 0) || !(dv > 0) || !std::isfinite(du) || !std::isfinite(dv))
+        return;
+    CX = (u0+u1)/2;
+    CY = (v0+v1)/2;
+    setScale(std::min(W/du, H/dv));
 }
 
 //--------------------------------------------------------------

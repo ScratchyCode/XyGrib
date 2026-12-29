@@ -34,6 +34,13 @@ class TestSailRoute : public QObject
         void windTurnsWithThePlace ();
         void waypoints_data ();
         void waypoints ();
+        void passesFromEveryPlace ();
+        void legsTurnExactlyThere ();
+        void placesOneOverTheOther ();
+        void checkWaypointsAmongThePlaces ();
+        void weatherMetAlongTheRoute ();
+        void goingAroundTheStorm ();
+        void placesStillAhead ();
 
         void currentCarriesTheBoat ();
         void headingAgainstTheCurrent ();

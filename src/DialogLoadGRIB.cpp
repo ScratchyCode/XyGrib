@@ -117,7 +117,10 @@ QString DialogLoadGRIB::getFileForRoute (QNetworkAccessManager *netManager, QWid
     // Another window: the choices of the usual one stay as they are.
     DialogLoadGRIB dial (netManager, parent);
     dial.remembersChoices = false;
-    dial.prepareForRoute (model, days);
+    // The waves are for the limits of the route. EWAM has more detail, but only from
+    // 10.5 W to 42 E and from 30 N to 66 N.
+    const bool inEurope = x0 > -10.5 && x1 < 42 && y0 > 30 && y1 < 66;
+    dial.prepareForRoute (model, inEurope ? "EWAM" : "WW3", days);
     dial.setZone (x0, y0, x1, y1);
     const QString file = dial.run (parent);
     if (missing)
@@ -162,17 +165,18 @@ QString DialogLoadGRIB::missingDataText (int missing, GriddedReader *reader)
 // Only what a route needs, because the servers can be slow: the wind and the
 // currents, with the isobars to understand them. The rest can be added.
 //-------------------------------------------------------------------------------
-void DialogLoadGRIB::prepareForRoute (const QString &model, int days)
+void DialogLoadGRIB::prepareForRoute (const QString &model, const QString &waves, int days)
 {
     wantedDays = days;
     wantedInterval = 3;
-    cbWvModel->setCurrentIndex (0);
     cbModel->setCurrentText (model);
     slotAtmModelSettings ();
+    cbWvModel->setCurrentText (waves);
+    slotWaveModelSettings ();
     for (DataBox &data : dataBoxes) {
         const QSignalBlocker blocker (data.box);
         data.box->setChecked (data.box->isEnabled ()
-                && (data.code == "W" || data.code == "P" || data.group == CURRENTS));
+                && (data.code == "W" || data.code == "P" || data.code == "sea" || data.group == CURRENTS));
     }
     slotParameterUpdated ();
 }

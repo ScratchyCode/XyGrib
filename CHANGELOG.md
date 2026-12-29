@@ -2,6 +2,33 @@
 
 In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.8.0
+- The route from A to B can be moved on the map, to go around bad weather: dragging the line makes
+  a waypoint, that can be moved again, removed with the right button, and undone. Times, wind and
+  speed are calculated at every movement.
+- While a waypoint is moved the map goes to the time the boat is there, and near the mouse there are
+  its wind and waves, the miles and hours more than the direct route, and the worst weather met.
+- Weather limits, 30 kt of wind and 4 m of waves at the beginning: a red band shows where the route
+  goes beyond them. The direct route stays dashed, and a table compares the two.
+- The waves of the file along the route, and in the download made for it (EWAM or WW3).
+- The logbook steers for the next waypoint.
+
+Changes in version 1.7.1
+- The map does not shrink by itself any more, now and then, to a tiny world. It happened with
+  the Mercator, Miller and cylindrical projections: two values given to PROJ were not set.
+- Dragging the map and changing the size of the window never change the scale, and several
+  notches of the wheel in one event do not jump to the smallest one.
+- The whole map, and a file of the whole world, are framed well in every projection.
+
+Changes in version 1.7.0
+- Logbook, in the menu Sea (Ctrl+L): the fixes noted on board, with heading and log kept since
+  the one before. It tells the drift from the estimated place, the current of the forecast on
+  the same leg, what is left across the bow (probable leeway) and along it, and the true heading
+  for the destination with the drift measured and with the current of the forecast.
+- Two legs on opposite tacks tell current and leeway apart without any forecast.
+- The fixes are kept in a CSV file, each with the forecast of its leg. They give the efficiency
+  of the boat, and the route projection can start again from the last one.
+
 Changes in version 1.6.1
 - Route projection: a warning when the route passes over a shoal (less than 5 m of water, or
   a rock), apart from that of the land. The depths of EMODnet are downloaded along the

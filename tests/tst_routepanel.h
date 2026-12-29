@@ -39,6 +39,13 @@ class TestRoutePanel : public QObject
         void tellsWhatIsUnderTheMouse ();
         void tellsTheVmgOnlyUnderSail ();
         void asksForTheWindOfTheRoute ();
+        void draggingTheLineMakesAWaypoint ();
+        void waypointsAreRemovedAndUndone ();
+        void endsAndHeadingsAreNotDragged ();
+        void comparesWithTheDirectRoute ();
+        void mapGoesToTheTimeOfTheWaypoint ();
+        void waypointsStayUntilAnotherRoute ();
+        void bandsShowTheLimits ();
 
         void depthsAreInTheirPlace_data ();
         void depthsAreInTheirPlace ();
@@ -56,7 +63,7 @@ class TestRoutePanel : public QObject
         void diskIsNotFilled ();
 
     private:
-        std::unique_ptr<GribPlot> openWind () const;
+        std::unique_ptr<GribPlot> openWind (const QString &name = "sailing.grb") const;
 };
 
 #endif

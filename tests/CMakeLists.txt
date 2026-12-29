@@ -25,6 +25,7 @@ xygrib_test(tst_downloaddialog)
 xygrib_test(tst_modelruns)
 xygrib_test(tst_sailroute)
 xygrib_test(tst_routepanel)
+xygrib_test(tst_logbook)
 
 add_test(NAME mapdata COMMAND tst_mapdata)
 set_tests_properties(mapdata PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -36,6 +37,7 @@ add_test(NAME sailroute COMMAND tst_sailroute)
 set_tests_properties(sailroute PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_test(NAME routepanel COMMAND tst_routepanel)
+add_test(NAME logbook COMMAND tst_logbook)
 add_test(NAME forecastdata COMMAND tst_forecastdata)
 add_test(NAME downloaddialog COMMAND tst_downloaddialog)
 

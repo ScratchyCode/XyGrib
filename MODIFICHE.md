@@ -1,5 +1,56 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.8.0
+I **waypoint si spostano sulla mappa**, per girare attorno a una burrasca:
+
+- **Trascina la linea** della rotta da A a B: lì nasce un waypoint. Si sposta ancora, si toglie con il
+  tasto destro, e «Annulla» torna indietro. Orari, vento e velocità si ricalcolano mentre lo muovi.
+- **Il meteo di quando ci arrivi**: la mappa va all'ora in cui la barca è al waypoint, quindi la bassa
+  pressione si vede dove sarà allora, non dov'è adesso. Si può spegnere.
+- **Vicino al mouse**: ora, vento e onda lì, miglia e ore in più della rotta diretta, il peggio che
+  incontri lungo tutta la rotta.
+- **Limiti meteo**: 30 nodi e 4 metri d'onda, da cambiare come vuoi. Dove li superi la rotta ha una
+  fascia rossa.
+- **Confronto**: la rotta diretta resta tratteggiata e una tabella mette le due una accanto all'altra:
+  miglia, durata, vento e onda massimi, ore oltre i limiti, ore con meno di 6 nodi.
+- «Scarica il vento per questa rotta» prende anche l'altezza delle onde.
+- Il logbook dà la prora per il prossimo waypoint ancora davanti.
+
+Il giro lo scegli tu: il programma non cerca da solo la rotta migliore. L'onda serve per i limiti, non
+rallenta ancora la barca. I limiti guardano il vento medio previsto, non le raffiche.
+
+## Versione 1.7.1
+Corretta la mappa che ogni tanto si allontanava da sola fino a diventare minuscola:
+
+- Succedeva con le proiezioni diverse da quella di XyGrib (Mercatore, Miller, cilindriche), di
+  solito trascinando la mappa con la mano. Nel passare dallo schermo alle coordinate il programma
+  lasciava due valori a caso: quasi sempre innocui, a volte no, e la scala crollava.
+- Trascinare la mappa e aprire o chiudere un pannello ora non toccano più la scala, nemmeno con
+  viste molto larghe o vicino ai poli e ai 180 gradi.
+- La rotella non può più fare un salto se il computer unisce molti scatti in uno.
+- "Tutta la mappa" e l'apertura di un file che copre il mondo inquadrano bene in ogni proiezione.
+
+## Versione 1.7.0
+Il **logbook** (menu "Mare", Ctrl+L): i punti nave annotati a bordo e quello che se ne ricava.
+
+- **Punto nave**: posizione, ora, prora e velocità o miglia del log tenute dal punto precedente, vento
+  osservato, nota. C'è la correzione per chi legge la bussola (declinazione e deviazione).
+- **Spostamento reale**: dal punto stimato a quello vero, in nodi e gradi. Se il file aperto ha le
+  correnti, accanto c'è quella prevista e il resto è diviso in due: di traverso (scarroccio probabile)
+  e lungo la prora (log, o corrente diversa).
+- **Prora da tenere** per la destinazione, con velocità sul fondo e arrivo: una con lo spostamento
+  misurato e una con la corrente prevista. Se il vento non la permette a vela, lo dice.
+- **Due mure**: da due tratti vicini su mure opposte separa corrente e scarroccio senza bisogno della
+  previsione.
+- **Diario**: ogni punto resta su disco con vento e corrente previsti in quel momento. Dà la resa
+  misurata della barca tra traverso e lasco, e si salva come tabella CSV.
+- Da lì si può proiettare di nuovo la rotta, dall'ultimo punto e dalla sua ora.
+
+Con un tratto solo corrente e scarroccio non si separano con certezza, e contano gli errori di bussola,
+timone e log: il pannello scrive quanto valgono 3 gradi e il 5 %. I limiti dello scarroccio "normale"
+(12° di bolina stretta, 6° intorno al traverso, 3° più larghi) sono una regola pratica, non misure. I
+calcoli sono stati provati con navigazioni simulate, non ancora in mare.
+
 ## Versione 1.6.1
 Pericolo secche e fondali più dettagliati:
 

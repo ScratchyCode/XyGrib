@@ -139,7 +139,7 @@ class DialogLoadGRIB : public DialogBoxBase
 
         QFrame *createFrameButtonsZone(QWidget *parent);
         void createDataBoxes ();
-        void prepareForRoute (const QString &model, int days);
+        void prepareForRoute (const QString &model, const QString &waves, int days);
         bool remembersChoices = true;
         QString run (QWidget *parent);
         QList<QCheckBox *> boxesOf (DataGroup group) const;

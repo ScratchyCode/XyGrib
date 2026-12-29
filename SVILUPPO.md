@@ -137,6 +137,9 @@ must land it where `findAppDataDir()` looks, or set the `appDataDir` setting.
   (`skipIsolines`/`isolinesOut`); it must not delete them afterwards - it did,
   which was a use-after-free that crashed on large GRIB files once the
   allocator reused the memory.
+- Mouse and window change the view only through `Projection::pan`, `zoomAround` and
+  `resizeFromTopLeft`: arithmetic on centre and scale, never through longitudes and latitudes.
+  Every `PJ_COORD` given to PROJ needs all its four values (`proj_coord`).
 - Panning on cylindrical projections is a pure GPU operation: the textures
   sample at `uv + shift` (the shift accumulates the **negated** screen delta
   of a map point - sign error = dragging moves the map opposite to the
@@ -438,10 +441,42 @@ Rules to keep:
   "left". Only the TWA is from the bow, and the panel says so.
 - The best VMG (`betterVmg`) comes from the boat model, and is shown only when the boat
   points too high or sails too low. No manoeuvre is suggested.
+- `Plan::via` has the places the user moved (`RoutePanel::via`); the check waypoints are calculated and
+  never fixed. The track has a point exactly at each of them (`Point::via`), already with the course of
+  the next leg.
+- `MapHandles` is what the mouse can move over the map: `Terrain` asks it before it drags the map. While a
+  waypoint moves the route is calculated at every step (30 ms for an ocean), but no depths are asked, and
+  the map changes time only when the mouse stops, because drawing the weather is slow.
+- With places in `via` the comparison is always the direct route. Never compare without telling the hours
+  without a forecast: a route that ends after the file would look calm.
+- `Limits` look at the mean wind and the significant height. The waves do not change the speed.
+- No automatic search of the best route: the choice is of who sails.
 - `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added.
 
 `tests/tst_sailroute.cpp` checks the calculations against published examples,
 `tests/tst_routepanel.cpp` the panel, the map and the seabed.
+
+## Logbook
+
+- `Logbook` — calculations (`legBetween`, `separate`, `steer`...) and the file, no widgets.
+  `LogbookLayer` draws the fixes, `LogbookPanel` is the dock, over that of the route.
+  `PanelTools` has what the two panels share.
+- The file is `xygrib_logbook.csv`, beside the settings. `Book` reads it again before every
+  change (two programs can be open), writes it at once with `QSaveFile`, and copies it to
+  `.1`, `.2`... before the first change when it has lines that can not be read. **Never lose what
+  the user wrote.** Columns are found by their name: add new ones at the end.
+- The heading and the log of a fix are those kept **since the fix before**.
+- `forecastWind` and `forecastCurrent` are saved with the fix, because the file they come from
+  will be replaced by a newer one. They are never replaced, but are forgotten when the leg changes
+  (its places or its times).
+- "Drift" is all that moves the boat from the estimated place: current, leeway and errors. Never call
+  it the current: one leg can not tell them apart. Two opposite tacks can (`separate`), but a wrong log
+  still looks like leeway when they are symmetrical about the wind.
+- `Leg::usualLeeway` is a rule of thumb, `COMPASS_ERROR` and `LOG_ERROR` are assumptions: the guide
+  (`docs/guida.html#logbook`) has the same numbers.
+
+`tests/tst_logbook.cpp` sails simulated legs, minute by minute, and looks for the current and the leeway
+that were put in them.
 
 ## Seabed
 

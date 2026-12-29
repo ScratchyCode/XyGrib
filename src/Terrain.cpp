@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <cassert>
 
@@ -26,6 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProgressDialog>
 #include <QMessageBox>
 
+#include "MapHandles.h"
 #include "Terrain.h"
 #include "Orthodromie.h"
 #include "Font.h"
@@ -45,6 +48,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "MapGLCanvas.h"
 #include "LineGeometry.h"
 #include "DepthLayer.h"
+#include "LogbookLayer.h"
 #include "RouteLayer.h"
 
 // Opt-in profiling of the GL path: XYGRIB_GL_PROFILE=1 logs per-phase timings
@@ -1158,8 +1162,11 @@ void  Terrain::keyReleaseEvent (QKeyEvent *e)
 void  Terrain::wheelEvent(QWheelEvent * e)
 {
 //printf("wheelEvent\n");
-    double k = 1 + .002 * e->angleDelta().y();
-    
+    // One notch is 120. Several can come together in one event: a power, or the
+    // factor would get to zero and below.
+    const double notches = e->angleDelta().y() / 120.0;
+    const double k = std::pow (notches > 0 ? 1.24 : 0.76, std::fabs (notches));
+
     if (e->angleDelta().y() != 0) {
         deltaZoomWheel *= k;
         // Zoom around the cursor: remember the position under it now and
@@ -1179,13 +1186,10 @@ void  Terrain::wheelEvent(QWheelEvent * e)
 //---------------------------------------------------------
 void Terrain::slotTimerZoomWheel () {
     if (deltaZoomWheel != 1) {
-        double lon = 0, lat = 0;
-        const bool anchor = zoomAnchorX >= 0 && zoomAnchorY >= 0;
-        if (anchor)
-            proj->screen2map (zoomAnchorX, zoomAnchorY, &lon, &lat);
-        proj->zoom(deltaZoomWheel);
-        if (anchor)
-            proj->setMapPointInScreen (lon, lat, zoomAnchorX, zoomAnchorY);
+        if (zoomAnchorX >= 0 && zoomAnchorY >= 0)
+            proj->zoomAround (deltaZoomWheel, zoomAnchorX, zoomAnchorY);
+        else
+            proj->zoom (deltaZoomWheel);
         deltaZoomWheel = 1;
         setProjection(proj);
     }
@@ -1203,6 +1207,13 @@ void Terrain::mousePressEvent (QMouseEvent * e) {
         isDraggingMapEnCours = true;
         lastMouseX = pressPosition.x();
         lastMouseY = pressPosition.y();
+    }
+    else if (e->button() == Qt::LeftButton && e->modifiers() == Qt::NoModifier
+             && handles && handles->grab (proj, e->position()))
+    {
+        isDraggingHandleEnCours = true;
+        handleMoved = false;
+        setCursor (Qt::ClosedHandCursor);
     }
     else if (e->button() == Qt::LeftButton)
     {
@@ -1243,7 +1254,16 @@ void Terrain::mousePressEvent (QMouseEvent * e) {
 //---------------------------------------------------------
 void Terrain::mouseReleaseEvent (QMouseEvent * e) {
     double x0, y0, x1, y1;
-    
+
+    if (isDraggingHandleEnCours) {
+        if (e->button() == Qt::LeftButton) {
+            isDraggingHandleEnCours = false;
+            handleCursor = false;
+            setCursor (primaryCursor);
+            handles->drop (handleMoved);
+        }
+        return;
+    }
     globalX0 = 0;
     globalY0 = 0;
 
@@ -1295,6 +1315,18 @@ void Terrain::mouseReleaseEvent (QMouseEvent * e) {
 //---------------------------------------------------------
 void Terrain::mouseMoveEvent (QMouseEvent * e) 
 {
+    if (isDraggingHandleEnCours) {
+        // (a click moves the mouse a little too)
+        handleMoved = handleMoved
+                || (e->position().toPoint() - pressPosition).manhattanLength() > 4;
+        if (handleMoved)
+            handles->dragTo (proj, QPointF (std::clamp (e->position().x(), 0.0, width() - 1.0),
+                                            std::clamp (e->position().y(), 0.0, height() - 1.0)));
+        lastMouseX = e->position().toPoint().x();
+        lastMouseY = e->position().toPoint().y();
+        emit mouseMoved(e);
+        return;
+    }
     if (isDraggingMapEnCours && isPickingPoint
             && (e->position().toPoint() - pressPosition).manhattanLength() <= 4) {
         return;         // still a click
@@ -1302,12 +1334,8 @@ void Terrain::mouseMoveEvent (QMouseEvent * e)
     if (isDraggingMapEnCours)
     {
         // TODO use  tiles to drag map
-        double x0, y0, x1, y1;
-        int mx = lastMouseX-e->position().toPoint().x();
-        int my = lastMouseY-e->position().toPoint().y();
-        proj->screen2map (mx, my,  &x0, &y0);
-        proj->screen2map (mx+width(), my+height(),  &x1, &y1);
-        proj->setVisibleArea (x0,y0, x1,y1);
+        proj->pan (e->position().toPoint().x() - lastMouseX,
+                   e->position().toPoint().y() - lastMouseY);
         setProjection (proj);
     }
     else if (isSelectionZoneEnCours)
@@ -1320,6 +1348,14 @@ void Terrain::mouseMoveEvent (QMouseEvent * e)
     
     lastMouseX = e->position().toPoint().x();
     lastMouseY = e->position().toPoint().y();
+    if (e->buttons() == Qt::NoButton) {
+        const bool over = handles && ! isPickingPoint && e->modifiers() == Qt::NoModifier
+                                  && handles->isHandle (proj, e->position());
+        if (over != handleCursor) {
+            handleCursor = over;
+            setCursor (over ? QCursor (Qt::SizeAllCursor) : primaryCursor);
+        }
+    }
     emit mouseMoved(e);
 }
 //---------------------------------------------------------
@@ -1399,13 +1435,10 @@ void Terrain::resizeEvent (QResizeEvent * /*e*/)
 
     int W = width();
     int H = height();
-    double x, y;
-    proj->screen2map(0, 0, &x, &y);	// position du coin haut-gauche
-    proj->setScreenSize(W, H);
-    
-    if (cpt > 1) {   // pas de repositionnement lors de l'ouverture (1er resize)
-        proj->setMapPointInScreen(x,y, 0,0); // coin haut-gauche fixe
-    }
+    if (cpt > 1)
+        proj->resizeFromTopLeft (W, H); // coin haut-gauche fixe
+    else         // pas de repositionnement lors de l'ouverture (1er resize)
+        proj->setScreenSize (W, H);
     if (glCanvas) {
         glCanvas->setGeometry (0, 0, W, H);
         selOverlay->setGeometry (0, 0, W, H);
@@ -1472,6 +1505,8 @@ void Terrain::drawOverlay (QPainter &pnt, bool withCartouche)
 
     if (routeLayer != nullptr)
         routeLayer->draw (pnt, proj, getCurrentDate ());
+    if (logbookLayer != nullptr)
+        logbookLayer->draw (pnt, proj);
 
     if (pleaseWait) {
         // Write the message "please wait..." on the map
@@ -2325,10 +2360,11 @@ QPixmap * Terrain::createPixmap (time_t date, int width, int height)
     
     if (scaledproj && scaleddrawer)
     {
-        double x0,y0, x1,y1;
-        scaledproj->getVisibleArea (&x0,&y0, &x1,&y1);
-        scaledproj->setScreenSize  (width, height);
-        scaledproj->setVisibleArea (x0,y0, x1,y1);
+        // The same view in an image of another size
+        const double k = std::min (width/double (proj->getW ()),
+                                   height/double (proj->getH ()));
+        scaledproj->setScreenSize (width, height);
+        scaledproj->zoom (k);
         switch (currentFileType) {
             case DATATYPE_GRIB :
                 if (griddedPlot && griddedPlot->isReaderOk() )
@@ -2354,6 +2390,8 @@ QPixmap * Terrain::createPixmap (time_t date, int width, int height)
             drawDepthCredits (pnt, scaledproj);
             if (routeLayer)
                 routeLayer->draw (pnt, scaledproj, date);
+            if (logbookLayer)
+                logbookLayer->draw (pnt, scaledproj);
         }
     }
     else {

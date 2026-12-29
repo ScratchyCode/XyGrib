@@ -2,6 +2,7 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QMainWindow>
+#include <QMenu>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QtTest>
@@ -207,10 +208,10 @@ void TestRoutePanel::initTestCase ()
     Font::loadAllFonts ();
 }
 
-std::unique_ptr<GribPlot> TestRoutePanel::openWind () const
+std::unique_ptr<GribPlot> TestRoutePanel::openWind (const QString &name) const
 {
     auto plot = std::make_unique<GribPlot> ();
-    plot->loadFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/sailing.grb"), nullptr, 100);
+    plot->loadFile (XYGRIB_SOURCE_DIR "/tests/data/" + name, nullptr, 100);
     return plot;
 }
 
@@ -222,7 +223,9 @@ void TestRoutePanel::init ()
                          { "route_useCurrent", true }, { "route_path", int (Plan::GREAT_CIRCLE) },
                          { "route_propulsion", int (Plan::SAIL) }, { "route_engineBelow", 3 },
                          { "route_compareRhumbLine", false },
-                         { "route_hasDeparture", false }, { "route_hasDestination", false } });
+                         { "route_hasDeparture", false }, { "route_hasDestination", false },
+                         { "route_via", "" }, { "route_mapFollows", true },
+                         { "route_maxWind", 30 }, { "route_maxWaves", 4 } });
 }
 
 //---------------------------------------------------------------------------
@@ -973,6 +976,292 @@ void TestRoutePanel::asksForTheWindOfTheRoute ()
     }
     QCOMPARE (a[4].toString (), "ICON-EU");
     QVERIFY (a[5].toInt () >= 1 && a[5].toInt () <= 2);
+}
+
+//===========================================================================
+// Waypoints moved on the map
+//===========================================================================
+namespace {
+
+// A route across the Atlantic, from 18 W to 34 W along 40 N, over a map.
+struct Crossing
+{
+    QMainWindow window;
+    RoutePanel panel {&window};
+    Projection_ZYGRIB proj {800, 600, -26, 38, 25};
+
+    explicit Crossing (GribPlot *plot = nullptr)
+    {
+        window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+        window.show ();
+        panel.show ();
+        comboWith (&panel, "From A to B")->setCurrentIndex (1);
+        comboWith (&panel, "Rhumb line (constant heading)")->setCurrentIndex (1);
+        if (plot) {
+            plot->setCurrentDate (*plot->getListDates ()->begin ());
+            panel.setPlotter (plot);
+        }
+        choose (panel, -18, 40);
+        panel.pointPicked (-34, 40);
+        wait ();
+    }
+    static void wait () {QTest::qWait (20);}
+    QPointF at (double lon, double lat) const
+    {
+        return RouteLayer::screenPoint (&proj, {lon, lat}, 0);
+    }
+    bool drag (const Position &from, const Position &to)
+    {
+        if (! panel.grab (&proj, at (from.lon, from.lat)))
+            return false;
+        for (double k : { 0.3, 0.7, 1.0 }) {
+            panel.dragTo (&proj, at (from.lon + k*(to.lon - from.lon),
+                                     from.lat + k*(to.lat - from.lat)));
+            wait ();
+        }
+        panel.drop (true);
+        wait ();
+        return true;
+    }
+    bool isAt (size_t i, const Position &p) const           // to the pixel
+    {
+        const auto &places = panel.waypointsMoved ();
+        return i < places.size () && close (places [i].lon, p.lon, 0.05)
+                                  && close (places [i].lat, p.lat, 0.05);
+    }
+    QAction *menuAction (QMenu &menu, const Position &p, const QString &text)
+    {
+        panel.fillMenu (&menu, &proj, at (p.lon, p.lat));
+        for (QAction *action : menu.actions ())
+            if (action->text () == text)
+                return action;
+        return nullptr;
+    }
+};
+
+} // namespace
+
+void TestRoutePanel::draggingTheLineMakesAWaypoint ()
+{
+    Crossing sea;
+    const double direct = sea.panel.currentRoute ().miles;
+    QVERIFY (sea.panel.isHandle (&sea.proj, sea.at (-26, 40)));
+    QVERIFY (! sea.panel.isHandle (&sea.proj, sea.at (-26, 38)));
+    QVERIFY (sea.drag ({-26, 40}, {-26, 34}));
+    QCOMPARE (sea.panel.waypointsMoved ().size (), size_t (1));
+    QVERIFY (sea.isAt (0, {-26, 34}));
+    QVERIFY (sea.panel.currentRoute ().miles > direct + 100);
+    // Again the same one, then others before it and after it
+    QVERIFY (sea.drag ({-26, 34}, {-27, 35}));
+    QCOMPARE (sea.panel.waypointsMoved ().size (), size_t (1));
+    QVERIFY (sea.isAt (0, {-27, 35}));
+    const auto place = [&] (double share) {
+        const auto &track = sea.panel.currentRoute ().track;
+        return track [size_t (share * track.size ())].position;
+    };
+    QVERIFY (sea.drag (place (0.8), {-32, 36}));
+    QVERIFY (sea.drag (place (0.2), {-20, 37}));
+    QCOMPARE (sea.panel.waypointsMoved ().size (), size_t (3));
+    QVERIFY (sea.isAt (0, {-20, 37}));
+    QVERIFY (sea.isAt (1, {-27, 35}));
+    QVERIFY (sea.isAt (2, {-32, 36}));
+
+    // A click is not a waypoint
+    QVERIFY (sea.panel.grab (&sea.proj, sea.at (place (0.1).lon, place (0.1).lat)));
+    sea.panel.drop (false);
+    QCOMPARE (sea.panel.waypointsMoved ().size (), size_t (3));
+    // The route can go away while the mouse holds it
+    QVERIFY (sea.panel.grab (&sea.proj, sea.at (-27, 35)));
+    sea.panel.dragTo (&sea.proj, sea.at (-27, 34));
+    buttonWith<QPushButton> (&sea.panel, "Clear the route")->click ();
+    sea.panel.dragTo (&sea.proj, sea.at (-27, 33));
+    sea.panel.drop (true);
+    sea.wait ();
+    QVERIFY (sea.panel.waypointsMoved ().empty ());
+    QVERIFY (sea.panel.currentRoute ().empty ());
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::waypointsAreRemovedAndUndone ()
+{
+    Crossing sea;
+    QPushButton *undo = buttonWith<QPushButton> (&sea.panel, "Undo");
+    QPushButton *direct = buttonWith<QPushButton> (&sea.panel, "Direct route");
+    QVERIFY (undo && ! undo->isEnabled () && direct && ! direct->isEnabled ());
+    QVERIFY (sea.drag ({-26, 40}, {-26, 34}));
+    QVERIFY (undo->isEnabled () && direct->isEnabled ());
+    QVERIFY (sea.drag ({-26, 34}, {-24, 36}));
+    undo->click ();                                 // a whole movement, not a step of it
+    sea.wait ();
+    QVERIFY (sea.isAt (0, {-26, 34}));
+
+    QMenu menu, onTheLine, atSea;
+    QAction *remove = sea.menuAction (menu, {-26, 34}, "Remove this waypoint");
+    QVERIFY (remove);
+    remove->trigger ();
+    sea.wait ();
+    QVERIFY (sea.panel.waypointsMoved ().empty ());
+    undo->click ();
+    sea.wait ();
+    QCOMPARE (sea.panel.waypointsMoved ().size (), size_t (1));
+    direct->click ();
+    sea.wait ();
+    QVERIFY (sea.panel.waypointsMoved ().empty ());
+
+    QAction *add = sea.menuAction (onTheLine, {-22, 40}, "Add a waypoint here");
+    QVERIFY (add);
+    add->trigger ();
+    sea.wait ();
+    QVERIFY (sea.isAt (0, {-22, 40}));
+    QVERIFY (! sea.panel.fillMenu (&atSea, &sea.proj, sea.at (-22, 35)));
+    QVERIFY (atSea.isEmpty ());
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::endsAndHeadingsAreNotDragged ()
+{
+    Crossing sea;
+    QVERIFY (! sea.panel.grab (&sea.proj, sea.at (-18, 40)));
+    QVERIFY (! sea.panel.grab (&sea.proj, sea.at (-34, 40)));
+    comboWith (&sea.panel, "From A to B")->setCurrentIndex (0);     // heading 90
+    sea.wait ();
+    const Position p = sea.panel.currentRoute ().track.back ().position;
+    QVERIFY (! sea.panel.grab (&sea.proj, sea.at ((p.lon - 18)/2, p.lat)));
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::comparesWithTheDirectRoute ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ("storm.grb");
+    Crossing sea (plot.get ());
+    QVERIFY2 (texts (&sea.panel).contains ("Beyond your limits"), qPrintable (texts (&sea.panel)));
+    QVERIFY (texts (&sea.panel).contains ("45 kt of wind on "));
+    QVERIFY (texts (&sea.panel).contains ("6.0 m of waves on "));
+    QVERIFY (! texts (&sea.panel).contains ("<b>Direct</b>"));
+
+    QStringList shown;
+    connect (&sea.panel, &RoutePanel::dragged, this, [&] (const QString &text) {shown << text;});
+    QVERIFY (sea.drag ({-24, 40}, {-24, 33}));
+    QString text = texts (&sea.panel);
+    QVERIFY (! text.contains ("Beyond your limits"));
+    for (const char *part : { "<b>Direct</b>", "17 kt", "45 kt", "1.3 m", "6.0 m",
+                              "Beyond the limits" })
+        QVERIFY2 (text.contains (part), qPrintable (text));
+    // Near the mouse, then nothing
+    QVERIFY (shown.size () >= 4);
+    QVERIFY (shown.last ().isEmpty ());
+    const QString last = shown [shown.size () - 2];
+    for (const char *part : { "UTC", "Wind: 000° at 15", "Compared with the direct route: +",
+                              "Worst on the route: 17 kt" })
+        QVERIFY2 (last.contains (part), qPrintable (last));
+
+    // Without waves only the wind is looked at, and the panel tells it
+    const std::unique_ptr<GribPlot> noWaves = openWind ();
+    sea.panel.setPlotter (noWaves.get ());
+    choose (sea.panel, 7, 42);
+    choose (sea.panel, 11, 42, true);
+    sea.wait ();
+    QVERIFY (texts (&sea.panel).contains ("The file has no waves on this route"));
+    sea.panel.setPlotter (nullptr);
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::mapGoesToTheTimeOfTheWaypoint ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ("storm.grb");
+    Crossing sea (plot.get ());
+    QSignalSpy asked (&sea.panel, &RoutePanel::timeAsked);
+    const auto timeThere = [&] {
+        for (const Point &p : sea.panel.currentRoute ().track)
+            if (p.via == 0)
+                return p.time;
+        return 0.0;
+    };
+    QVERIFY (sea.drag ({-26, 40}, {-26, 34}));
+    QVERIFY (! asked.isEmpty ());
+    QCOMPARE (asked.last () [0].toDouble (), timeThere ());
+    // The mouse that stops is enough, it need not leave it
+    asked.clear ();
+    QVERIFY (sea.panel.grab (&sea.proj, sea.at (-26, 34)));
+    sea.panel.dragTo (&sea.proj, sea.at (-29, 33));
+    QTRY_COMPARE (asked.size (), 1);
+    QCOMPARE (asked.last () [0].toDouble (), timeThere ());
+    sea.panel.drop (true);
+    sea.wait ();
+    // A click on a waypoint too
+    asked.clear ();
+    QVERIFY (sea.panel.grab (&sea.proj, sea.at (-29, 33)));
+    sea.panel.drop (false);
+    QCOMPARE (asked.size (), 1);
+    // ... unless it is not wanted
+    buttonWith<QCheckBox> (&sea.panel, "Weather of when the boat gets there")->setChecked (false);
+    asked.clear ();
+    QVERIFY (sea.drag ({-29, 33}, {-26, 34}));
+    QVERIFY (asked.isEmpty ());
+    sea.panel.setPlotter (nullptr);
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::waypointsStayUntilAnotherRoute ()
+{
+    {
+        Crossing sea;
+        QVERIFY (sea.drag ({-23, 40}, {-23, 36}));
+        QVERIFY (sea.drag ({-29, 38}, {-29, 36}));
+        QCOMPARE (sea.panel.waypointsMoved ().size (), size_t (2));
+        sea.panel.pointPicked (0, 0);                       // not for it
+    }
+    QMainWindow window;
+    RoutePanel panel (&window);
+    QCOMPARE (panel.waypointsMoved ().size (), size_t (2));
+    window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+    window.show ();
+    panel.show ();
+    QTRY_VERIFY (! panel.currentRoute ().empty ());
+
+    // The logbook: to the first one that is ahead, then to the destination
+    QVERIFY (close (panel.nextPlace ({-18.1, 39.9})->lon, -23, 0.05));
+    QVERIFY (close (panel.nextPlace ({-26, 36})->lon, -29, 0.05));
+    QVERIFY (close (panel.nextPlace ({-33, 39})->lon, -34, 1e-6));
+    panel.startFrom ({-26, 36}, 1766534400);
+    QCOMPARE (panel.waypointsMoved ().size (), size_t (1));
+
+    choose (panel, -34.2, 40, true);                        // a little farther
+    QCOMPARE (panel.waypointsMoved ().size (), size_t (1));
+    choose (panel, -60, 20, true);                          // another route
+    QVERIFY (panel.waypointsMoved ().empty ());
+}
+
+//---------------------------------------------------------------------------
+void TestRoutePanel::bandsShowTheLimits ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ("storm.grb");
+    Crossing sea (plot.get ());
+    const auto redPixels = [&] {
+        QImage image (800, 600, QImage::Format_ARGB32_Premultiplied);
+        image.fill (Qt::black);
+        QPainter pnt (&image);
+        sea.panel.routeLayer ()->draw (pnt, &sea.proj, 0);
+        pnt.end ();
+        int count = 0;
+        for (int j = 0; j < image.height (); j++)
+            for (int i = 0; i < image.width (); i++)
+                count += image.pixelColor (i, j) == RouteLayer::colorBeyondLimits ();
+        return count;
+    };
+    QVERIFY (redPixels () > 300);
+    auto *wind = sea.panel.findChild<QDoubleSpinBox *> ("maxWind");
+    auto *waves = sea.panel.findChild<QDoubleSpinBox *> ("maxWaves");
+    wind->setValue (50);
+    sea.wait ();
+    QVERIFY (redPixels () > 300);                           // the waves
+    waves->setValue (0);                                    // none
+    sea.wait ();
+    QCOMPARE (redPixels (), 0);
+    wind->setValue (0);
+    sea.wait ();
+    QCOMPARE (redPixels (), 0);
+    sea.panel.setPlotter (nullptr);
 }
 
 //===========================================================================

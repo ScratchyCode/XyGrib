@@ -24,6 +24,8 @@
     <li><a href="#modello">Quale modello scegliere</a></li>
     <li><a href="#rotta">Proiettare la rotta</a></li>
     <li><a href="#risultato">Leggere il risultato</a></li>
+    <li><a href="#maltempo">Girare attorno al maltempo</a></li>
+    <li><a href="#logbook">Il logbook: dove sei davvero</a></li>
     <li><a href="#bolina">Di bolina con vento forte</a></li>
     <li><a href="#resa">Tarare la resa sulla tua barca</a></li>
     <li><a href="#lunga">Le traversate lunghe</a></li>
@@ -153,8 +155,8 @@
 
   <h3 id="terra">La rotta tocca terra</h3>
   <p>La rotta è una linea tra due punti e può passare sopra un'isola. In quel caso il pannello lo dice, con le
-  miglia e il punto dove comincia. Sposta la partenza o la destinazione, oppure dividi la rotta: prima fino a
-  un punto al largo del capo da doppiare, poi da lì all'arrivo.</p>
+  miglia e il punto dove comincia. Trascina la linea sulla mappa al largo dell'isola o del capo da
+  doppiare: vedi <a href="#maltempo">come si spostano i waypoint</a>.</p>
   <p>Il controllo usa le coste della mappa, precise a circa un chilometro, 200 metri con le «Mappe ad alta
   risoluzione». Non guarda il primo miglio dalla partenza e l'ultimo prima dell'arrivo, dove ci sono i porti,
   e non conosce scogli e isole piccole: per quelli c'è l'avviso delle secche. Guarda solo la linea disegnata:
@@ -182,6 +184,84 @@
   mancare. Il primo miglio e l'ultimo non contano, come per la terra, e il controllo non vale dove si va a
   bordi. I 5 metri sono fissi: se peschi molto, o con onda, tieniti più al largo. Serve sempre la carta
   nautica.</p>
+</section>
+
+<section id="maltempo">
+  <h2>Girare attorno al maltempo</h2>
+  <p>Una rotta «Da A a B» si può piegare con il mouse, per passare lontano da una bassa pressione o da un ostacolo.</p>
+  <ol>
+    <li>Scarica le previsioni con «Scarica il vento per questa rotta...»: prende anche le onde.</li>
+    <li>In «Limiti meteo» scrivi il vento e l'onda che non vuoi superare. Dove la rotta li supera compare una
+    fascia rossa.</li>
+    <li>Trascina la linea: lì nasce un waypoint, il rombo blu. Mentre ti fermi con il mouse la mappa va all'ora in cui
+    la barca è in quel punto, quindi la bassa pressione è dove sarà allora.</li>
+    <li>Guarda i numeri vicino al mouse: vento e onda lì, miglia e ore in più della rotta diretta, e il peggio che
+    incontri su tutta la rotta.</li>
+    <li>Aggiungi altri waypoint allo stesso modo. Con il tasto destro ne togli uno, «Annulla» torna indietro e «Rotta
+    diretta» li toglie tutti.</li>
+  </ol>
+  <figure>
+    <img loading="lazy" src="immagini/rotta-waypoint.jpg" width="1181" height="884" alt="Rotta dalle Azzorre a Brest piegata verso sud con un waypoint, la rotta diretta tratteggiata e la tabella che le confronta">
+    <figcaption>Dalle Azzorre a Brest: la diretta, tratteggiata, passa 34 ore con più di 4 metri d'onda. Passando più a sud
+    sono 42 miglia e 14 ore in più, e l'onda resta sotto i 4 metri.</figcaption>
+  </figure>
+  <p>La tabella del risultato confronta le due rotte. Guarda anche «Meno di 6 kt di vento»: allontanarsi troppo dalla
+  burrasca può voler dire restare senza vento. Se compare «Senza previsione», su quelle ore il confronto non vale.</p>
+  <p>Tre cose da ricordare:</p>
+  <ul>
+    <li>La posizione di una bassa pressione dopo 4 o 5 giorni è incerta: tieni un margine largo e rifai il giro con
+    ogni previsione nuova.</li>
+    <li>I limiti guardano il vento medio e l'altezza significativa. Le raffiche sono più forti, e qualche onda
+    è alta quasi il doppio.</li>
+    <li>Il programma non cerca la rotta migliore: mostra che cosa trovi su quella che scegli tu.</li>
+  </ul>
+</section>
+
+<section id="logbook">
+  <h2>Il logbook: dove sei davvero</h2>
+  <p>La rotta è una previsione. Il logbook raccoglie quello che succede: ogni tanto salvi un punto nave, e il programma
+  dice di quanto ti sei spostato rispetto alla stima, quanto c'entra la corrente e che prora tenere adesso per arrivare.
+  Si apre da «Mare», «Logbook», e funziona senza rete.</p>
+  <ol>
+    <li>Alla partenza scrivi la posizione del GPS e premi «Salva il punto». L'ora è quella di adesso, ma si può cambiare:
+    così inserisci anche i punti annotati su carta.</li>
+    <li>In navigazione salva un punto ogni una o due ore, e a ogni virata o cambio di prora. Ogni volta scrivi la prora e
+    la velocità del log <strong>tenute in media dal punto precedente</strong>.</li>
+    <li>In «Destinazione» premi «Quella della rotta», oppure scegline una sulla mappa.</li>
+  </ol>
+  <p>La velocità deve essere quella del log, sull'acqua. Con quella del GPS la corrente sparirebbe dal conto, perché il
+  GPS la contiene già. Se leggi la bussola, metti in «Correz. bussola» la somma di declinazione e deviazione, positiva a est:
+  3 gradi dimenticati, a 5 nodi, sembrano un quarto di nodo di corrente.</p>
+  <figure>
+    <img loading="lazy" src="immagini/logbook.jpg" width="862" height="928" alt="Quattro tratti di navigazione da Ostia verso ovest, con il punto stimato e lo spostamento, e il pannello Logbook con la prora da tenere">
+    <figcaption>Una navigazione simulata da Ostia verso le Bocche di Bonifacio. In blu i punti nave, il quadratino è il
+    punto stimato dell'ultimo tratto e la freccia lo spostamento.</figcaption>
+  </figure>
+  <h3>Che prora tenere</h3>
+  <p>Con l'ultimo punto scelto nella tabella leggi la Pv per la destinazione, la velocità sul fondo e l'arrivo, calcolati
+  in più modi: con lo spostamento che hai misurato, con la corrente prevista e, se ci sono, con corrente e scarroccio ricavati
+  dalle due mure. Se le prore sono vicine puoi fidarti di più; se sono lontane, rifai presto il punto. Il conto usa la
+  velocità dell'ultimo tratto, o quella che scrivi tu.</p>
+  <p>«Proietta la rotta dall'ultimo punto» rifà la rotta da dove sei, con il vento previsto.</p>
+  <h3>Corrente o scarroccio?</h3>
+  <p>Lo spostamento è la distanza tra il punto stimato e quello vero. Dentro c'è tutto: corrente, scarroccio, errori di
+  log, bussola e timone. Se il file aperto ha le correnti, il programma toglie quella prevista e divide il resto:</p>
+  <ul>
+    <li><strong>di traverso, sottovento:</strong> scarroccio probabile, se la corrente era davvero quella prevista. Se è più
+    del normale per quell'andatura il pannello lo dice, perché allora anche la corrente era diversa;</li>
+    <li><strong>lungo la prora:</strong> il log che segna troppo o troppo poco, o una corrente diversa.</li>
+  </ul>
+  <p>Con un tratto solo non si può andare oltre. Di bolina, invece, bastano due tratti su mure opposte: lo scarroccio cambia
+  lato, la corrente no, e il programma li separa senza usare la previsione. I due tratti devono finire a meno di 6 ore uno dall'altro
+  e la corrente deve essere rimasta la stessa: vicino a stretti e maree non vale.</p>
+  <p>Accanto trovi quanto pesa un errore di 3° di bussola e del 5 % di log. Se lo spostamento è più piccolo, può essere solo
+  quello.</p>
+  <h3>Il diario</h3>
+  <p>Ogni punto resta salvato con la corrente e il vento previsti in quel momento, se il file aperto copriva il tratto: il
+  confronto rimane anche quando scarichi una previsione nuova. Segna anche il vento vero che osservi. Dopo qualche tratto a vela tra
+  il traverso e il lasco leggi la resa misurata della tua barca, da copiare nella <a href="#resa">proiezione della rotta</a>.</p>
+  <p>«Qui comincia una nuova navigazione» separa un'uscita dall'altra. «Salva una copia...» scrive tutto in una tabella CSV, da
+  tenere al sicuro o aprire con un foglio di calcolo.</p>
 </section>
 
 <section id="bolina">
@@ -212,6 +292,7 @@
 
 <section id="resa">
   <h2>Tarare la resa sulla tua barca</h2>
+  <p>Se usi il <a href="#logbook">logbook</a> il conto lo fa lui. A mano si fa così.</p>
   <p>100 % è un equipaggio da regata con la carena pulita. Il programma parte da 90 %, ma il
   numero giusto lo dà la tua barca:</p>
   <ol>
@@ -277,8 +358,8 @@
   <ol>
     <li><strong>Bolina con vento forte.</strong> La correzione spiegata <a href="#bolina">qui sopra</a> c'è dalla
     versione 1.6.0. Prima una barca da crociera guadagnava controvento la stessa velocità con 16 e con 25 nodi, e
-    l'arrivo era troppo ottimista. I valori sono una media ragionata: servono navigazioni vere per correggerli.</li>
-    <li><strong>Onde previste.</strong> Usare quelle del modello, quando il file le ha, al posto della media.</li>
+    l'arrivo era troppo ottimista. I valori sono una media ragionata: servono navigazioni vere per correggerli, e il <a href="#logbook">logbook</a> serve anche a questo.</li>
+    <li><strong>Onde previste.</strong> Usare quelle del modello anche per la velocità, quando il file le ha, al posto della media.</li>
     <li><strong>Polare della tua barca.</strong> Leggerla da un file, al posto delle curve generiche.</li>
   </ol>
   <p>Le novità di ogni versione sono in

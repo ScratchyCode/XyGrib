@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <cmath>
+#include <optional>
 
 #include <QApplication>
 #include <QPushButton>
@@ -47,13 +48,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "AngleConverterDialog.h"
 #include "DialogDownloadMaps.h"
 #include "DepthLayer.h"
+#include "LogbookPanel.h"
 #include "RoutePanel.h"
+#include "RouteWeather.h"
 #include "DataQString.h"
 //#include "CurveDrawer.h"
 
 //-------------------------------------------------
 // Of the places of the panels saved in the settings: see the constructor.
-static const int WINDOW_STATE_VERSION = 1;
+static const int WINDOW_STATE_VERSION = 2;
 
 // Settings of the isolines on the pressure levels, like showIsotherms_925hpa.
 static QString levelSetting (const char *name, int index)
@@ -456,15 +459,50 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     // Route projection
     //-----------------------------------------------------------
     terre->setRouteLayer (routePanel->routeLayer ());
+    terre->setHandles (routePanel);
+    connect (routePanel, &RoutePanel::dragged, this, [this] (const QString &text) {
+        if (text.isEmpty ())
+            QToolTip::hideText ();
+        else
+            QToolTip::showText (QCursor::pos () + QPoint (16, 16), text, terre, QRect (), 60000);
+    });
+    connect (routePanel, &RoutePanel::timeAsked, this, &MainWindow::showForecastAt);
     connect (mb->acSea_Route, &QAction::triggered, routePanel, &QWidget::setVisible);
     connect (routePanel->toggleViewAction (), &QAction::toggled,
              mb->acSea_Route, &QAction::setChecked);
     connect (routePanel, &RoutePanel::routeChanged, terre, &Terrain::updateOverlay);
-    connect (routePanel, &RoutePanel::pickingPoint, terre, &Terrain::setPickingPoint);
+    // (the next click on the map is for one panel only)
+    connect (routePanel, &RoutePanel::pickingPoint, terre, [this] (bool on) {
+        if (on)
+            logbookPanel->stopPicking ();
+        terre->setPickingPoint (on); });
     connect (terre, &Terrain::pointPicked, routePanel, &RoutePanel::pointPicked);
     connect (terre, &Terrain::meteoDataClosing, routePanel, [this] {
-        routePanel->setPlotter (nullptr); });
+        routePanel->setPlotter (nullptr);
+        logbookPanel->setPlotter (nullptr); });
     connect (routePanel, &RoutePanel::downloadAsked, this, &MainWindow::downloadForRoute);
+    //-----------------------------------------------------------
+    // Logbook
+    //-----------------------------------------------------------
+    terre->setLogbookLayer (logbookPanel->logbookLayer ());
+    connect (mb->acSea_Logbook, &QAction::triggered, logbookPanel, &QWidget::setVisible);
+    connect (logbookPanel->toggleViewAction (), &QAction::toggled,
+             mb->acSea_Logbook, &QAction::setChecked);
+    // (they are one over the other: the one asked for comes to the front)
+    for (QAction *action : {mb->acSea_Route, mb->acSea_Logbook})
+        connect (action, &QAction::triggered, this, [this, action] (bool on) {
+            if (on)
+                (action == menuBar->acSea_Route ? static_cast<QDockWidget *> (routePanel)
+                                                : logbookPanel)->raise (); });
+    connect (logbookPanel, &LogbookPanel::logbookChanged, terre, &Terrain::updateOverlay);
+    connect (logbookPanel, &LogbookPanel::pickingPoint, terre, [this] (bool on) {
+        if (on)
+            routePanel->stopPicking ();
+        terre->setPickingPoint (on); });
+    connect (terre, &Terrain::pointPicked, logbookPanel, &LogbookPanel::pointPicked);
+    connect (logbookPanel, &LogbookPanel::routeAsked, routePanel, [this] {
+        routePanel->show ();
+        routePanel->raise (); });
     //-----------------------------------------------------------
     // Seabed
     //-----------------------------------------------------------
@@ -568,6 +606,10 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     this->addDockWidget (Qt::RightDockWidgetArea, routePanel);
     this->splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
     routePanel->hide ();
+    logbookPanel = new LogbookPanel (Settings::getSettingsDir () + "/xygrib_logbook.csv", routePanel, this);
+    this->addDockWidget (Qt::RightDockWidgetArea, logbookPanel);
+    this->tabifyDockWidget (routePanel, logbookPanel);
+    logbookPanel->hide ();
 
     const QString tilesDir = QStandardPaths::writableLocation (QStandardPaths::CacheLocation)
                                 + "/tiles";
@@ -610,12 +652,17 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     else
         move (QGuiApplication::primaryScreen ()->availableGeometry ().center () - rect ().center ());
     const QByteArray state = Util::getSetting("mainWindowState", QByteArray()).toByteArray();
-    if (! restoreState (state, WINDOW_STATE_VERSION)
-            // saved before there was the route panel: at the left of the colours
-            && restoreState (state)
-            && dockWidgetArea (colorScaleWidget) == Qt::RightDockWidgetArea
-            && ! colorScaleWidget->isFloating ())
-        splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
+    if (! restoreState (state, WINDOW_STATE_VERSION)) {
+        // saved before there was the logbook, or the route panel too: at the left of
+        // the colours
+        if (! restoreState (state, 1) && restoreState (state)
+                && dockWidgetArea (colorScaleWidget) == Qt::RightDockWidgetArea
+                && ! colorScaleWidget->isFloating ())
+            splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
+        if (! routePanel->isFloating ())
+            tabifyDockWidget (routePanel, logbookPanel);
+        logbookPanel->hide ();
+    }
 }
 //-----------------------------------------------
 MainWindow::~MainWindow()
@@ -754,6 +801,7 @@ void MainWindow::slotMap_Projection(QAction *act)
 void MainWindow::slotTimeZoneChanged()
 {
     routePanel->updateTimeZone ();
+    logbookPanel->updateTimeZone ();
     if (terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk())
     {
         menuBar->updateListeDates(
@@ -1122,6 +1170,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
         dateChooser->setGriddedPlotter (plotter);
         dateChooser->setVisible (Util::getSetting("showDateChooser", true).toBool());
         routePanel->setPlotter (plotter);
+        logbookPanel->setPlotter (plotter);
         //-----------------------------------------------
         updateGriddedData ();
     }
@@ -1960,7 +2009,7 @@ void MainWindow::slotMouseClicked(QMouseEvent * e)
 
         case Qt::RightButton :
             // Affiche un menu popup
-            menuPopupBtRight->exec(QCursor::pos());
+            showPopupMenu (e);
             break;
 
         default :
@@ -1980,9 +2029,43 @@ void MainWindow::slotMouseMoved (QMouseEvent *e)
     }
 }
 //----------------------------------------------------
+// On the route its waypoints come before the usual actions.
+void MainWindow::showPopupMenu (QMouseEvent *e)
+{
+    QMenu menu (this);
+    if (routePanel->fillMenu (&menu, proj, e->position ())) {
+        menu.addSeparator ();
+        menu.addActions (menuPopupBtRight->actions ());
+        menu.exec (QCursor::pos ());
+    }
+    else
+        menuPopupBtRight->exec (QCursor::pos ());
+}
+//----------------------------------------------------
+// The nearest time that the file has. Beyond its end the last weather would seem that
+// of the time asked: the map stays as it is.
+void MainWindow::showForecastAt (double time)
+{
+    GriddedPlotter *plotter = terre->getGriddedPlotter ();
+    if (! plotter || ! plotter->isReaderOk ())
+        return;
+    const std::set<time_t> *dates = plotter->getListDates ();
+    const double tolerance = RouteWeather::maxWindGap * 3600 / 2;
+    std::optional<time_t> nearest;
+    for (time_t date : *dates)
+        if (std::fabs (date - time) <= (nearest ? std::fabs (*nearest - time) : tolerance))
+            nearest = date;
+    if (! nearest || *nearest == plotter->getCurrentDate ())
+        return;
+    terre->setCurrentDate (*nearest);
+    menuBar->updateCurrentDate (*nearest);
+    dateChooser->setDate (*nearest);
+    updateBoardPanel ();
+}
+//----------------------------------------------------
 void MainWindow::showRouteToolTip (QMouseEvent *e)
 {
-    if (terre->isDraggingMap ())
+    if (terre->isDraggingMap () || terre->isDraggingHandle ())
         return;
     const QString text = routePanel->textUnderMouse (proj, e->position ());
     if (! text.isEmpty ())

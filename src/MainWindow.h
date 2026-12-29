@@ -171,6 +171,7 @@ public slots:
         QToolBar     *toolBar;
         BoardPanel   *boardPanel;
         class RoutePanel *routePanel;
+        class LogbookPanel *logbookPanel;
         class DepthLayer *depthLayer;
         QStatusBar   *statusBar;
         DateChooser  *dateChooser;
@@ -217,6 +218,8 @@ public slots:
         int  mouseClicX = 0, mouseClicY = 0;
         void updateBoardPanel ();
         void showRouteToolTip (QMouseEvent *e);
+        void showPopupMenu (QMouseEvent *e);
+        void showForecastAt (double time);
         bool routeToolTip = false;      // shown now
         void openDownloadedFile (const QString& fileName, int missing);
         void downloadForRoute (double west, double south, double east, double north,

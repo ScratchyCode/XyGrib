@@ -149,6 +149,40 @@ SailRoute::Sampler RouteWeather::current (GriddedReader *reader)
     return sampler (findCurrent (reader));
 }
 
+SailRoute::WaveSampler RouteWeather::waves (GriddedReader *reader)
+{
+    const DataCode code (GRB_WAV_SIG_HT, LV_GND_SURF, 0);
+    if (! reader || ! reader->isOk () || ! reader->hasData (code))
+        return SailRoute::WaveSampler ();
+    std::vector<std::pair<time_t, GriddedRecord *>> frames;
+    for (time_t date : reader->getListDates ())
+        if (GriddedRecord *record = reader->getRecord (code, date))
+            frames.push_back ({date, record});
+    if (frames.empty ())
+        return SailRoute::WaveSampler ();
+    return [frames] (const SailRoute::Position &p, double time) -> std::optional<double> {
+        const double lon = SailRoute::normalized180 (p.lon);
+        const auto height = [&] (GriddedRecord *record) -> std::optional<double> {
+            const double h = record->getInterpolatedValue (lon, p.lat, true);
+            return GribDataIsDef (h) ? std::optional<double> (h) : std::nullopt;
+        };
+        const auto next = std::lower_bound (frames.begin (), frames.end (), time - 0.5,
+                            [] (const auto &frame, double t) {return double (frame.first) < t;});
+        if (next == frames.end ())
+            return std::nullopt;
+        if (double (next->first) <= time + 0.5)
+            return height (next->second);
+        if (next == frames.begin ())
+            return std::nullopt;
+        const auto &previous = *(next - 1);
+        const auto h0 = height (previous.second), h1 = height (next->second);
+        if (! h0 || ! h1 || Gap {previous.first, next->first}.isTooLong ())
+            return std::nullopt;
+        const double k = (time - previous.first) / double (next->first - previous.first);
+        return *h0 + k*(*h1 - *h0);
+    };
+}
+
 //---------------------------------------------------------------------------
 bool RouteWeather::windPeriod (GriddedReader *reader, time_t *first, time_t *last)
 {

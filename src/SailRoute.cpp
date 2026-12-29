@@ -392,8 +392,9 @@ class Calculation
 {
     public:
         Calculation (const Plan &plan, const BoatModel &boat,
-                     const Sampler &wind, const Sampler &current)
-            : plan (plan), boat (boat), wind (wind), current (current) {}
+                     const Sampler &wind, const Sampler &current,
+                     const WaveSampler &waves)
+            : plan (plan), boat (boat), wind (wind), current (current), waves (waves) {}
 
         Route run ();
 
@@ -402,10 +403,20 @@ class Calculation
         const BoatModel &boat;
         const Sampler &wind;
         const Sampler &current;
-        double length = 0;          // to the destination
-        double bearing = 0;         // at the departure
+        const WaveSampler &waves;
+        struct Leg
+        {
+            Position from, to;
+            double start = 0, end = 0;      // miles from the departure
+            double bearing = 0;             // at its beginning
+            int    via = -1;                // the place where it ends
+        };
+        std::vector<Leg> legs;      // to the destination, never empty then
+        double length = 0;          // of all of them
         Route route;
 
+        void     chooseLegs ();
+        const Leg &legAt (double miles) const;
         Position positionAt (double miles) const;
         double   courseAt (const Position &p, double miles) const;
         Point    look (const Position &p, double time, double course) const;
@@ -419,20 +430,54 @@ class Calculation
 //---------------------------------------------------------------------------
 // To the destination
 //---------------------------------------------------------------------------
+void Calculation::chooseLegs ()
+{
+    const bool greatCircle = plan.path == Plan::GREAT_CIRCLE;
+    Position from = plan.from;
+    for (size_t i = 0; i <= plan.via.size (); i++) {
+        const bool last = i == plan.via.size ();
+        Leg leg;
+        leg.from = from;
+        leg.to = last ? plan.to : plan.via [i];
+        leg.via = last ? -1 : int (i);
+        const double miles = greatCircle ? greatCircleDistance (leg.from, leg.to)
+                                         : rhumbDistance (leg.from, leg.to);
+        // (two places one over the other have no direction between them)
+        if (miles < 0.01)
+            continue;
+        leg.bearing = greatCircle ? greatCircleBearing (leg.from, leg.to)
+                                  : rhumbBearing (leg.from, leg.to);
+        leg.start = length;
+        length += miles;
+        leg.end = length;
+        legs.push_back (leg);
+        from = leg.to;
+    }
+}
+// Where two legs meet it is the second one: there the boat already goes that way.
+const Calculation::Leg &Calculation::legAt (double miles) const
+{
+    size_t i = 0;
+    while (i + 1 < legs.size () && miles > legs [i].end - 1e-6)
+        i ++;
+    return legs [i];
+}
 Position Calculation::positionAt (double miles) const
 {
+    const Leg &leg = legAt (miles);
     return plan.path == Plan::GREAT_CIRCLE
-                    ? greatCirclePoint (plan.from, bearing, miles)
-                    : rhumbPoint (plan.from, bearing, miles);
+                    ? greatCirclePoint (leg.from, leg.bearing, miles - leg.start)
+                    : rhumbPoint (leg.from, leg.bearing, miles - leg.start);
 }
 double Calculation::courseAt (const Position &p, double miles) const
 {
+    const Leg &leg = legAt (miles);
     if (plan.path == Plan::RHUMB_LINE)
-        return bearing;
-    // The bearing of the destination is not defined once there.
-    if (length - miles > 0.01)
-        return greatCircleBearing (p, plan.to);
-    return normalized360 (greatCircleBearing (plan.to, plan.from) + 180);
+        return leg.bearing;
+    // The bearing of the end of the leg is not defined once there.
+    if (leg.end - miles > 0.01)
+        return greatCircleBearing (p, leg.to);
+    return normalized360 (greatCircleBearing (leg.to, leg.from) + 180);
 }
 
 //---------------------------------------------------------------------------
@@ -472,6 +517,8 @@ Point Calculation::look (const Position &position, double time, double course) c
         p.wind = wind (position, time);
     if (current)
         p.current = current (position, time);
+    if (waves)
+        p.waves = waves (position, time);
     p.windOnWater = windOverWater (p.wind, p.current);
     const double east  = p.current.known ? p.current.east : 0;
     const double north = p.current.known ? p.current.north : 0;
@@ -524,15 +571,19 @@ void Calculation::follow ()
     double miles = 0;
     double seconds = 0;
     double waiting = 0;
+    int reached = -1;                   // the place of plan.via where the boat is
 
     route.end = Route::COMPLETE;
     while (true) {
         Point p = look (position, plan.departure + seconds,
                         byHeading ? plan.heading : courseAt (position, miles));
         p.miles = miles;
+        p.via = reached;
+        reached = -1;
         route.track.push_back (p);
 
         double dt = TRACK_SECONDS;
+        double next = 0;                // the end of this leg, when it is near
         bool last = false;
         if (! byHeading) {
             if (length - miles < 1e-6)
@@ -547,7 +598,9 @@ void Calculation::follow ()
             }
             else {
                 waiting = 0;
-                const double toArrival = (length - miles) / p.speedOverGround * 3600;
+                // (the line turns exactly there)
+                next = legAt (miles).end;
+                const double toArrival = (next - miles) / p.speedOverGround * 3600;
                 if (toArrival <= dt) {
                     dt = toArrival;
                     last = true;
@@ -575,7 +628,7 @@ void Calculation::follow ()
                  && p.speed < becalmedSpeed)
             route.hoursBecalmed += dt/3600;
         const double step = p.speedOverGround * dt/3600;
-        miles = last ? length : miles + step;
+        miles = last ? next : miles + step;
         seconds += dt;
         if (byHeading) {
             position = rhumbPoint (position, p.course, step);
@@ -583,7 +636,13 @@ void Calculation::follow ()
         }
         else {
             const double lon = position.lon;
-            position = positionAt (miles);
+            if (last) {
+                const Leg &leg = legAt (next - 0.001);
+                position = leg.to;
+                reached = leg.via;
+            }
+            else
+                position = positionAt (miles);
             position.lon = nearLongitude (position.lon, lon);
         }
     }
@@ -614,6 +673,8 @@ Point Calculation::at (double value, bool hours) const
     const double k = (value - measure (a)) / (measure (b) - measure (a));
     if (k > 1 - 1e-6)
         return b;
+    if (k < 1e-6)
+        return a;
 
     Position position;
     position.lon = a.position.lon + k*(b.position.lon - a.position.lon);
@@ -639,18 +700,34 @@ void Calculation::choosePoints ()
 //---------------------------------------------------------------------------
 void Calculation::chooseWaypoints ()
 {
-    const size_t MAX_WAYPOINTS = 200;
+    const int MAX_WAYPOINTS = 200;
     double step = plan.waypointValue;
     const bool hours = plan.waypoints == Plan::BY_HOURS;
     const double total = hours ? route.hours : route.miles;
     if (plan.waypoints == Plan::BY_LEGS)
         step = total / std::max (1.0, std::round (plan.waypointValue));
-    if (plan.waypoints == Plan::NO_WAYPOINTS || step <= 0)
+    // Where the boat must pass
+    for (const Point &p : route.track)
+        if (p.via >= 0)
+            route.waypoints.push_back (p);
+    const size_t passages = route.waypoints.size ();
+    if (plan.waypoints == Plan::NO_WAYPOINTS || step <= 0) {
+        if (passages > 0)
+            route.waypoints.push_back (route.track.back ());
         return;
-    // (the last leg is the shorter one; no waypoint right before the end)
-    for (int i = 1; i*step < total - 0.02*step
-                    && route.waypoints.size () < MAX_WAYPOINTS-1; i++)
-        route.waypoints.push_back (at (i*step, hours));
+    }
+    // (the last leg is the shorter one; no waypoint right before the end, and none
+    // to check near those above)
+    const auto measure = [hours] (const Point &p) {return hours ? p.hours : p.miles;};
+    for (int i = 1; i*step < total - 0.02*step && i < MAX_WAYPOINTS; i++) {
+        const bool isNear = std::any_of (route.waypoints.begin (),
+                                route.waypoints.begin () + passages, [&] (const Point &p) {
+                                    return std::fabs (measure (p) - i*step) < 0.3*step;});
+        if (! isNear)
+            route.waypoints.push_back (at (i*step, hours));
+    }
+    std::stable_sort (route.waypoints.begin (), route.waypoints.end (),
+                      [] (const Point &a, const Point &b) {return a.miles < b.miles;});
     route.waypoints.push_back (route.track.back ());
 }
 
@@ -658,12 +735,8 @@ void Calculation::chooseWaypoints ()
 Route Calculation::run ()
 {
     if (plan.mode == Plan::TO_DESTINATION) {
-        const bool greatCircle = plan.path == Plan::GREAT_CIRCLE;
-        length  = greatCircle ? greatCircleDistance (plan.from, plan.to)
-                              : rhumbDistance (plan.from, plan.to);
-        bearing = greatCircle ? greatCircleBearing (plan.from, plan.to)
-                              : rhumbBearing (plan.from, plan.to);
-        if (length < 0.01)
+        chooseLegs ();
+        if (legs.empty ())
             return route;
     }
     else if (plan.hours <= 0)
@@ -702,9 +775,53 @@ double windShift (const Route &route, const Point &from)
 
 //---------------------------------------------------------------------------
 Route compute (const Plan &plan, const BoatModel &boat,
-               const Sampler &wind, const Sampler &current)
+               const Sampler &wind, const Sampler &current, const WaveSampler &waves)
 {
-    return Calculation (plan, boat, wind, current).run ();
+    return Calculation (plan, boat, wind, current, waves).run ();
+}
+
+//===========================================================================
+// Weather met
+//===========================================================================
+Exposure exposure (const Route &route, const Limits &limits)
+{
+    Exposure e;
+    for (size_t i = 0; i < route.track.size (); i++) {
+        const Point &p = route.track [i];
+        if (p.wind.known && (! e.strongest || p.wind.speed () > e.strongest->wind.speed ()))
+            e.strongest = p;
+        if (p.waves && (! e.highest || *p.waves > *e.highest->waves))
+            e.highest = p;
+        if (i + 1 == route.track.size ())
+            break;
+        const double hours = route.track [i+1].hours - p.hours;
+        if (limits.exceededBy (p))
+            e.hoursBeyond += hours;
+        if (p.wind.known && p.wind.speed () < lightWind)
+            e.hoursOfLightWind += hours;
+        if (! p.waves)
+            e.hoursWithoutWaves += hours;
+    }
+    return e;
+}
+
+//---------------------------------------------------------------------------
+std::vector<Position> stillAhead (const Route &route, const std::vector<Position> &via,
+                                  const Position &boat)
+{
+    size_t passed = 0, passedAtNearest = 0;
+    double nearest = 1e9;
+    for (const Point &p : route.track) {
+        const double d = greatCircleDistance (p.position, boat);
+        if (d < nearest) {
+            nearest = d;
+            // (on the place itself: it is reached)
+            passedAtNearest = p.via >= 0 ? size_t (p.via) + 1 : passed;
+        }
+        if (p.via >= 0)
+            passed = size_t (p.via) + 1;
+    }
+    return std::vector<Position> (via.begin () + std::min (passedAtNearest, via.size ()), via.end ());
 }
 
 } // namespace SailRoute

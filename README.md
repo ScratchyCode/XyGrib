@@ -3,8 +3,9 @@
 **Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
 preparare la navigazione a vela con un approccio "venimo facenno".
 
-**Versione 1.6.1 del 29 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
-proiettata sul vento previsto, le correnti marine, i fondali, l'avviso se la rotta tocca terra e la guida in italiano.
+**Versione 1.8.0 del 29 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
+proiettata sul vento previsto, le correnti marine, i fondali, l'avviso se la rotta tocca terra, il logbook e la
+guida in italiano.
 
 **[Presentazione](https://scratchycode.github.io/XyGrib/)** ·
 **[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
@@ -56,8 +57,12 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 - Scarica le previsioni direttamente dai servizi meteo: ICON-EU, ICON-2I per l'Italia, ECMWF, GFS e
   i modelli delle onde. Arome e Arpege con una chiave gratuita di Météo-France.
 - Proietta la rotta sul vento previsto: orari, andature, velocità stimata, ore di motore o di bonaccia.
+- Lascia spostare la rotta sulla mappa per girare attorno al maltempo, con il confronto con quella diretta e i
+  tuoi limiti di vento e onda.
 - Avvisa se la rotta tocca terra e, a parte, se passa sulle secche: meno di 5 metri d'acqua.
 - Tiene conto delle correnti marine e mostra fondali, isobate e segnalamenti.
+- Tiene un logbook: dai punti nave ricava lo spostamento reale, lo confronta con la corrente prevista e dice che
+  prora tenere per arrivare.
 - Funziona senza rete con quello che hai già scaricato.
 
 ## Cosa non fa
@@ -67,7 +72,8 @@ leggere i colori della rotta e come tarare la stima sulla propria barca.
 - I fondali sono indicativi: hanno un valore ogni 115 metri, e uno scoglio isolato può mancare. La rotta è
   una linea tra due punti: gli avvisi della terra e delle secche non valgono dove si va a bordi.
 - La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca. Di bolina con
-  vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste non sono usate.
+  vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste servono per i limiti, non per la
+  velocità.
 
 ## Usarlo bene
 
@@ -85,7 +91,7 @@ In ordine di importanza, senza una data:
 1. **Bolina con vento forte.** Dalla 1.6.0 la stima cala sopra i 10 nodi di vento, a vela e a motore. Prima
    una barca da crociera guadagnava controvento la stessa velocità con 16 e con 25 nodi, e l'arrivo era troppo
    ottimista. I valori sono una media ragionata: servono navigazioni vere per correggerli.
-2. **Onde previste.** Usare quelle del modello, quando il file le ha, al posto della media.
+2. **Onde previste.** Usare quelle del modello anche per la velocità, quando il file le ha, al posto della media.
 3. **Polare della tua barca.** Leggerla da un file, al posto delle curve generiche.
 
 ## Per chi vuole metterci le mani

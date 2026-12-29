@@ -151,6 +151,17 @@
     </message>
 </context>
 <context>
+    <name>AngleSpinBox</name>
+    <message>
+        <source>Latitude, for example: 43°30.5&apos;N   43 30 30 N   43.5084</source>
+        <translation>Latitudine, per esempio: 43°30.5&apos;N   43 30 30 N   43.5084</translation>
+    </message>
+    <message>
+        <source>Longitude, for example: 9°15.2&apos;E   9 15 12 E   9.2533   -5.5 (west)</source>
+        <translation>Longitudine, per esempio: 9°15.2&apos;E   9 15 12 E   9.2533   -5.5 (ovest)</translation>
+    </message>
+</context>
+<context>
     <name>AnimCommand</name>
     <message>
         <source>Close the window</source>
@@ -632,6 +643,13 @@
     </message>
 </context>
 <context>
+    <name>DepthLayer</name>
+    <message>
+        <source>Not for navigation</source>
+        <translation>Non per la navigazione</translation>
+    </message>
+</context>
+<context>
     <name>DialogApiKeys</name>
     <message>
         <source>API keys</source>
@@ -654,6 +672,93 @@ Le chiavi restano nel file delle impostazioni di XyGrib e vengono inviate solo a
     <message>
         <source>Create a free account on &lt;a href=&quot;https://portail-api.meteofrance.fr/web/en&quot;&gt;portail-api.meteofrance.fr&lt;/a&gt;, subscribe to the AROME and/or ARPEGE model APIs, then paste the API key here (account menu → &apos;My API&apos; → choose the API → generate/copy the key).</source>
         <translation>Crea un account gratuito su &lt;a href=&quot;https://portail-api.meteofrance.fr/web/en&quot;&gt;portail-api.meteofrance.fr&lt;/a&gt;, iscriviti alle API dei modelli AROME e/o ARPEGE, poi incolla qui la chiave API (menu dell&apos;account → &apos;My API&apos; → scegli l&apos;API → genera/copia la chiave).</translation>
+    </message>
+</context>
+<context>
+    <name>DialogAvailability</name>
+    <message>
+        <source>Availability of the models</source>
+        <translation>Disponibilità dei modelli</translation>
+    </message>
+    <message>
+        <source>The last complete run of each model, as its server has it now. Open a model to see its other runs.</source>
+        <translation>L&apos;ultima corsa completa di ogni modello che si può scaricare adesso dal suo server. Aprendo un modello si vedono le altre corse.</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Modello</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Corsa</translation>
+    </message>
+    <message>
+        <source>Forecast</source>
+        <translation>Previsione</translation>
+    </message>
+    <message>
+        <source>Complete since</source>
+        <translation>Completa da</translation>
+    </message>
+    <message>
+        <source>Next run</source>
+        <translation>Prossima corsa</translation>
+    </message>
+    <message>
+        <source>Use this run</source>
+        <translation>Usa questa corsa</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>to +%1 h (%2 days)</source>
+        <translation>fino a +%1 h (%2 giorni)</translation>
+    </message>
+    <message>
+        <source>to +%1 h</source>
+        <translation>fino a +%1 h</translation>
+    </message>
+    <message>
+        <source>%1, arriving: almost complete</source>
+        <translation>%1, in arrivo: quasi completa</translation>
+    </message>
+    <message>
+        <source>%1, expected at any moment</source>
+        <translation>%1, attesa a momenti</translation>
+    </message>
+    <message>
+        <source>%1, arriving: complete at about %2</source>
+        <translation>%1, in arrivo: completa verso le %2</translation>
+    </message>
+    <message>
+        <source>%1, at about %2</source>
+        <translation>%1, verso le %2</translation>
+    </message>
+    <message>
+        <source>needs an API key</source>
+        <translation>serve la chiave API</translation>
+    </message>
+    <message>
+        <source>no complete run</source>
+        <translation>nessuna corsa completa</translation>
+    </message>
+    <message>
+        <source>arriving</source>
+        <translation>in arrivo</translation>
+    </message>
+    <message>
+        <source>Asking the servers: %1 of %2...</source>
+        <translation>Chiedo ai server: %1 di %2...</translation>
+    </message>
+    <message>
+        <source>Checked at %1.</source>
+        <translation>Controllato alle %1.</translation>
     </message>
 </context>
 <context>
@@ -1909,7 +2014,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Skipped %1 unavailable field(s).</source>
-        <translation>Saltati %1 campi non disponibili.</translation>
+        <translation type="vanished">Saltati %1 campi non disponibili.</translation>
     </message>
     <message>
         <source>Step %1 of %2...</source>
@@ -2265,63 +2370,63 @@ Riprovare o interrompere il download?</translation>
     <name>GribLoadDialog</name>
     <message>
         <source>Réglages des Météotables</source>
-        <translation>Impostazioni delle tabelle meteo</translation>
+        <translation type="vanished">Impostazioni delle tabelle meteo</translation>
     </message>
     <message>
         <source>Vent</source>
-        <translation>Vento</translation>
+        <translation type="vanished">Vento</translation>
     </message>
     <message>
         <source>Précipitations</source>
-        <translation>Precipitazioni</translation>
+        <translation type="vanished">Precipitazioni</translation>
     </message>
     <message>
         <source>Nébulosité</source>
-        <translation>Nuvolosità</translation>
+        <translation type="vanished">Nuvolosità</translation>
     </message>
     <message>
         <source>Température</source>
-        <translation>Temperatura</translation>
+        <translation type="vanished">Temperatura</translation>
     </message>
     <message>
         <source>Pression</source>
-        <translation>Pressione</translation>
+        <translation type="vanished">Pressione</translation>
     </message>
     <message>
         <source>Point de rosée</source>
-        <translation>Punto di rugiada</translation>
+        <translation type="vanished">Punto di rugiada</translation>
     </message>
     <message>
         <source>Ecart température-point de rosée</source>
-        <translation>Differenza temperatura-punto di rugiada</translation>
+        <translation type="vanished">Differenza temperatura-punto di rugiada</translation>
     </message>
     <message>
         <source>Isotherme 0°C</source>
-        <translation>Isoterma 0°C</translation>
+        <translation type="vanished">Isoterma 0°C</translation>
     </message>
     <message>
         <source>Neige (chute possible)</source>
-        <translation>Neve (caduta possibile)</translation>
+        <translation type="vanished">Neve (caduta possibile)</translation>
     </message>
     <message>
         <source>Neige (hauteur)</source>
-        <translation>Neve (spessore)</translation>
+        <translation type="vanished">Neve (spessore)</translation>
     </message>
     <message>
         <source>Pluie verglaçante (chute possible)</source>
-        <translation>Pioggia ghiacciata (possibile precipitazione)</translation>
+        <translation type="vanished">Pioggia ghiacciata (possibile precipitazione)</translation>
     </message>
     <message>
         <source>Température potentielle</source>
-        <translation>Temperatura potenziale</translation>
+        <translation type="vanished">Temperatura potenziale</translation>
     </message>
     <message>
         <source>Valider</source>
-        <translation>Conferma</translation>
+        <translation type="vanished">Conferma</translation>
     </message>
     <message>
         <source>Annuler</source>
-        <translation>Annulla</translation>
+        <translation type="vanished">Annulla</translation>
     </message>
 </context>
 <context>
@@ -2398,6 +2503,415 @@ Riprovare o interrompere il download?</translation>
     </message>
 </context>
 <context>
+    <name>LogbookPanel</name>
+    <message>
+        <source>%1 kt towards %2</source>
+        <translation>%1 kt verso %2</translation>
+    </message>
+    <message>
+        <source>Logbook</source>
+        <translation>Logbook</translation>
+    </message>
+    <message>
+        <source>Some lines of the logbook can not be read. A copy of the file is in %1</source>
+        <translation>Alcune righe del logbook non si leggono. Una copia del file è in %1</translation>
+    </message>
+    <message>
+        <source>The logbook can not be read: %1</source>
+        <translation>Il logbook non si legge: %1</translation>
+    </message>
+    <message>
+        <source>Fix</source>
+        <translation>Punto nave</translation>
+    </message>
+    <message>
+        <source>Choose on the map</source>
+        <translation>Scegli su mappa</translation>
+    </message>
+    <message>
+        <source>Better to write the position of the GPS: a click on the map is less precise</source>
+        <translation>Meglio scrivere la posizione del GPS: un clic sulla mappa è meno preciso</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Posizione:</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Adesso</translation>
+    </message>
+    <message>
+        <source>Time:</source>
+        <translation>Ora:</translation>
+    </message>
+    <message>
+        <source>A new passage starts here</source>
+        <translation>Qui comincia una nuova navigazione</translation>
+    </message>
+    <message>
+        <source>Nothing is calculated between this fix and the one before</source>
+        <translation>Tra questo punto e quello prima non si calcola nulla</translation>
+    </message>
+    <message>
+        <source>Kept since the fix before, on average:</source>
+        <translation>Tenuti dal punto precedente, in media:</translation>
+    </message>
+    <message>
+        <source>As read on the compass. If you already have the true heading, leave 0 in the correction.</source>
+        <translation>Quella letta sulla bussola. Se hai già la prora vera, lascia 0 nella correzione.</translation>
+    </message>
+    <message>
+        <source>Compass heading:</source>
+        <translation>Prora bussola:</translation>
+    </message>
+    <message>
+        <source>Variation and deviation added together, east positive and west negative: true heading = compass + correction</source>
+        <translation>Declinazione e deviazione sommate, positive a est e negative a ovest: prora vera = bussola + correzione</translation>
+    </message>
+    <message>
+        <source>Compass correction:</source>
+        <translation>Correz. bussola:</translation>
+    </message>
+    <message>
+        <source>Log, speed</source>
+        <translation>Log, velocità</translation>
+    </message>
+    <message>
+        <source>Log, miles</source>
+        <translation>Log, miglia</translation>
+    </message>
+    <message>
+        <source>No log</source>
+        <translation>Senza log</translation>
+    </message>
+    <message>
+        <source>Through the water, not that of the GPS: the current is the difference between the two. The miles are those since the fix before.</source>
+        <translation>Rispetto all&apos;acqua, non quella del GPS: la corrente è la differenza tra le due. Le miglia sono quelle dal punto precedente.</translation>
+    </message>
+    <message>
+        <source>With the engine</source>
+        <translation>A motore</translation>
+    </message>
+    <message>
+        <source>True wind:</source>
+        <translation>Vento vero:</translation>
+    </message>
+    <message>
+        <source>Direction it comes from, from true north. Without it the program uses that of the forecast.</source>
+        <translation>Da dove viene, in gradi dal nord vero. Se manca, il programma usa quello previsto.</translation>
+    </message>
+    <message>
+        <source>Note:</source>
+        <translation>Nota:</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Destination</source>
+        <translation>Destinazione</translation>
+    </message>
+    <message>
+        <source>That of the route</source>
+        <translation>Quella della rotta</translation>
+    </message>
+    <message>
+        <source>The destination written in &quot;Route projection&quot;, from A to B</source>
+        <translation type="vanished">La destinazione scritta in «Proiezione rotta», da A a B</translation>
+    </message>
+    <message>
+        <source>that of the log</source>
+        <translation>quella del log</translation>
+    </message>
+    <message>
+        <source>Speed through the water from now on. At zero it is the one kept until the last fix.</source>
+        <translation>Velocità sull&apos;acqua da adesso in poi. A zero è quella tenuta fino all&apos;ultimo punto.</translation>
+    </message>
+    <message>
+        <source>Speed:</source>
+        <translation>Velocità:</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Risultato</translation>
+    </message>
+    <message>
+        <source>Route projection from the last fix</source>
+        <translation>Proietta la rotta dall&apos;ultimo punto</translation>
+    </message>
+    <message>
+        <source>Calculates the route again, with the wind of the forecast, from the last fix and its time</source>
+        <translation>Ricalcola la rotta con il vento previsto, dall&apos;ultimo punto e dalla sua ora</translation>
+    </message>
+    <message>
+        <source>Fixes</source>
+        <translation>Punti nave</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Ora</translation>
+    </message>
+    <message>
+        <source>Over the ground</source>
+        <translation>Sul fondo</translation>
+    </message>
+    <message>
+        <source>Heading and log</source>
+        <translation>Pv e log</translation>
+    </message>
+    <message>
+        <source>Drift</source>
+        <translation>Spostamento</translation>
+    </message>
+    <message>
+        <source>Forecast current</source>
+        <translation>Corrente prevista</translation>
+    </message>
+    <message>
+        <source>Leeway</source>
+        <translation>Scarroccio</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Nota</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Elimina</translation>
+    </message>
+    <message>
+        <source>Save a copy...</source>
+        <translation>Salva una copia...</translation>
+    </message>
+    <message>
+        <source>The whole logbook as a table (CSV), to be opened with a spreadsheet.
+The program keeps it in %1</source>
+        <translation>Tutto il logbook come tabella (CSV), da aprire con un foglio di calcolo.
+Il programma lo tiene in %1</translation>
+    </message>
+    <message>
+        <source> NM</source>
+        <translation> NM</translation>
+    </message>
+    <message>
+        <source>Save the change</source>
+        <translation>Salva la modifica</translation>
+    </message>
+    <message>
+        <source>Save the fix</source>
+        <translation>Salva il punto</translation>
+    </message>
+    <message>
+        <source>Write the position, or choose it on the map.</source>
+        <translation>Scrivi la posizione, o sceglila sulla mappa.</translation>
+    </message>
+    <message>
+        <source>There is already a fix at this time.</source>
+        <translation>C&apos;è già un punto nave a quest&apos;ora.</translation>
+    </message>
+    <message>
+        <source>Not saved: %1</source>
+        <translation>Non salvato: %1</translation>
+    </message>
+    <message>
+        <source>Delete the fix of %1?</source>
+        <translation>Elimino il punto nave di %1?</translation>
+    </message>
+    <message>
+        <source>start</source>
+        <translation>partenza</translation>
+    </message>
+    <message>
+        <source>Save the fix of the departure, then one from time to time: the program compares where you should be with where you are.</source>
+        <translation>Salva il punto della partenza, poi uno ogni tanto: il programma confronta dove dovresti essere con dove sei.</translation>
+    </message>
+    <message>
+        <source>What to steer is told with the last fix chosen in the table.</source>
+        <translation>La prora da tenere si legge scegliendo nella tabella l&apos;ultimo punto.</translation>
+    </message>
+    <message>
+        <source>From the fix before to this one</source>
+        <translation>Dal punto precedente a questo</translation>
+    </message>
+    <message>
+        <source>Start of the passage. The results come with the next fix.</source>
+        <translation>Inizio della navigazione. I risultati arrivano con il prossimo punto.</translation>
+    </message>
+    <message>
+        <source>Made good: %1 NM in %2, true course %3 at %4 kt</source>
+        <translation>Percorso sul fondo: %1 NM in %2, Rv %3 a %4 kt</translation>
+    </message>
+    <message>
+        <source>These numbers are not possible: check position, time and log.</source>
+        <translation>Numeri impossibili: controlla posizione, ora e log.</translation>
+    </message>
+    <message>
+        <source>Without the speed of the log the drift can not be calculated.</source>
+        <translation>Senza la velocità del log lo spostamento non si può calcolare.</translation>
+    </message>
+    <message>
+        <source>Dead reckoning: true heading %1 at %2 kt</source>
+        <translation>Stimato: Pv %1 a %2 kt</translation>
+    </message>
+    <message>
+        <source>Drift from the estimated place: &lt;b&gt;%1&lt;/b&gt;, %2 NM in all</source>
+        <translation>Spostamento dal punto stimato: &lt;b&gt;%1&lt;/b&gt;, %2 NM in tutto</translation>
+    </message>
+    <message>
+        <source>Current of the forecast: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Corrente prevista: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Current of the forecast: not known. Open a file with the sea currents that covers this leg.</source>
+        <translation>Corrente prevista: non nota. Apri un file con le correnti marine che copra questo tratto.</translation>
+    </message>
+    <message>
+        <source>What the forecast does not explain: %1</source>
+        <translation>Quello che la previsione non spiega: %1</translation>
+    </message>
+    <message>
+        <source>across the bow: %1° to leeward (with the engine)</source>
+        <translation>di traverso: %1° sottovento (a motore)</translation>
+    </message>
+    <message>
+        <source>across the bow, &lt;b&gt;%1°&lt;/b&gt; to leeward: more than the usual leeway with this wind angle (up to about %2°), so the current is another one too</source>
+        <translation>di traverso, &lt;b&gt;%1°&lt;/b&gt; sottovento: più del normale scarroccio a questa andatura (fino a circa %2°), quindi anche la corrente è diversa dalla prevista</translation>
+    </message>
+    <message>
+        <source>across the bow, to leeward: probable leeway &lt;b&gt;%1°&lt;/b&gt;, if the current was that of the forecast</source>
+        <translation>di traverso, sottovento: scarroccio probabile &lt;b&gt;%1°&lt;/b&gt;, se la corrente era quella prevista</translation>
+    </message>
+    <message>
+        <source>across the bow: nothing, no leeway seen</source>
+        <translation>di traverso: niente, nessuno scarroccio visibile</translation>
+    </message>
+    <message>
+        <source>across the bow, %1° to windward: it is not leeway, but another current or the compass</source>
+        <translation>di traverso, %1° sopravvento: non è scarroccio, ma una corrente diversa o la bussola</translation>
+    </message>
+    <message>
+        <source>along the bow, ahead %1 kt: log, or another current</source>
+        <translation>lungo la prora, in avanti %1 kt: log, o corrente diversa</translation>
+    </message>
+    <message>
+        <source>along the bow, astern %1 kt: log, or another current</source>
+        <translation>lungo la prora, all&apos;indietro %1 kt: log, o corrente diversa</translation>
+    </message>
+    <message>
+        <source>%1° of compass and helm and %2 % of log are worth up to %3 kt</source>
+        <translation>Un errore di %1° di bussola e timone e del %2 % di log vale %3 kt</translation>
+    </message>
+    <message>
+        <source>this drift is too small to be sure of it.</source>
+        <translation>questo spostamento è troppo piccolo per esserne sicuri.</translation>
+    </message>
+    <message>
+        <source>From the two tacks (this leg and that until %1): current &lt;b&gt;%2&lt;/b&gt;, leeway &lt;b&gt;%3°&lt;/b&gt;</source>
+        <translation>Dalle due mure (questo tratto e quello fino a %1): corrente &lt;b&gt;%2&lt;/b&gt;, scarroccio &lt;b&gt;%3°&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Valid if the current was the same on both; they do not agree by %1 kt.</source>
+        <translation>Vale se la corrente era la stessa in tutti e due; tra loro non tornano %1 kt.</translation>
+    </message>
+    <message>
+        <source>The two tacks do not agree: the current changed, or compass and log are wrong.</source>
+        <translation>I tratti sulle due mure non vanno d&apos;accordo: la corrente è cambiata, o bussola e log sbagliano.</translation>
+    </message>
+    <message>
+        <source>Choose the destination to know what to steer.</source>
+        <translation>Scegli la destinazione per sapere che prora tenere.</translation>
+    </message>
+    <message>
+        <source>You are at the destination.</source>
+        <translation>Sei a destinazione.</translation>
+    </message>
+    <message>
+        <source>To the destination: %1 NM, true course %2</source>
+        <translation>Alla destinazione: %1 NM, Rv %2</translation>
+    </message>
+    <message>
+        <source>On the line from the start of the passage</source>
+        <translation>Sei sulla linea dalla partenza alla destinazione</translation>
+    </message>
+    <message>
+        <source>Off the line from the start of the passage: %1 NM towards %2</source>
+        <translation>Fuori dalla linea partenza-destinazione: %1 NM verso %2</translation>
+    </message>
+    <message>
+        <source>Write the speed you will keep to know what to steer.</source>
+        <translation>Scrivi la velocità che terrai per sapere che prora tenere.</translation>
+    </message>
+    <message>
+        <source>What to steer at %1 kt through the water:</source>
+        <translation>Prora da tenere a %1 kt sull&apos;acqua:</translation>
+    </message>
+    <message>
+        <source>this current is stronger than the boat</source>
+        <translation>questa corrente è più forte della barca</translation>
+    </message>
+    <message>
+        <source>true heading &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Pv &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>(compass %1)</source>
+        <translation>(bussola %1)</translation>
+    </message>
+    <message>
+        <source>%1 kt over the ground, arrival %2</source>
+        <translation>%1 kt sul fondo, arrivo %2</translation>
+    </message>
+    <message>
+        <source>with the drift measured</source>
+        <translation>con lo spostamento misurato</translation>
+    </message>
+    <message>
+        <source>with current and leeway of the two tacks</source>
+        <translation>con corrente e scarroccio delle due mure</translation>
+    </message>
+    <message>
+        <source>with the current of the forecast</source>
+        <translation>con la corrente prevista</translation>
+    </message>
+    <message>
+        <source>without any current</source>
+        <translation>senza corrente</translation>
+    </message>
+    <message>
+        <source>The heading changes a lot: the leeway in the drift measured will be another one.</source>
+        <translation>La prora cambia molto: lo scarroccio che c&apos;è nello spostamento misurato sarà diverso.</translation>
+    </message>
+    <message>
+        <source>With wind from %1 the TWA would be %2°: under sail this heading can not be kept.</source>
+        <translation>Con vento da %1 il TWA sarebbe %2°: a vela questa prora non si tiene.</translation>
+    </message>
+    <message>
+        <source>If current, wind and speed do not change. Make another fix often, and look at the nautical chart: land and shoals are not checked here.</source>
+        <translation>Vale se corrente, vento e velocità non cambiano. Rifai spesso il punto e guarda la carta nautica: qui terra e secche non sono controllate.</translation>
+    </message>
+    <message>
+        <source>Whole passage: %1 NM in %2, %3 kt on average</source>
+        <translation>Tutta la navigazione: %1 NM in %2, %3 kt di media</translation>
+    </message>
+    <message>
+        <source>Efficiency of the boat between beam and broad reach: &lt;b&gt;%1 %&lt;/b&gt;, measured in %2. &quot;Route projection&quot; uses %3 %.</source>
+        <translation>Resa della barca tra traverso e lasco: &lt;b&gt;%1 %&lt;/b&gt;, misurata in %2. «Proiezione rotta» usa %3 %.</translation>
+    </message>
+    <message>
+        <source>some lines can not be read, and no copy can be made</source>
+        <translation>alcune righe non si leggono, e non si può farne una copia</translation>
+    </message>
+    <message>
+        <source>The destination written in &quot;Route projection&quot;, from A to B, or the first of its waypoints that is still ahead of the last fix</source>
+        <translation>La destinazione scritta in «Proiezione rotta», da A a B, oppure il primo dei suoi waypoint ancora davanti all&apos;ultimo punto nave</translation>
+    </message>
+</context>
+<context>
     <name>LongTaskProgress</name>
     <message>
         <source>Open file</source>
@@ -2436,7 +2950,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Help</source>
-        <translation>Aiuto</translation>
+        <translation type="vanished">Aiuto</translation>
     </message>
     <message>
         <source></source>
@@ -2598,7 +3112,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>Help is available at</source>
-        <translation>La guida è disponibile su</translation>
+        <translation type="vanished">La guida è disponibile su</translation>
     </message>
     <message>
         <source>XyGrib : GRIB files visualization</source>
@@ -2606,7 +3120,7 @@ Riprovare o interrompere il download?</translation>
     </message>
     <message>
         <source>https://OpenGribs.org</source>
-        <translation>https://OpenGribs.org</translation>
+        <translation type="vanished">https://OpenGribs.org</translation>
     </message>
     <message>
         <source>Available data :</source>
@@ -3590,6 +4104,21 @@ Riprovare o interrompere il download?</translation>
         <source>Seamarks (OpenSeaMap)</source>
         <translation>Segnalamenti marittimi (OpenSeaMap)</translation>
     </message>
+    <message>
+        <source>Logbook</source>
+        <translation>Logbook</translation>
+    </message>
+    <message>
+        <source>Fixes noted on board: drift, real current, leeway, what to steer</source>
+        <translation>Punti nave annotati a bordo: spostamento, corrente reale, scarroccio, prora da tenere</translation>
+    </message>
+</context>
+<context>
+    <name>MeteoFranceProvider</name>
+    <message>
+        <source>Météo-France models need a free API key: register on portail-api.meteofrance.fr, subscribe to the model APIs and paste the key in the window of the button &quot;API keys...&quot;.</source>
+        <translation>Per i modelli di Météo-France serve una chiave API gratuita: registrati su portail-api.meteofrance.fr, abbonati alle API dei modelli e incolla la chiave nella finestra del pulsante &quot;Chiavi API...&quot;.</translation>
+    </message>
 </context>
 <context>
     <name>MeteoTableDialog</name>
@@ -4012,364 +4541,6 @@ Procedere ?</translation>
     <message>
         <source>Uncompress file...</source>
         <translation>Decompressione del file...</translation>
-    </message>
-</context>
-<context>
-    <name>SkewT</name>
-    <message>
-        <source>Model:</source>
-        <translation>Modello:</translation>
-    </message>
-    <message>
-        <source>Approx levels:</source>
-        <translation>Livelli appross.:</translation>
-    </message>
-    <message>
-        <source>Approx.indices:</source>
-        <translation>Indici appross.:</translation>
-    </message>
-    <message>
-        <source>Location: </source>
-        <translation>Posizione: </translation>
-    </message>
-    <message>
-        <source>Reference: </source>
-        <translation>Riferimento: </translation>
-    </message>
-    <message>
-        <source>Date: </source>
-        <translation>Data: </translation>
-    </message>
-</context>
-<context>
-    <name>SkewTWindow</name>
-    <message>
-        <source>skewt</source>
-        <translation>skewt</translation>
-    </message>
-    <message>
-        <source>Close the window</source>
-        <translation>Chiudi la finestra</translation>
-    </message>
-    <message>
-        <source>Print the diagram</source>
-        <translation>Stampa il diagramma</translation>
-    </message>
-    <message>
-        <source>Save current image</source>
-        <translation>Salva l&apos;immagine corrente</translation>
-    </message>
-    <message>
-        <source>Export data (spreadsheet file)</source>
-        <translation>Esporta i dati (foglio di calcolo)</translation>
-    </message>
-    <message>
-        <source>T max: </source>
-        <translation>T max: </translation>
-    </message>
-    <message>
-        <source>P min: </source>
-        <translation>P min: </translation>
-    </message>
-    <message>
-        <source>Size: </source>
-        <translation>Dimensione: </translation>
-    </message>
-    <message>
-        <source>Base: </source>
-        <translation>Base: </translation>
-    </message>
-    <message>
-        <source>Print Document</source>
-        <translation>Stampa documento</translation>
-    </message>
-    <message>
-        <source>Save JPEG image</source>
-        <translation>Salva immagine JPEG</translation>
-    </message>
-    <message>
-        <source>Images (*.jpg *.jpeg)</source>
-        <translation>Immagini (*.jpg *.jpeg)</translation>
-    </message>
-    <message>
-        <source>Save SYLK file</source>
-        <translation>Salva file SYLK</translation>
-    </message>
-    <message>
-        <source>Error</source>
-        <translation>Errore</translation>
-    </message>
-    <message>
-        <source>Can&apos;t write file.</source>
-        <translation>Impossibile scrivere il file.</translation>
-    </message>
-    <message>
-        <source>Temperature</source>
-        <translation>Temperatura</translation>
-    </message>
-    <message>
-        <source>Dew point</source>
-        <translation>Punto di rugiada</translation>
-    </message>
-    <message>
-        <source>Wind speed</source>
-        <translation>Velocità del vento</translation>
-    </message>
-    <message>
-        <source>Wind direction</source>
-        <translation>Direzione del vento</translation>
-    </message>
-</context>
-<context>
-    <name>Terrain</name>
-    <message>
-        <source>Open file</source>
-        <translation>Apri file</translation>
-    </message>
-    <message>
-        <source>  Please wait...  </source>
-        <translation>  Calcolo in corso...  </translation>
-    </message>
-</context>
-<context>
-    <name>TextStyleEditorWidget</name>
-    <message>
-        <source>Form</source>
-        <translation>Form</translation>
-    </message>
-    <message>
-        <source>TextLabel</source>
-        <translation>TextLabel</translation>
-    </message>
-    <message>
-        <source>Text color</source>
-        <translation>Colore del testo</translation>
-    </message>
-    <message>
-        <source>Background color</source>
-        <translation>Colore dello sfondo</translation>
-    </message>
-    <message>
-        <source>Default values</source>
-        <translation>Valori predefiniti</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Reimposta</translation>
-    </message>
-</context>
-<context>
-    <name>Util</name>
-    <message>
-        <source>°</source>
-        <translation>°</translation>
-    </message>
-    <message>
-        <source>°C</source>
-        <translation>°C</translation>
-    </message>
-    <message>
-        <source>°K</source>
-        <translation>°K</translation>
-    </message>
-    <message>
-        <source>°F</source>
-        <translation>°F</translation>
-    </message>
-    <message>
-        <source>km/h</source>
-        <translation>km/h</translation>
-    </message>
-    <message>
-        <source>m/s</source>
-        <translation>m/s</translation>
-    </message>
-    <message>
-        <source>kts</source>
-        <translation>kts</translation>
-    </message>
-    <message>
-        <source>km</source>
-        <translation>km</translation>
-    </message>
-    <message>
-        <source>dam</source>
-        <translation>dam</translation>
-    </message>
-    <message>
-        <source>ft</source>
-        <translation>ft</translation>
-    </message>
-    <message>
-        <source>m</source>
-        <translation>m</translation>
-    </message>
-    <message>
-        <source>J/kg</source>
-        <translation>J/kg</translation>
-    </message>
-    <message>
-        <source>dBZ</source>
-        <translation>dBZ</translation>
-    </message>
-    <message>
-        <source>cm</source>
-        <translation>cm</translation>
-    </message>
-    <message>
-        <source>mm/h</source>
-        <translation>mm/h</translation>
-    </message>
-    <message>
-        <source>hPa</source>
-        <translation>hPa</translation>
-    </message>
-    <message>
-        <source>s</source>
-        <translation>s</translation>
-    </message>
-    <message>
-        <source>%</source>
-        <translation>%</translation>
-    </message>
-    <message>
-        <source>dd°mm&apos;ss&quot;</source>
-        <translation>dd°mm&apos;ss&quot;</translation>
-    </message>
-    <message>
-        <source>dd°mm,mm&apos;</source>
-        <translation>dd°mm,mm&apos;</translation>
-    </message>
-    <message>
-        <source>m/min</source>
-        <translation>m/min</translation>
-    </message>
-</context>
-<context>
-    <name>DialogAvailability</name>
-    <message>
-        <source>Availability of the models</source>
-        <translation>Disponibilità dei modelli</translation>
-    </message>
-    <message>
-        <source>The last complete run of each model, as its server has it now. Open a model to see its other runs.</source>
-        <translation>L&apos;ultima corsa completa di ogni modello che si può scaricare adesso dal suo server. Aprendo un modello si vedono le altre corse.</translation>
-    </message>
-    <message>
-        <source>Model</source>
-        <translation>Modello</translation>
-    </message>
-    <message>
-        <source>Run</source>
-        <translation>Corsa</translation>
-    </message>
-    <message>
-        <source>Forecast</source>
-        <translation>Previsione</translation>
-    </message>
-    <message>
-        <source>Complete since</source>
-        <translation>Completa da</translation>
-    </message>
-    <message>
-        <source>Next run</source>
-        <translation>Prossima corsa</translation>
-    </message>
-    <message>
-        <source>Use this run</source>
-        <translation>Usa questa corsa</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Aggiorna</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>to +%1 h (%2 days)</source>
-        <translation>fino a +%1 h (%2 giorni)</translation>
-    </message>
-    <message>
-        <source>to +%1 h</source>
-        <translation>fino a +%1 h</translation>
-    </message>
-    <message>
-        <source>%1, arriving: almost complete</source>
-        <translation>%1, in arrivo: quasi completa</translation>
-    </message>
-    <message>
-        <source>%1, expected at any moment</source>
-        <translation>%1, attesa a momenti</translation>
-    </message>
-    <message>
-        <source>%1, arriving: complete at about %2</source>
-        <translation>%1, in arrivo: completa verso le %2</translation>
-    </message>
-    <message>
-        <source>%1, at about %2</source>
-        <translation>%1, verso le %2</translation>
-    </message>
-    <message>
-        <source>needs an API key</source>
-        <translation>serve la chiave API</translation>
-    </message>
-    <message>
-        <source>no complete run</source>
-        <translation>nessuna corsa completa</translation>
-    </message>
-    <message>
-        <source>arriving</source>
-        <translation>in arrivo</translation>
-    </message>
-    <message>
-        <source>Asking the servers: %1 of %2...</source>
-        <translation>Chiedo ai server: %1 di %2...</translation>
-    </message>
-    <message>
-        <source>Checked at %1.</source>
-        <translation>Controllato alle %1.</translation>
-    </message>
-</context>
-<context>
-    <name>MeteoFranceProvider</name>
-    <message>
-        <source>Météo-France models need a free API key: register on portail-api.meteofrance.fr, subscribe to the model APIs and paste the key in the window of the button &quot;API keys...&quot;.</source>
-        <translation>Per i modelli di Météo-France serve una chiave API gratuita: registrati su portail-api.meteofrance.fr, abbonati alle API dei modelli e incolla la chiave nella finestra del pulsante &quot;Chiavi API...&quot;.</translation>
-    </message>
-</context>
-<context>
-    <name>RunChecker</name>
-    <message>
-        <source>access refused by the server (HTTP %1)</source>
-        <translation>accesso rifiutato dal server (HTTP %1)</translation>
-    </message>
-    <message>
-        <source>the server answers with an error (HTTP %1)</source>
-        <translation>il server risponde con un errore (HTTP %1)</translation>
-    </message>
-    <message>
-        <source>the server does not answer</source>
-        <translation>il server non risponde</translation>
-    </message>
-</context>
-<context>
-    <name>AngleSpinBox</name>
-    <message>
-        <source>Latitude, for example: 43°30.5&apos;N   43 30 30 N   43.5084</source>
-        <translation>Latitudine, per esempio: 43°30.5&apos;N   43 30 30 N   43.5084</translation>
-    </message>
-    <message>
-        <source>Longitude, for example: 9°15.2&apos;E   9 15 12 E   9.2533   -5.5 (west)</source>
-        <translation>Longitudine, per esempio: 9°15.2&apos;E   9 15 12 E   9.2533   -5.5 (ovest)</translation>
-    </message>
-</context>
-<context>
-    <name>DepthLayer</name>
-    <message>
-        <source>Not for navigation</source>
-        <translation>Non per la navigazione</translation>
     </message>
 </context>
 <context>
@@ -4864,7 +5035,7 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     </message>
     <message>
         <source>Move the departure or the destination, or sail it in more legs.</source>
-        <translation>Sposta la partenza o la destinazione, oppure dividi la rotta in più tratte.</translation>
+        <translation type="vanished">Sposta la partenza o la destinazione, oppure dividi la rotta in più tratte.</translation>
     </message>
     <message>
         <source>Wind that the boat meets: %1 to %2 kt, in each place at the time it gets there</source>
@@ -5025,6 +5196,408 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>Shoals not checked for %1 NM: the depths do not arrive. They need the Internet, and are asked again from time to time.</source>
         <translation>Secche non controllate per %1 NM: i fondali non arrivano. Serve Internet; vengono richiesti ogni tanto.</translation>
+    </message>
+    <message>
+        <source>To go around bad weather drag the line on the map: it gets a waypoint there. The waypoints can be moved, and removed with the right button.</source>
+        <translation>Per girare attorno al maltempo trascina la linea sulla mappa: lì nasce un waypoint. I waypoint si spostano, e si tolgono con il tasto destro.</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Undo the last change of the waypoints</source>
+        <translation>Annulla l&apos;ultima modifica dei waypoint</translation>
+    </message>
+    <message>
+        <source>Direct route</source>
+        <translation>Rotta diretta</translation>
+    </message>
+    <message>
+        <source>Remove all the waypoints moved</source>
+        <translation>Toglie tutti i waypoint spostati</translation>
+    </message>
+    <message>
+        <source>Weather of when the boat gets there</source>
+        <translation>Meteo di quando la barca è lì</translation>
+    </message>
+    <message>
+        <source>When a waypoint is moved or clicked, the map goes to the time the boat is there: the low is shown where it will be then</source>
+        <translation>Quando sposti un waypoint o ci fai clic, la mappa va all&apos;ora in cui la barca è lì: la bassa pressione si vede dove sarà in quel momento</translation>
+    </message>
+    <message>
+        <source>Weather limits</source>
+        <translation>Limiti meteo</translation>
+    </message>
+    <message>
+        <source>Where the boat would meet more than this, the route has a red band</source>
+        <translation>Dove la barca incontrerebbe di più, la rotta ha una fascia rossa</translation>
+    </message>
+    <message>
+        <source>Highest wind:</source>
+        <translation>Vento massimo:</translation>
+    </message>
+    <message>
+        <source>Highest waves:</source>
+        <translation>Onda massima:</translation>
+    </message>
+    <message>
+        <source>Add a waypoint here</source>
+        <translation>Aggiungi un waypoint qui</translation>
+    </message>
+    <message>
+        <source>Remove this waypoint</source>
+        <translation>Togli questo waypoint</translation>
+    </message>
+    <message>
+        <source>Shoals: they are checked when the waypoint is released.</source>
+        <translation>Secche: si controllano quando lasci il waypoint.</translation>
+    </message>
+    <message>
+        <source>Drag the line on the map to go around it.</source>
+        <translation>Trascina la linea sulla mappa per girarci attorno.</translation>
+    </message>
+    <message>
+        <source>Move the departure, or change the heading.</source>
+        <translation>Sposta la partenza o cambia la prua.</translation>
+    </message>
+    <message>
+        <source>on %1, %2 NM from the departure</source>
+        <translation>%1, a %2 NM dalla partenza</translation>
+    </message>
+    <message>
+        <source>Waves that the boat meets: up to %1 m</source>
+        <translation>Onda incontrata: fino a %1 m</translation>
+    </message>
+    <message>
+        <source>%1 kt of wind</source>
+        <translation>%1 kt di vento</translation>
+    </message>
+    <message>
+        <source>%1 m of waves</source>
+        <translation>%1 m d&apos;onda</translation>
+    </message>
+    <message>
+        <source>Beyond your limits</source>
+        <translation>Oltre i tuoi limiti</translation>
+    </message>
+    <message>
+        <source>for %1: %2.</source>
+        <translation>per %1: %2.</translation>
+    </message>
+    <message>
+        <source>The file has no waves on this route: only the wind is compared with your limits.</source>
+        <translation>Il file non ha le onde su questa rotta: con i tuoi limiti si confronta solo il vento.</translation>
+    </message>
+    <message>
+        <source>The waves are not known for %1 of the route.</source>
+        <translation>Le onde non si conoscono per %1 della rotta.</translation>
+    </message>
+    <message>
+        <source>does not arrive</source>
+        <translation>non arriva</translation>
+    </message>
+    <message>
+        <source>Waypoints</source>
+        <translation>Waypoint</translation>
+    </message>
+    <message>
+        <source>Direct</source>
+        <translation>Diretta</translation>
+    </message>
+    <message>
+        <source>Distance</source>
+        <translation>Distanza</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Durata</translation>
+    </message>
+    <message>
+        <source>Strongest wind</source>
+        <translation>Vento massimo</translation>
+    </message>
+    <message>
+        <source>Highest waves</source>
+        <translation>Onda massima</translation>
+    </message>
+    <message>
+        <source>Beyond the limits</source>
+        <translation>Oltre i limiti</translation>
+    </message>
+    <message>
+        <source>Less than %1 kt of wind</source>
+        <translation>Meno di %1 kt di vento</translation>
+    </message>
+    <message>
+        <source>Without a forecast</source>
+        <translation>Senza previsione</translation>
+    </message>
+    <message>
+        <source>The boat does not get here</source>
+        <translation>La barca non arriva qui</translation>
+    </message>
+    <message>
+        <source>waves %1 m</source>
+        <translation>onda %1 m</translation>
+    </message>
+    <message>
+        <source>Compared with the direct route: %1 NM, %2</source>
+        <translation>Rispetto alla diretta: %1 NM, %2</translation>
+    </message>
+    <message>
+        <source>Worst on the route: %1 kt</source>
+        <translation>Il peggio sulla rotta: %1 kt</translation>
+    </message>
+    <message>
+        <source>Waves: %1 m</source>
+        <translation>Onda: %1 m</translation>
+    </message>
+</context>
+<context>
+    <name>RunChecker</name>
+    <message>
+        <source>access refused by the server (HTTP %1)</source>
+        <translation>accesso rifiutato dal server (HTTP %1)</translation>
+    </message>
+    <message>
+        <source>the server answers with an error (HTTP %1)</source>
+        <translation>il server risponde con un errore (HTTP %1)</translation>
+    </message>
+    <message>
+        <source>the server does not answer</source>
+        <translation>il server non risponde</translation>
+    </message>
+</context>
+<context>
+    <name>SkewT</name>
+    <message>
+        <source>Model:</source>
+        <translation>Modello:</translation>
+    </message>
+    <message>
+        <source>Approx levels:</source>
+        <translation>Livelli appross.:</translation>
+    </message>
+    <message>
+        <source>Approx.indices:</source>
+        <translation>Indici appross.:</translation>
+    </message>
+    <message>
+        <source>Location: </source>
+        <translation>Posizione: </translation>
+    </message>
+    <message>
+        <source>Reference: </source>
+        <translation>Riferimento: </translation>
+    </message>
+    <message>
+        <source>Date: </source>
+        <translation>Data: </translation>
+    </message>
+</context>
+<context>
+    <name>SkewTWindow</name>
+    <message>
+        <source>skewt</source>
+        <translation>skewt</translation>
+    </message>
+    <message>
+        <source>Close the window</source>
+        <translation>Chiudi la finestra</translation>
+    </message>
+    <message>
+        <source>Print the diagram</source>
+        <translation>Stampa il diagramma</translation>
+    </message>
+    <message>
+        <source>Save current image</source>
+        <translation>Salva l&apos;immagine corrente</translation>
+    </message>
+    <message>
+        <source>Export data (spreadsheet file)</source>
+        <translation>Esporta i dati (foglio di calcolo)</translation>
+    </message>
+    <message>
+        <source>T max: </source>
+        <translation>T max: </translation>
+    </message>
+    <message>
+        <source>P min: </source>
+        <translation>P min: </translation>
+    </message>
+    <message>
+        <source>Size: </source>
+        <translation>Dimensione: </translation>
+    </message>
+    <message>
+        <source>Base: </source>
+        <translation>Base: </translation>
+    </message>
+    <message>
+        <source>Print Document</source>
+        <translation>Stampa documento</translation>
+    </message>
+    <message>
+        <source>Save JPEG image</source>
+        <translation>Salva immagine JPEG</translation>
+    </message>
+    <message>
+        <source>Images (*.jpg *.jpeg)</source>
+        <translation>Immagini (*.jpg *.jpeg)</translation>
+    </message>
+    <message>
+        <source>Save SYLK file</source>
+        <translation>Salva file SYLK</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Errore</translation>
+    </message>
+    <message>
+        <source>Can&apos;t write file.</source>
+        <translation>Impossibile scrivere il file.</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Temperatura</translation>
+    </message>
+    <message>
+        <source>Dew point</source>
+        <translation>Punto di rugiada</translation>
+    </message>
+    <message>
+        <source>Wind speed</source>
+        <translation>Velocità del vento</translation>
+    </message>
+    <message>
+        <source>Wind direction</source>
+        <translation>Direzione del vento</translation>
+    </message>
+</context>
+<context>
+    <name>Terrain</name>
+    <message>
+        <source>Open file</source>
+        <translation>Apri file</translation>
+    </message>
+    <message>
+        <source>  Please wait...  </source>
+        <translation>  Calcolo in corso...  </translation>
+    </message>
+</context>
+<context>
+    <name>TextStyleEditorWidget</name>
+    <message>
+        <source>Form</source>
+        <translation>Form</translation>
+    </message>
+    <message>
+        <source>TextLabel</source>
+        <translation>TextLabel</translation>
+    </message>
+    <message>
+        <source>Text color</source>
+        <translation>Colore del testo</translation>
+    </message>
+    <message>
+        <source>Background color</source>
+        <translation>Colore dello sfondo</translation>
+    </message>
+    <message>
+        <source>Default values</source>
+        <translation>Valori predefiniti</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Reimposta</translation>
+    </message>
+</context>
+<context>
+    <name>Util</name>
+    <message>
+        <source>°</source>
+        <translation>°</translation>
+    </message>
+    <message>
+        <source>°C</source>
+        <translation>°C</translation>
+    </message>
+    <message>
+        <source>°K</source>
+        <translation>°K</translation>
+    </message>
+    <message>
+        <source>°F</source>
+        <translation>°F</translation>
+    </message>
+    <message>
+        <source>km/h</source>
+        <translation>km/h</translation>
+    </message>
+    <message>
+        <source>m/s</source>
+        <translation>m/s</translation>
+    </message>
+    <message>
+        <source>kts</source>
+        <translation>kts</translation>
+    </message>
+    <message>
+        <source>km</source>
+        <translation>km</translation>
+    </message>
+    <message>
+        <source>dam</source>
+        <translation>dam</translation>
+    </message>
+    <message>
+        <source>ft</source>
+        <translation>ft</translation>
+    </message>
+    <message>
+        <source>m</source>
+        <translation>m</translation>
+    </message>
+    <message>
+        <source>J/kg</source>
+        <translation>J/kg</translation>
+    </message>
+    <message>
+        <source>dBZ</source>
+        <translation>dBZ</translation>
+    </message>
+    <message>
+        <source>cm</source>
+        <translation>cm</translation>
+    </message>
+    <message>
+        <source>mm/h</source>
+        <translation>mm/h</translation>
+    </message>
+    <message>
+        <source>hPa</source>
+        <translation>hPa</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation>s</translation>
+    </message>
+    <message>
+        <source>%</source>
+        <translation>%</translation>
+    </message>
+    <message>
+        <source>dd°mm&apos;ss&quot;</source>
+        <translation>dd°mm&apos;ss&quot;</translation>
+    </message>
+    <message>
+        <source>dd°mm,mm&apos;</source>
+        <translation>dd°mm,mm&apos;</translation>
+    </message>
+    <message>
+        <source>m/min</source>
+        <translation>m/min</translation>
     </message>
 </context>
 </TS>

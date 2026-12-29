@@ -36,7 +36,12 @@ GebcoGrid.h
 GridCells.h
 ShallowIsobaths.h
 TileCache.h
+Logbook.h
+LogbookLayer.h
+LogbookPanel.h
+PanelTools.h
 RouteLayer.h
+MapHandles.h
 LandMap.h
 ShoalMap.h
 RoutePanel.h
@@ -113,6 +118,10 @@ DepthLayer.cpp
 GebcoGrid.cpp
 ShallowIsobaths.cpp
 TileCache.cpp
+Logbook.cpp
+LogbookLayer.cpp
+LogbookPanel.cpp
+PanelTools.cpp
 RouteLayer.cpp
 LandMap.cpp
 ShoalMap.cpp

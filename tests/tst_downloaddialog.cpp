@@ -451,8 +451,8 @@ void TestDownloadDialog::routeHasItsOwnChoices ()
     QCOMPARE (DialogLoadGRIB::getFileForRoute (&network, nullptr, 2, 38, 12, 45,
                                                "ICON-EU", 3), QString ());
     user.stop ();
-    QCOMPARE (data, "Mean sea level pressure, Sea currents, Wind");
-    QCOMPARE (models, "ICON-EU None");
+    QCOMPARE (data, "Mean sea level pressure, Sea currents, Significant height, Wind");
+    QCOMPARE (models, "ICON-EU EWAM");
 
     const DialogLoadGRIB dialog (&network, nullptr);
     QCOMPARE (comboWith (&dialog, "ICON-EU")->currentText (), "ICON-D2");

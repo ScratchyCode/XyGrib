@@ -9,6 +9,7 @@
 #include "GshhsReader.h"
 #include "IsoLine.h"
 #include "MainWindow.h"
+#include "MapHandles.h"
 #include "MapDrawer.h"
 #include "MapGLCanvas.h"
 #include "MapStyle.h"
@@ -60,6 +61,14 @@ QImage blocks (const QImage& image)
 {
     return image.scaled (image.size ()/8, Qt::IgnoreAspectRatio,
                          Qt::SmoothTransformation);
+}
+
+// Leaves values that are not numbers where the next function has its variables.
+Q_NEVER_INLINE void dirtyStack ()
+{
+    volatile double rubbish [512];
+    for (volatile double& d : rubbish)
+        d = qQNaN ();
 }
 
 } // namespace
@@ -174,6 +183,127 @@ void TestRendering::projectionsPlacePoints ()
     proj->map2screen (-180, 0, &west, &j);
     proj->map2screen (180, 0, &east, &j);
     QVERIFY (std::abs (east - west - 360*20) < 40);
+}
+
+//-------------------------------------------------------------------------------
+// Dragging the map or changing the size of the window must not zoom: with a
+// wide view the map used to shrink to a few pixels.
+//-------------------------------------------------------------------------------
+void TestRendering::scaleStaysWithTheUser_data ()
+{
+    QTest::addColumn<int> ("id");
+    QTest::addColumn<double> ("scale");
+    QTest::addColumn<double> ("lon");
+    const QList<QPair<QString, int>> ids {
+        {"XyGrib", Projection::PROJ_ZYGRIB}, {"Mercator", Projection::PROJ_MERCATOR},
+        {"Miller", Projection::PROJ_MILLER}, {"cylindrical", Projection::PROJ_CENTRAL_CYL},
+        {"equidistant", Projection::PROJ_EQU_CYL}};
+    for (const auto& p : ids)
+        for (double scale : {3.0, 5.0, 60.0})
+            for (double lon : {10.0, -170.0})
+                QTest::addRow ("%s, scale %g, lon %g", qPrintable (p.first), scale, lon)
+                    << p.second << scale << lon;
+}
+
+void TestRendering::scaleStaysWithTheUser ()
+{
+    QFETCH (int, id);
+    QFETCH (double, scale);
+    QFETCH (double, lon);
+    useProjection (id);
+    view (lon, 43, scale);
+    const double before = proj->getScale ();
+    map->setMouseLeftSelect (false);            // the hand
+
+    const QPoint start (350, 230);
+    const auto send = [this] (QEvent::Type type, QPoint p, Qt::MouseButton b, Qt::MouseButtons bs) {
+        QMouseEvent e (type, p, map->mapToGlobal (p), b, bs, Qt::NoModifier);
+        QApplication::sendEvent (map.get (), &e);
+    };
+    int x0, y0, x1, y1;
+    send (QEvent::MouseButtonPress, start, Qt::LeftButton, Qt::LeftButton);
+    proj->map2screen (lon, 43, &x0, &y0);
+    for (int i = 1; i <= 12; i++)
+        send (QEvent::MouseMove, start + QPoint (4*i, 3*i), Qt::NoButton, Qt::LeftButton);
+    send (QEvent::MouseButtonRelease, start + QPoint (48, 36), Qt::LeftButton, Qt::NoButton);
+    QCOMPARE (proj->getScale (), before);
+    proj->map2screen (lon, 43, &x1, &y1);
+    const int turn = qRound (360*before);       // the same place, a turn away
+    QVERIFY (std::abs (std::remainder (double (x1 - x0 - 48), turn)) <= 2);
+    QVERIFY (std::abs (y1 - y0 - 36) <= 2);
+
+    // The route panel closes and opens again: the map gets wider, then narrower
+    map->resize (mapSize + QSize (365, 0));
+    QCoreApplication::processEvents ();
+    map->resize (mapSize);
+    QCoreApplication::processEvents ();
+    QCOMPARE (proj->getScale (), before);
+    proj->map2screen (lon, 43, &x0, &y0);
+    QVERIFY (std::abs (std::remainder (double (x1 - x0), turn)) <= 2);
+    QVERIFY (std::abs (y1 - y0) <= 2);
+}
+
+//-------------------------------------------------------------------------------
+void TestRendering::placesDoNotDependOnOldMemory ()
+{
+    useProjection (Projection::PROJ_MERCATOR);
+    view (10, 43, 28);
+    double x = 0, y = 0;
+    dirtyStack ();
+    proj->screen2map (mapSize.width ()/2, mapSize.height ()/2, &x, &y);
+    QVERIFY2 (std::fabs (x - 10) < 0.1 && std::fabs (y - 43) < 0.1,
+              qPrintable (QString ("%1 %2").arg (x).arg (y)));
+}
+
+//-------------------------------------------------------------------------------
+void TestRendering::wheelNeverJumps ()
+{
+    useProjection (Projection::PROJ_MERCATOR);
+    const auto wheel = [this] (int delta) {
+        const QPointF p (200, 150);
+        QWheelEvent e (p, map->mapToGlobal (p), QPoint (), QPoint (0, delta),
+                       Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent (map.get (), &e);
+        QTest::qWait (40);
+    };
+    view (10, 43, 60);
+    for (int i = 0; i < 5; i++)
+        wheel (-120);
+    const double oneByOne = proj->getScale ();
+    view (10, 43, 60);
+    wheel (-600);                               // five notches in one event
+    QVERIFY (std::abs (proj->getScale ()/oneByOne - 1) < 1e-6);
+}
+
+//-------------------------------------------------------------------------------
+void TestRendering::areaIsShownWhole_data ()
+{
+    QTest::addColumn<int> ("id");
+    QTest::addColumn<QRectF> ("area");          // lon, lat, width, height
+    const QRectF med (-6, 30, 42, 16), dateLine (170, -30, 30, 20), world (-180, -90, 360, 180);
+    for (int id : {int (Projection::PROJ_MERCATOR), int (Projection::PROJ_MILLER),
+                   int (Projection::PROJ_CENTRAL_CYL), int (Projection::PROJ_EQU_CYL)}) {
+        QTest::addRow ("%d, Mediterranean", id) << id << med;
+        QTest::addRow ("%d, date line", id) << id << dateLine;
+        QTest::addRow ("%d, world", id) << id << world;
+    }
+}
+
+void TestRendering::areaIsShownWhole ()
+{
+    QFETCH (int, id);
+    QFETCH (QRectF, area);
+    useProjection (id);
+    proj->setVisibleArea (area.left (), area.top (), area.right (), area.bottom ());
+    map->setProjection (proj.get ());
+    double x0, y0, x1, y1;
+    proj->getVisibleArea (&x0, &y0, &x1, &y1);
+    // All of it, and touching at least two sides of the window
+    QVERIFY (x1 - x0 >= area.width () - 0.1);
+    QVERIFY (y1 >= std::min (area.bottom (), 71.0) - 0.1);
+    QVERIFY (y0 <= std::max (area.top (), -71.0) + 0.1);
+    QVERIFY (std::abs (std::remainder ((x0 + x1)/2 - area.center ().x (), 360)) < 1);
+    QVERIFY (proj->getScale () > 1);
 }
 
 //-------------------------------------------------------------------------------
@@ -429,6 +559,53 @@ int main (int argc, char **argv)
     TestRendering test;
     return QTest::qExec (&test, argc, argv);
 }
+//-------------------------------------------------------------------------------
+// What the mouse can move over the map: the map stays where it is.
+//-------------------------------------------------------------------------------
+void TestRendering::handlesComeBeforeTheMap ()
+{
+    struct Handle : MapHandles
+    {
+        QStringList calls;
+        bool isHandle (const Projection *, const QPointF &p) const override {return p.x () < 100;}
+        bool grab (const Projection *p, const QPointF &m) override
+        {
+            return isHandle (p, m);
+        }
+        void dragTo (const Projection *, const QPointF &m) override
+        {
+            calls << QString::number (m.x ());
+        }
+        void drop (bool moved) override {calls << (moved ? "moved" : "click");}
+    } handle;
+    openForecast ();
+    map->setHandles (&handle);
+    map->setMouseLeftSelect (false);
+    const auto drag = [&] (const QPoint &from, const QPoint &to) {
+        const double x = proj->getCX ();
+        QTest::mousePress (map.get (), Qt::LeftButton, Qt::NoModifier, from);
+        QTest::mouseMove (map.get (), to);
+        QTest::mouseRelease (map.get (), Qt::LeftButton, Qt::NoModifier, to);
+        return proj->getCX () != x;
+    };
+    QVERIFY (! drag ({50, 50}, {150, 60}));
+    QCOMPARE (handle.calls.join (' '), "150 moved");
+    handle.calls.clear ();
+    QVERIFY (! drag ({50, 50}, {-40, 60}));             // never outside the map
+    QCOMPARE (handle.calls.join (' '), "0 moved");
+    handle.calls.clear ();
+    QVERIFY (! drag ({50, 50}, {51, 51}));
+    QCOMPARE (handle.calls.join (' '), "click");
+    handle.calls.clear ();
+    QVERIFY (drag ({150, 50}, {50, 60}));               // the map, also over a handle
+    QVERIFY (handle.calls.isEmpty ());
+    map->setPickingPoint (true);                        // the click is for a point
+    drag ({50, 50}, {51, 51});
+    QVERIFY (handle.calls.isEmpty ());
+    map->setPickingPoint (false);
+    map->setHandles (nullptr);
+}
+
 //-------------------------------------------------------------------------------
 // The weather table draws with the data of the file it was opened on.
 //-------------------------------------------------------------------------------

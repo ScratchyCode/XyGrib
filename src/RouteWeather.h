@@ -28,7 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 class GriddedReader;
 
 //---------------------------------------------------------------------------
-// Wind and current of the file open, whatever its model, for SailRoute: at a
+// Wind, current and waves of the file open, whatever its model, for SailRoute: at a
 // place, and at any time between the first and the last ones that the file has
 // for them. Beyond, they are not known, and neither is the wind between two times
 // that are more than maxWindGap apart: it would be made up.
@@ -41,6 +41,8 @@ namespace RouteWeather
 // Empty function: the file does not have it.
 SailRoute::Sampler wind (GriddedReader *reader);
 SailRoute::Sampler current (GriddedReader *reader);
+// Significant height of the waves, with the same limit in time as the wind.
+SailRoute::WaveSampler waves (GriddedReader *reader);
 
 // Times of the first and of the last wind. False: no wind.
 bool windPeriod (GriddedReader *reader, time_t *first, time_t *last);

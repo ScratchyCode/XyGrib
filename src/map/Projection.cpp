@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <algorithm>
 #include <iostream>
 #include <cmath>
 #include <cassert>
@@ -58,7 +59,15 @@ void Projection::updateBoundaries () {
     double ofs{360.};
     double dec{360.};
 
-    if (wrapLongitude) {
+    if (wrapLongitude && xmax - xmin > 360.) {
+        // Wider than the world: only the centre can be normalized. The window
+        // never fits in [-360,360], and would move by a turn at every call.
+        const double turns = 360.*std::round (CX/360.);
+        CX -= turns;
+        xmin -= turns;
+        xmax -= turns;
+    }
+    else if (wrapLongitude) {
         if (xmax > ofs) {
             xmax -= dec;
             xmin -= dec;
@@ -155,9 +164,7 @@ bool Projection::isPointVisible (double x,double y) const
 //--------------------------------------------------------------
 void Projection::setCentralPixel (int pi, int pj)
 {
-    double x, y;
-    screen2map(pi, pj, &x, &y);
-    setMapPointInScreen(x, y, W/2, H/2);
+    pan (W/2.0 - pi, H/2.0 - pj);
 }
 
 //--------------------------------------------------------------
@@ -170,15 +177,59 @@ void Projection::setScreenSize (int w, int h) {
 //--------------------------------------------------------------
 void Projection::move (double dx, double dy)
 {
-    double px,py;
-    screen2map(W/2,H/2, &px,&py);
-    setMapPointInScreen(px, py, (int)(W/2+dx*W+0.5), (int)(H/2-dy*H+0.5));
+    pan (dx*W, -dy*H);
 }
 
 //--------------------------------------------------------------
 void Projection::zoom (double k)
 {
     setScale(scale*k);
+}
+
+//--------------------------------------------------------------
+void Projection::keepCentreOnEarth ()
+{
+    double u, south, north;
+    projUnits (0, -89, &u, &south);
+    projUnits (0,  89, &u, &north);
+    CY = std::min (std::max (CY, south), north);
+}
+
+//--------------------------------------------------------------
+void Projection::pan (double dx, double dy)
+{
+    double sx, sy;
+    screenScales (&sx, &sy);
+    CX -= dx/sx;
+    CY += dy/sy;
+    keepCentreOnEarth ();
+    updateBoundaries ();
+}
+
+//--------------------------------------------------------------
+void Projection::zoomAround (double k, int i, int j)
+{
+    double u, v, sx, sy;
+    screenToUnits (i, j, &u, &v);
+    setScale (scale*k);
+    screenScales (&sx, &sy);
+    CX = u - (i - W/2.0)/sx;
+    CY = v + (j - H/2.0)/sy;
+    keepCentreOnEarth ();
+    updateBoundaries ();
+}
+
+//--------------------------------------------------------------
+void Projection::resizeFromTopLeft (int w, int h)
+{
+    double sx, sy;
+    screenScales (&sx, &sy);
+    CX += (w - W)/2.0/sx;
+    CY -= (h - H)/2.0/sy;
+    W = w;
+    H = h;
+    keepCentreOnEarth ();
+    updateBoundaries ();
 }
 
 //-------------------------------------------------------------------------------

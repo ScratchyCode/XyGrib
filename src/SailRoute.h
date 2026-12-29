@@ -74,6 +74,9 @@ struct Flow
 };
 using Sampler = std::function<Flow (const Position &, double time)>;
 
+// Height of the waves in metres. Empty: not known there, or on land.
+using WaveSampler = std::function<std::optional<double> (const Position &, double time)>;
+
 // The forecast gives the wind over the ground; a boat sails with that over the
 // water, that moves with the current. Drifting with a current of 2 kt in a flat
 // calm, there are 2 kt of wind from ahead. Without a known current they are the
@@ -178,7 +181,8 @@ struct Plan
     double   heading = 0;
     double   hours = 24;
     Position to;
-    Path     path = GREAT_CIRCLE;
+    std::vector<Position> via;      // to the destination, passing from here in this order
+    Path     path = GREAT_CIRCLE;   // of each leg
     Propulsion propulsion = CONSTANT_SPEED;
     double   speed = 5;             // through the water: the constant one, that of
                                     // the engine (on a flat sea), that where the
@@ -214,6 +218,8 @@ struct Point
     double vmg = 0;                 // of that speed: > 0 against the wind,
                                     // < 0 before it
     bool   zigzag = false;          // the speed used is that of tacking/gybing
+    std::optional<double> waves;    // significant height, m
+    int    via = -1;                // which one of Plan::via is here
 };
 
 struct Route
@@ -225,7 +231,8 @@ struct Route
 
     std::vector<Point> track;       // every 10 minutes, to draw the line
     std::vector<Point> points;      // every step, and the last one
-    std::vector<Point> waypoints;   // the last one is the end of the route
+    std::vector<Point> waypoints;   // those of Plan::via that were reached and those
+                                    // to check; the last one is the end of the route
     End    end = NOTHING;
     double miles = 0;
     double hours = 0;
@@ -250,9 +257,39 @@ const double shiftHours = 6;
 const double minWindShift = 20;
 double windShift (const Route &route, const Point &from);
 
-// An empty sampler: no wind, no current.
+// An empty sampler: no wind, no current, no waves.
 Route compute (const Plan &plan, const BoatModel &boat,
-               const Sampler &wind, const Sampler &current = Sampler ());
+               const Sampler &wind, const Sampler &current = Sampler (),
+               const WaveSampler &waves = WaveSampler ());
+
+//---------------------------------------------------------------------------
+// The weather met along a route, to compare it with another one
+//---------------------------------------------------------------------------
+struct Limits                       // more than this is too much
+{
+    double wind  = 30;              // kt
+    double waves = 4;               // m
+    bool exceededBy (const Point &p) const
+    {
+        return (p.wind.known && p.wind.speed () > wind) || (p.waves && *p.waves > waves);
+    }
+};
+const double lightWind = 6;         // kt: less is little for most boats
+
+struct Exposure
+{
+    std::optional<Point> strongest; // where the wind is
+    std::optional<Point> highest;   // where the waves are
+    double hoursBeyond = 0;         // of the limits, wind or waves
+    double hoursOfLightWind = 0;
+    double hoursWithoutWaves = 0;   // not known
+};
+Exposure exposure (const Route &route, const Limits &limits);
+
+// The part of a list of places to pass from that is still ahead of a boat, that
+// may be off the route.
+std::vector<Position> stillAhead (const Route &route, const std::vector<Position> &via,
+                                  const Position &boat);
 
 } // namespace SailRoute
 

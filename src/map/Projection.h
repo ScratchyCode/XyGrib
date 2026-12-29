@@ -116,6 +116,17 @@ Q_OBJECT
         virtual void zoom (double k);
         virtual void move (double dx, double dy);
 
+        // The three interactions with the mouse and the window. They only do
+        // arithmetic on the view (centre and scale): going through longitudes
+        // and latitudes loses the points beyond a pole or 180 degrees, and the
+        // scale with them.
+        // Moves the map by some pixels. The scale never changes.
+        void pan (double dx, double dy);
+        // Zoom that leaves the map point of the pixel (i,j) where it is.
+        void zoomAround (double k, int i, int j);
+        // New size of the window: scale and top left corner stay the same.
+        void resizeFromTopLeft (int w, int h);
+
         enum ProjectionType {
                  PROJ_ZYGRIB,
                  PROJ_MERCATOR,
@@ -141,6 +152,7 @@ Q_OBJECT
         bool   wrapLongitude = true;	// normalize the window into [-360,360]
         
         virtual void updateBoundaries();
+        void keepCentreOnEarth ();
     
     private :
         void init(int w, int h, double cx, double cy, double scale);
@@ -186,6 +198,7 @@ class Projection_libproj : public Projection
         virtual void projUnits(double x, double y, double *u, double *v) const;
         virtual void screenScales(double *sx, double *sy) const;
         
+        virtual void setMapPointInScreen(double x, double y, int pi, int pj);
         virtual void setVisibleArea(double x0, double y0, double x1, double y1);
         virtual void setScale(double sc);
         

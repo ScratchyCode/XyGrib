@@ -26,6 +26,12 @@ class TestRendering : public QObject
 
         void projectionsPlacePoints_data ();
         void projectionsPlacePoints ();
+        void scaleStaysWithTheUser_data ();
+        void scaleStaysWithTheUser ();
+        void placesDoNotDependOnOldMemory ();
+        void wheelNeverJumps ();
+        void areaIsShownWhole_data ();
+        void areaIsShownWhole ();
         void valuesAcrossGreenwich ();
         void isobarsAcrossGreenwich ();
         void isobarStepFollowsTheScale ();
@@ -37,6 +43,7 @@ class TestRendering : public QObject
         void depthsGoWithTheWeather_data ();
         void depthsGoWithTheWeather ();
 
+        void handlesComeBeforeTheMap ();
         void tableClosesWithItsFile_data ();
         void tableClosesWithItsFile ();
 

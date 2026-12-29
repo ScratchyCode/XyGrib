@@ -656,6 +656,183 @@ void TestSailRoute::waypoints ()
 }
 
 //===========================================================================
+//---------------------------------------------------------------------------
+// Places to pass from
+//---------------------------------------------------------------------------
+void TestSailRoute::passesFromEveryPlace ()
+{
+    for (const Plan::Path path : { Plan::GREAT_CIRCLE, Plan::RHUMB_LINE }) {
+        Plan plan = destinationPlan ({-16, 28}, {-61, 14}, 6);
+        plan.path = path;
+        plan.via = { {-25, 20}, {-40, 25} };
+        const Route route = compute (plan, boat, Sampler ());
+        QCOMPARE (route.end, Route::COMPLETE);
+        // As long as its three legs, each one the shortest
+        const auto distance = path == Plan::GREAT_CIRCLE ? greatCircleDistance : rhumbDistance;
+        QVERIFY (close (route.miles, distance (plan.from, plan.via [0])
+                            + distance (plan.via [0], plan.via [1])
+                            + distance (plan.via [1], plan.to), 1e-6));
+        QVERIFY (close (route.hours, route.miles / 6, 1e-6));
+        int found = 0;
+        double last = -1;
+        for (const Point &p : route.track) {
+            QVERIFY (p.miles > last);
+            last = p.miles;
+            if (p.via < 0)
+                continue;
+            QCOMPARE (p.via, found);                // in their order
+            QVERIFY (greatCircleDistance (p.position, plan.via [found]) < 1e-6);
+            found ++;
+        }
+        QCOMPARE (found, 2);
+        QVERIFY (greatCircleDistance (route.track.back ().position, plan.to) < 1e-6);
+        // ... and they are among the waypoints, though none is asked
+        QCOMPARE (route.waypoints.size (), size_t (3));
+        QCOMPARE (route.waypoints [1].via, 1);
+    }
+    // Across the date line the longitudes go on
+    Plan plan = destinationPlan ({170, -20}, {-160, -20}, 6);
+    plan.via = { {179, -25}, {-175, -15} };
+    const Route route = compute (plan, boat, Sampler ());
+    for (size_t i = 1; i < route.track.size (); i++)
+        QVERIFY (std::fabs (route.track [i].position.lon - route.track [i-1].position.lon) < 1);
+    QVERIFY (close (route.track.back ().position.lon, 200, 1e-6));
+}
+
+//---------------------------------------------------------------------------
+// The course of a place is already that of the next leg.
+//---------------------------------------------------------------------------
+void TestSailRoute::legsTurnExactlyThere ()
+{
+    Plan plan = destinationPlan ({9, 40}, {11, 40}, 6);
+    plan.path = Plan::RHUMB_LINE;
+    plan.via = { {9, 41}, {11, 41} };               // north, east, south
+    const Route route = compute (plan, boat, wind (0, 12));
+    for (const Point &p : route.track) {
+        const double course = p.miles < 60 - 1e-6 ? 0 : p.position.lon < 11 - 1e-6 ? 90 : 180;
+        QVERIFY (close (p.course, course, 1e-3));
+    }
+    // The points of every hour are on the line too
+    for (const Point &p : route.points)
+        QVERIFY (std::fabs (p.position.lon - 9) < 1e-6 || std::fabs (p.position.lat - 41) < 0.01
+                 || std::fabs (p.position.lon - 11) < 1e-6);
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::placesOneOverTheOther ()
+{
+    Plan plan = destinationPlan ({9, 40}, {9, 42}, 6);
+    plan.via = { {9, 40}, {9, 41}, {9, 41}, {9, 42} };
+    const Route route = compute (plan, boat, Sampler ());
+    QCOMPARE (route.end, Route::COMPLETE);
+    QVERIFY (close (route.miles, 120, 1e-6));
+    // From A to A, but going somewhere
+    plan.to = plan.from;
+    plan.via = { {9, 41} };
+    QVERIFY (close (compute (plan, boat, Sampler ()).miles, 120, 1e-6));
+    plan.via.clear ();
+    QVERIFY (compute (plan, boat, Sampler ()).empty ());
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::checkWaypointsAmongThePlaces ()
+{
+    Plan plan = destinationPlan ({9, 40}, {9, 44}, 6);
+    plan.waypoints = Plan::BY_LEGS;
+    plan.waypointValue = 4;
+    plan.via = { {9, 42.05} };                      // near the second one to check
+    const Route route = compute (plan, boat, Sampler ());
+    QCOMPARE (route.waypoints.size (), size_t (4));
+    QVERIFY (close (route.waypoints [0].miles, 60, 0.1));
+    QCOMPARE (route.waypoints [1].via, 0);
+    QVERIFY (close (route.waypoints [2].miles, 180, 0.1));
+    QCOMPARE (route.waypoints [2].via, -1);
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::weatherMetAlongTheRoute ()
+{
+    // 10 hours eastwards: 3 kt of wind in the first 2, 35 between the hours 4 and 7;
+    // waves of 5 m after the hour 6, not known after 8.
+    Plan plan = headingPlan (90, 6, 10);
+    const double start = plan.departure;
+    const Route route = compute (plan, boat,
+        [start] (const Position &, double t) {
+            const double h = (t - start) / HOUR + 1e-6;
+            return Flow::blowingFrom (0, h < 2 ? 3 : h >= 4 && h < 7 ? 35 : 15);
+        }, Sampler (),
+        [start] (const Position &, double t) -> std::optional<double> {
+            const double h = (t - start) / HOUR + 1e-6;
+            return h >= 8 ? std::nullopt : std::optional<double> (h < 6 ? 1 : 5);
+        });
+    const Exposure e = exposure (route, Limits ());
+    QVERIFY (e.strongest && e.highest);
+    QVERIFY (close (e.strongest->wind.speed (), 35, 1e-6));
+    QVERIFY (close (e.strongest->hours, 4, 1e-6));
+    QCOMPARE (*e.highest->waves, 5.0);
+    QVERIFY (close (e.highest->hours, 6, 1e-6));
+    QVERIFY (close (e.hoursBeyond, 4, 1e-6));       // wind or waves, from 4 to 8
+    QVERIFY (close (e.hoursOfLightWind, 2, 1e-6));
+    QVERIFY (close (e.hoursWithoutWaves, 2, 1e-6));
+    QCOMPARE (exposure (route, {1e9, 1e9}).hoursBeyond, 0.0);
+    // Nothing is made up without a forecast
+    const Exposure nothing = exposure (compute (plan, boat, Sampler ()), Limits ());
+    QVERIFY (! nothing.strongest && ! nothing.highest);
+    QCOMPARE (nothing.hoursBeyond, 0.0);
+}
+
+//---------------------------------------------------------------------------
+// A real file: the storm crosses the direct route, and the boat goes south of it.
+//---------------------------------------------------------------------------
+void TestSailRoute::goingAroundTheStorm ()
+{
+    GribReader reader;
+    reader.openFile (XYGRIB_SOURCE_DIR "/tests/data/storm.grb", 100);
+    QVERIFY (reader.isOk ());
+    const WaveSampler waves = RouteWeather::waves (&reader);
+    QVERIFY (waves);
+    const Position calm {-36, 30}, storm {-34, 40};
+    QVERIFY (close (*waves (calm, dateOf (3)), 1, 0.01));
+    QVERIFY (close (*waves (storm, dateOf (0)), 6, 0.01));
+    QVERIFY (close (*waves (storm, dateOf (39)), 3.5, 0.02));   // it is leaving
+    QVERIFY (! waves (calm, dateOf (97)));          // no waves after the hour 96
+    QVERIFY (! waves (calm, dateOf (-1)));
+    QVERIFY (! waves ({20, 30}, dateOf (3)));       // outside
+
+    Plan plan = destinationPlan ({-18, 40}, {-34, 40}, 7);
+    plan.departure = double (dateOf (0));
+    const Sampler wind = RouteWeather::wind (&reader);
+    const Exposure direct = exposure (compute (plan, boat, wind, Sampler (), waves), Limits ());
+    QVERIFY (close (direct.strongest->wind.speed (), 45, 0.1));
+    QVERIFY (close (*direct.highest->waves, 6, 0.01));
+    QVERIFY (direct.hoursBeyond > 20);
+    plan.via = { {-26, 32} };
+    const Exposure around = exposure (compute (plan, boat, wind, Sampler (), waves), Limits ());
+    QVERIFY (around.hoursBeyond < direct.hoursBeyond);
+
+    reader.openFile (XYGRIB_SOURCE_DIR "/tests/data/sailing.grb", 100);
+    QVERIFY (! RouteWeather::waves (&reader));      // the file has none
+    QVERIFY (! RouteWeather::waves (nullptr));
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::placesStillAhead ()
+{
+    Plan plan = destinationPlan ({0, 40}, {0, 44}, 6);
+    plan.via = { {1, 41}, {1, 43} };
+    const Route route = compute (plan, boat, Sampler ());
+    const auto ahead = [&] (const Position &boat) {
+        return stillAhead (route, plan.via, boat).size ();
+    };
+    QCOMPARE (ahead ({0, 40}), size_t (2));
+    QCOMPARE (ahead ({0.6, 40.4}), size_t (2));     // a little off the line
+    QCOMPARE (ahead ({1, 41}), size_t (1));
+    QCOMPARE (ahead ({1.1, 42}), size_t (1));
+    QCOMPARE (ahead ({0.5, 43.5}), size_t (0));
+    QCOMPARE (stillAhead (Route (), plan.via, {1, 42}).size (), size_t (2));
+}
+
+//---------------------------------------------------------------------------
 void TestSailRoute::currentCarriesTheBoat ()
 {
     // Heading north at 5 kt, a current of 2 kt towards the east

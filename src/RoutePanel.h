@@ -22,8 +22,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QDockWidget>
 #include <QTimer>
+#include <optional>
 
 #include "LandMap.h"
+#include "MapHandles.h"
 #include "RouteLayer.h"
 #include "SailRoute.h"
 #include "ShoalMap.h"
@@ -35,6 +37,7 @@ class QDateTimeEdit;
 class QDoubleSpinBox;
 class QGroupBox;
 class QLabel;
+class QMenu;
 class QNetworkAccessManager;
 class QPushButton;
 class QSpinBox;
@@ -48,7 +51,7 @@ class GriddedPlotter;
 // change is calculated at once (SailRoute) and drawn on the map (RouteLayer).
 // The wind is that of the file open, whatever its model.
 //---------------------------------------------------------------------------
-class RoutePanel : public QDockWidget
+class RoutePanel : public QDockWidget, public MapHandles
 {
     Q_OBJECT
 
@@ -74,8 +77,27 @@ class RoutePanel : public QDockWidget
         QString textUnderMouse (const Projection *proj, const QPointF &mouse);
         void mouseLeft ();
 
+        // The waypoints that the user moves on the map (Plan::via): a new one is made by
+        // dragging the line. The weather and the times follow at every movement.
+        bool isHandle (const Projection *proj, const QPointF &mouse) const override;
+        bool grab (const Projection *proj, const QPointF &mouse) override;
+        void dragTo (const Projection *proj, const QPointF &mouse) override;
+        void drop (bool moved) override;
+        const std::vector<SailRoute::Position> &waypointsMoved () const {return via;}
+        // Actions for what is under the mouse. False: nothing is there.
+        bool fillMenu (QMenu *menu, const Projection *proj, const QPointF &mouse);
+
         // The switches of the depths, the same ones as in the menu
         void setDepthActions (QAction *depths, QAction *seamarks);
+
+        // For the logbook: the destination, when there is one, and the boat.
+        std::optional<SailRoute::Position> destination () const;
+        // Where a boat that is there goes now: a waypoint, or the destination.
+        std::optional<SailRoute::Position> nextPlace (const SailRoute::Position &boat) const;
+        SailRoute::RoughBoat boatAtItsBest () const;        // efficiency 100 %
+        int efficiency () const;                            // %
+        // The route goes on from where the boat is.
+        void startFrom (const SailRoute::Position &place, qint64 time);
 
         // Model whose wind suits a route best
         static QString recommendedModel (const SailRoute::Route &route, double now);
@@ -86,13 +108,12 @@ class RoutePanel : public QDockWidget
         void updateTimeZone ();
 
     signals:
+        void dragged (const QString &text);         // what changes, near the mouse
+        void timeAsked (double time);       // when the boat is at the waypoint moved
         void routeChanged ();               // to be drawn again
         void pickingPoint (bool on);        // the next click on the map is for it
         void downloadAsked (double west, double south, double east, double north,
                             const QString &model, int days);
-
-    protected:
-        bool eventFilter (QObject *object, QEvent *event) override;
 
     private:
         GriddedPlotter  *plotter = nullptr;
@@ -104,6 +125,11 @@ class RoutePanel : public QDockWidget
         std::vector<LandMap::Stretch> land; // where the route is on land
         ShoalMap        *shoalMap = nullptr;
         ShoalMap::Result shoals;            // where there is little water
+        std::vector<SailRoute::Position> via;
+        std::vector<std::vector<SailRoute::Position>> undoList;     // of via
+        std::optional<RouteLayer::Grip> grip;           // held by the mouse
+        bool             gripMoved = false;
+        QTimer           timerTime;         // the mouse is still: the map changes time
         QTimer           timerUpdate;       // many changes, one calculation
 
         qint64 departure = 0;               // UTC
@@ -132,6 +158,11 @@ class RoutePanel : public QDockWidget
         QPushButton    *btPickTo;
         QComboBox      *cbPath;
         QCheckBox      *chkOtherPath;
+        QPushButton    *btUndo;
+        QPushButton    *btDirect;
+        QCheckBox      *chkMapTime;
+        QDoubleSpinBox *sbMaxWind;
+        QDoubleSpinBox *sbMaxWaves;
         QComboBox      *cbPropulsion;
         QLabel         *lbSpeed;
         QDoubleSpinBox *sbSpeed;
@@ -152,6 +183,7 @@ class RoutePanel : public QDockWidget
 
         QGroupBox *createBoatBox ();
         QGroupBox *createRouteBox ();
+        QGroupBox *createLimitsBox ();
         QGroupBox *createResultBox ();
         QGroupBox *createDepthBox ();
         void readSettings ();
@@ -171,6 +203,15 @@ class RoutePanel : public QDockWidget
         void changed ();
         void updateFields ();
         void updateRoute ();
+        void changeVia (const std::vector<SailRoute::Position> &places);
+        void undo ();
+        void askTime ();
+        const SailRoute::Point *pointHeld () const;
+        bool hasDirectRoute () const;               // to compare with
+        SailRoute::Limits limits () const;
+        QString weatherLines (QStringList &notes) const;
+        QString comparisonTable () const;
+        QString textWhileDragging () const;
         void updateLand ();
         void updateShoals ();
         void updateMarks ();

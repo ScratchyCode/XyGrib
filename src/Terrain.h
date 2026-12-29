@@ -82,6 +82,10 @@ public:
 
     // Drawn over the map. Not owned.
     void  setRouteLayer (const class RouteLayer *layer) {routeLayer = layer;}
+    // What of it the mouse can move. Not owned.
+    void  setHandles (class MapHandles *newHandles) {handles = newHandles;}
+    bool  isDraggingHandle () const {return isDraggingHandleEnCours;}
+    void  setLogbookLayer (const class LogbookLayer *layer) {logbookLayer = layer;}
     void  setDepthLayer (class DepthLayer *layer);
     // What is over the map has changed, the map has not.
     void  updateOverlay ();
@@ -279,6 +283,11 @@ private:
     void        renderLayersGL ();
     void        drawOverlay (QPainter &pnt, bool withCartouche = true);
     const class RouteLayer *routeLayer = nullptr;
+    class MapHandles *handles = nullptr;
+    bool    isDraggingHandleEnCours = false;
+    bool    handleMoved = false;
+    bool    handleCursor = false;       // the one shown over a handle
+    const class LogbookLayer *logbookLayer = nullptr;
     class DepthLayer *depthLayer = nullptr;
     void        drawDepthCredits (QPainter &pnt, const Projection *p) const;
     bool    	isResizing;

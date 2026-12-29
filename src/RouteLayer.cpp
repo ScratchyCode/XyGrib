@@ -24,7 +24,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QPainterPath>
 #include <algorithm>
 #include <cmath>
-#include <functional>
 
 #include "Font.h"
 #include "Projection.h"
@@ -35,6 +34,7 @@ using SailRoute::Point;
 namespace {
 
 const double MOUSE_DISTANCE = 9;            // pixels
+const double GRIP_DISTANCE  = 11;
 
 const QColor COLOR_MARK       (40, 40, 55);
 const QColor COLOR_COMPARISON (0, 50, 90);
@@ -42,42 +42,15 @@ const QColor COLOR_LAND       (255, 215, 0);
 const QColor COLOR_SHOAL      (ShallowIsobaths::DANGER_COLOR);
 
 //---------------------------------------------------------------------------
-// Fractions of a pixel, unlike Projection::map2screen: the lines are smooth.
-//---------------------------------------------------------------------------
-QPointF screenPoint (const Projection *proj, const SailRoute::Position &p, double turn)
-{
-    double u = 0, v = 0, sx = 1, sy = 1;
-    proj->projUnits (p.lon + turn, p.lat, &u, &v);
-    proj->screenScales (&sx, &sy);
-    return QPointF (proj->getW ()/2 + sx*(u - proj->getCX ()),
-                    proj->getH ()/2 - sy*(v - proj->getCY ()));
-}
-
-//---------------------------------------------------------------------------
-// The map can show the same place more than once, one turn of the Earth away.
-//---------------------------------------------------------------------------
-void forEachTurn (const Projection *proj, const SailRoute::Route &route,
-                  const std::function<void (double turn)> &f)
-{
-    if (route.empty ())
-        return;
-    double west = route.track.front ().position.lon, east = west;
-    for (const Point &p : route.track) {
-        west = std::min (west, p.position.lon);
-        east = std::max (east, p.position.lon);
-    }
-    for (double turn = -720; turn <= 720; turn += 360)
-        if (east + turn >= proj->getXmin () - 1 && west + turn <= proj->getXmax () + 1)
-            f (turn);
-}
-
-//---------------------------------------------------------------------------
-double distanceToSegment (const QPointF &p, const QPointF &a, const QPointF &b)
+double distanceToSegment (const QPointF &p, const QPointF &a, const QPointF &b,
+                          double *place = nullptr)      // 0: a, 1: b
 {
     const QPointF ab = b - a;
     const double length2 = QPointF::dotProduct (ab, ab);
     const double k = length2 > 0
             ? std::clamp (QPointF::dotProduct (p - a, ab) / length2, 0.0, 1.0) : 0;
+    if (place)
+        *place = k;
     const QPointF d = p - (a + k*ab);
     return std::hypot (d.x (), d.y ());
 }
@@ -107,7 +80,39 @@ bool crosses (const QPolygonF &line, const QRectF &box)
     return false;
 }
 
+//---------------------------------------------------------------------------
+void forEachTurn (const Projection *proj, const SailRoute::Route &route,
+                  const std::function<void (double turn)> &f)
+{
+    if (route.empty ())
+        return;
+    double west = route.track.front ().position.lon, east = west;
+    for (const Point &p : route.track) {
+        west = std::min (west, p.position.lon);
+        east = std::max (east, p.position.lon);
+    }
+    RouteLayer::forEachTurn (proj, west, east, f);
+}
+
 } // namespace
+
+//---------------------------------------------------------------------------
+QPointF RouteLayer::screenPoint (const Projection *proj, const SailRoute::Position &p,
+                                 double turn)
+{
+    double u = 0, v = 0, sx = 1, sy = 1;
+    proj->projUnits (p.lon + turn, p.lat, &u, &v);
+    proj->screenScales (&sx, &sy);
+    return QPointF (proj->getW ()/2 + sx*(u - proj->getCX ()),
+                    proj->getH ()/2 - sy*(v - proj->getCY ()));
+}
+void RouteLayer::forEachTurn (const Projection *proj, double west, double east,
+                              const std::function<void (double turn)> &f)
+{
+    for (double turn = -720; turn <= 720; turn += 360)
+        if (east + turn >= proj->getXmin () - 1 && west + turn <= proj->getXmax () + 1)
+            f (turn);
+}
 
 //---------------------------------------------------------------------------
 RouteLayer::Section RouteLayer::sectionOf (const Point &p)
@@ -159,7 +164,7 @@ void RouteLayer::draw (QPainter &pnt, const Projection *proj, double date) const
         return;
     pnt.save ();
     pnt.setRenderHint (QPainter::Antialiasing, true);
-    forEachTurn (proj, comparison, [&] (double turn) {
+    ::forEachTurn (proj, comparison, [&] (double turn) {
         QPolygonF line;
         for (const Point &p : comparison.track)
             line << screenPoint (proj, p.position, turn);
@@ -171,7 +176,8 @@ void RouteLayer::draw (QPainter &pnt, const Projection *proj, double date) const
         pnt.setPen (pen);
         pnt.drawPolyline (line);
     });
-    forEachTurn (proj, route, [&] (double turn) {
+    ::forEachTurn (proj, route, [&] (double turn) {
+        drawBeyondLimits (pnt, proj, turn);
         drawLines (pnt, proj, turn);
         const std::vector<Triangle> triangles = drawDangers (pnt, proj, turn);
         drawBoat (pnt, proj, turn, date);
@@ -222,6 +228,36 @@ void RouteLayer::drawLines (QPainter &pnt, const Projection *proj, double turn) 
         pnt.setBrush (QColor (20, 20, 30));
         for (const Point &p : route.points)
             pnt.drawEllipse (screenPoint (proj, p.position, turn), 1.8, 1.8);
+    }
+}
+
+//---------------------------------------------------------------------------
+// A band under the line, that keeps its colours.
+//---------------------------------------------------------------------------
+QColor RouteLayer::colorBeyondLimits ()
+{
+    return QColor (230, 0, 50);
+}
+void RouteLayer::drawBeyondLimits (QPainter &pnt, const Projection *proj, double turn) const
+{
+    pnt.setBrush (Qt::NoBrush);
+    for (size_t i = 0; i + 1 < route.track.size (); ) {
+        if (! limits.exceededBy (route.track [i])) {
+            i ++;
+            continue;
+        }
+        QPolygonF part;
+        part << screenPoint (proj, route.track [i].position, turn);
+        while (i + 1 < route.track.size () && limits.exceededBy (route.track [i]))
+            part << screenPoint (proj, route.track [++i].position, turn);
+        for (const auto &[color, width] : { std::pair (QColor (20, 20, 30), 22.0),
+                                            std::pair (colorBeyondLimits (), 19.0) }) {
+            QPen pen (color, width);
+            pen.setCapStyle (Qt::RoundCap);
+            pen.setJoinStyle (Qt::RoundJoin);
+            pnt.setPen (pen);
+            pnt.drawPolyline (part);
+        }
     }
 }
 
@@ -330,7 +366,14 @@ void RouteLayer::drawMarks (QPainter &pnt, const Projection *proj, double turn) 
         const bool isDeparture = i == 0, isEnd = i + 1 == marks.size ();
         pnt.setPen (QPen (COLOR_MARK, 2.4));
         pnt.setBrush (Qt::white);
-        if (isEnd && ! isDeparture)
+        if (marks [i].point.via >= 0) {         // can be moved
+            const QPointF &p = places [i];
+            pnt.setPen (QPen (Qt::white, 1.6));
+            pnt.setBrush (QColor (0, 90, 220));
+            pnt.drawPolygon (QPolygonF { p + QPointF (0, -9), p + QPointF (9, 0),
+                                         p + QPointF (0, 9), p + QPointF (-9, 0) });
+        }
+        else if (isEnd && ! isDeparture)
             pnt.drawRect (QRectF (places [i] - QPointF (5, 5), QSizeF (10, 10)));
         else
             pnt.drawEllipse (places [i], 5.5, 5.5);
@@ -394,7 +437,7 @@ const Point *RouteLayer::pointNear (const Projection *proj, const QPointF &mouse
     const Point *nearest = nullptr;
     if (mark)
         mark->clear ();
-    forEachTurn (proj, route, [&] (double turn) {
+    ::forEachTurn (proj, route, [&] (double turn) {
         double lineDistance = MOUSE_DISTANCE;
         bool onTheLine = false;
         QPointF previous;
@@ -424,6 +467,49 @@ const Point *RouteLayer::pointNear (const Projection *proj, const QPointF &mouse
                 *mark = m.label;
     });
     return nearest;
+}
+
+//---------------------------------------------------------------------------
+std::optional<RouteLayer::Grip> RouteLayer::gripNear (const Projection *proj,
+                                                      const QPointF &mouse) const
+{
+    std::optional<Grip> grip;
+    ::forEachTurn (proj, route, [&] (double turn) {
+        if (grip && ! grip->isNew)
+            return;
+        const auto distance = [&] (const Point &p) {
+            return QLineF (mouse, screenPoint (proj, p.position, turn)).length ();
+        };
+        double best = GRIP_DISTANCE;
+        for (const Point &p : route.track)
+            if (p.via >= 0 && distance (p) <= best) {
+                best = distance (p);
+                grip = Grip { size_t (p.via), false, p.position };
+            }
+        if (grip || distance (route.track.front ()) <= GRIP_DISTANCE
+                 || distance (route.track.back ()) <= GRIP_DISTANCE)
+            return;
+        // On the line: between the place before it and the one after
+        best = MOUSE_DISTANCE;
+        size_t index = 0;
+        QPointF previous;
+        for (size_t i = 0; i < route.track.size (); i++) {
+            const Point &p = route.track [i];
+            const QPointF place = screenPoint (proj, p.position, turn);
+            double k = 0;
+            const double d = i > 0 ? distanceToSegment (mouse, previous, place, &k) : 1e9;
+            if (d < best) {
+                best = d;
+                const SailRoute::Position &a = route.track [i-1].position, &b = p.position;
+                grip = Grip { index, true, { a.lon + k*(b.lon - a.lon),
+                                             a.lat + k*(b.lat - a.lat) } };
+            }
+            if (p.via >= 0)
+                index = size_t (p.via) + 1;
+            previous = place;
+        }
+    });
+    return grip;
 }
 
 //---------------------------------------------------------------------------
