@@ -2,6 +2,15 @@
 
 In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.5.1
+- Route projection: the suggestions to head up, bear away, tack or gybe are gone.
+  The panel tells the VMG and, when the boat points too high or sails too low, the
+  best one with its angle and its two true headings, and if the wind is about to
+  turn by 20° or more. True course and true heading are both written, and every
+  direction is from true north: only the TWA is from the bow.
+- New pictures in the page, the guide and the README, with rain and isobars: a front
+  over the Tyrrhenian Sea, and a cyclone on the way from Gran Canaria to Saint Lucia.
+
 Changes in version 1.5.0
 - Route projection:
   - A warning when the route touches land, with how many miles and where. The

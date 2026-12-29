@@ -19,7 +19,7 @@ class TestSailRoute : public QObject
         void pointsOfSail ();
         void roughBoatIsPlausible ();
         void roughBoatIsLikeTheRealOnes ();
-        void adviceImprovesTheVmg ();
+        void bestVmgIsNeverLower ();
 
         void byHeading ();
         void toADestination ();
@@ -28,6 +28,9 @@ class TestSailRoute : public QObject
         void tacksInTheNoGoZone ();
         void waitsWithoutWind ();
         void engineWhenTheSailsAreNotEnough ();
+        void windTurnsAlongTheRoute_data ();
+        void windTurnsAlongTheRoute ();
+        void windTurnsWithThePlace ();
         void waypoints_data ();
         void waypoints ();
 

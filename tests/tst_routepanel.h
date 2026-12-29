@@ -33,6 +33,7 @@ class TestRoutePanel : public QObject
         void isAsItWasTheLastTime ();
         void currentIsDrawnApart ();
         void tellsWhatIsUnderTheMouse ();
+        void tellsTheVmgOnlyUnderSail ();
         void asksForTheWindOfTheRoute ();
 
         void depthsAreInTheirPlace_data ();

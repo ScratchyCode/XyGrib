@@ -4444,11 +4444,11 @@ Procedere ?</translation>
     </message>
     <message>
         <source>True heading</source>
-        <translation>Prua vera</translation>
+        <translation>Prora vera: gradi dal nord geografico</translation>
     </message>
     <message>
         <source>Heading:</source>
-        <translation>Prua:</translation>
+        <translation>Prora (Pv):</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -4599,10 +4599,6 @@ Procedere ?</translation>
         <translation>Fine:</translation>
     </message>
     <message>
-        <source>Heading from %1 to %2</source>
-        <translation>Prua da %1 a %2</translation>
-    </message>
-    <message>
         <source>Position: %1</source>
         <translation>Posizione: %1</translation>
     </message>
@@ -4663,10 +4659,6 @@ Procedere ?</translation>
         <translation>%1 da fare</translation>
     </message>
     <message>
-        <source>Heading %1, speed %2 kt</source>
-        <translation>Prua %1, velocità %2 kt</translation>
-    </message>
-    <message>
         <source>made good by tacking</source>
         <translation>utile bordeggiando</translation>
     </message>
@@ -4679,48 +4671,8 @@ Procedere ?</translation>
         <translation>Vento: da %1 a %2 kt</translation>
     </message>
     <message>
-        <source>TWA %1° %2: &lt;b&gt;%3&lt;/b&gt;</source>
-        <translation>TWA %1° %2: &lt;b&gt;%3&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <source>starboard</source>
-        <translation>dritta</translation>
-    </message>
-    <message>
-        <source>With this wind about %1 kt, VMG %2 kt %3</source>
-        <translation>Con questo vento circa %1 kt, VMG %2 kt %3</translation>
-    </message>
-    <message>
-        <source>upwind</source>
-        <translation>controvento</translation>
-    </message>
-    <message>
-        <source>downwind</source>
-        <translation>sottovento</translation>
-    </message>
-    <message>
         <source>Wind not known here at this time</source>
         <translation>Vento non noto qui a quest&apos;ora</translation>
-    </message>
-    <message>
-        <source>Current: %1 kt towards %2; over the ground %3 kt, %4</source>
-        <translation>Corrente: %1 kt verso %2; sul fondo %3 kt, %4</translation>
-    </message>
-    <message>
-        <source>Bear away by about %1° (TWA %2°) for a better VMG</source>
-        <translation>Poggia di ~%1° (TWA %2°) per una VMG migliore</translation>
-    </message>
-    <message>
-        <source>Head up by about %1° (TWA %2°) for a better VMG</source>
-        <translation>Orza di ~%1° (TWA %2°) per una VMG migliore</translation>
-    </message>
-    <message>
-        <source>tacking towards the destination</source>
-        <translation>bordeggiando verso la destinazione</translation>
-    </message>
-    <message>
-        <source>gybing towards the destination</source>
-        <translation>strambando verso la destinazione</translation>
     </message>
     <message>
         <source>Standard (cruiser-racer)</source>
@@ -4825,10 +4777,6 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>Speed with the engine, and where the file has no wind</source>
         <translation>Velocità a motore, e dove il file non ha vento</translation>
-    </message>
-    <message>
-        <source>Heading %1</source>
-        <translation>Prua %1</translation>
     </message>
     <message>
         <source>Engine: not needed</source>
@@ -4937,6 +4885,70 @@ Velocità costante: sempre la stessa, qualunque sia il vento.</translation>
     <message>
         <source>Over the water, with the current: %1 at %2 kt</source>
         <translation>Rispetto all&apos;acqua, con la corrente: da %1 a %2 kt</translation>
+    </message>
+    <message>
+        <source>VMG %1 kt</source>
+        <translation>VMG %1 kt</translation>
+    </message>
+    <message>
+        <source>port tack favoured</source>
+        <translation>favorite le mure a sinistra</translation>
+    </message>
+    <message>
+        <source>starboard tack favoured</source>
+        <translation>favorite le mure a dritta</translation>
+    </message>
+    <message>
+        <source>With this wind about %1 kt</source>
+        <translation>Con questo vento circa %1 kt</translation>
+    </message>
+    <message>
+        <source>True course %1</source>
+        <translation>Rotta vera (Rv) %1</translation>
+    </message>
+    <message>
+        <source>True course from %1 to %2</source>
+        <translation>Rotta vera (Rv) da %1 a %2</translation>
+    </message>
+    <message>
+        <source>%1 (port tack)</source>
+        <translation>%1 (mure a sinistra)</translation>
+    </message>
+    <message>
+        <source>%1 (starboard tack)</source>
+        <translation>%1 (mure a dritta)</translation>
+    </message>
+    <message>
+        <source>VMG %1 kt; the best is %2 kt at TWA %3°: true heading %4 or %5</source>
+        <translation>VMG %1 kt; la migliore è %2 kt a TWA %3°: Pv %4 o %5</translation>
+    </message>
+    <message>
+        <source>Within %1 hours the wind goes from %2 to %3</source>
+        <translation>Entro %1 ore il vento gira da %2 a %3</translation>
+    </message>
+    <message>
+        <source>True course %1, true heading %2</source>
+        <translation>Rotta vera (Rv) %1, prora vera (Pv) %2</translation>
+    </message>
+    <message>
+        <source>Speed %1 kt</source>
+        <translation>Velocità %1 kt</translation>
+    </message>
+    <message>
+        <source>TWA %1° to starboard of the bow: &lt;b&gt;%2&lt;/b&gt;</source>
+        <translation>TWA %1° a dritta della prora: &lt;b&gt;%2&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>TWA %1° to port of the bow: &lt;b&gt;%2&lt;/b&gt;</source>
+        <translation>TWA %1° a sinistra della prora: &lt;b&gt;%2&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Current: %1 kt towards %2; over the ground %3 kt</source>
+        <translation>Corrente: %1 kt verso %2; sul fondo %3 kt</translation>
+    </message>
+    <message>
+        <source>Course, heading and wind: degrees from true north. TWA: degrees from the bow.</source>
+        <translation>Rv, Pv e vento: gradi dal nord geografico. TWA: gradi dalla prora.</translation>
     </message>
 </context>
 </TS>

@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define SAILROUTE_H
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 //---------------------------------------------------------------------------
@@ -136,9 +137,16 @@ enum PointOfSail {
 };
 PointOfSail pointOfSail (double twa);
 
-// Change of heading that improves the speed made good: degrees to bear away
-// (positive) or to head up (negative), 0 when the angle is efficient.
-int headingAdvice (const BoatModel &boat, double twa, double tws);
+// The best speed made good against the wind, or before it. Only when the boat
+// points higher than the angle that gives it, or sails lower, and loses at
+// least minVmgGain.
+struct BestVmg
+{
+    double twa = 0;             // 0-180
+    double vmg = 0;             // kt, never negative
+};
+const double minVmgGain = 0.1;
+std::optional<BestVmg> betterVmg (const BoatModel &boat, double twa, double tws);
 
 //---------------------------------------------------------------------------
 // What to calculate
@@ -193,7 +201,6 @@ struct Point
     double expectedSpeed = 0;       // of the boat model at this angle
     double vmg = 0;                 // of that speed: > 0 against the wind,
                                     // < 0 before it
-    int    advice = 0;              // see headingAdvice()
     bool   zigzag = false;          // the speed used is that of tacking/gybing
 };
 
@@ -223,6 +230,13 @@ struct Route
 const double becalmedSpeed = 1;
 const double maxHours = 60*24;
 const double maxHoursWaiting = 48;  // for wind, or for the current to turn
+
+// How much the wind met by the boat turns in the shiftHours after a point of the
+// route, or until the last hour known: degrees, > 0 to the right. 0 when it is
+// less than minWindShift.
+const double shiftHours = 6;
+const double minWindShift = 20;
+double windShift (const Route &route, const Point &from);
 
 // An empty sampler: no wind, no current.
 Route compute (const Plan &plan, const BoatModel &boat,

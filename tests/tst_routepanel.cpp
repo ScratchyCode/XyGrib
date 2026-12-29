@@ -12,6 +12,7 @@
 #include "FakeNetwork.h"
 #include "Font.h"
 #include "GribPlot.h"
+#include "GribReader.h"
 #include "Projection.h"
 #include "RoutePanel.h"
 #include "Settings.h"
@@ -583,6 +584,102 @@ void TestRoutePanel::tellsWhatIsUnderTheMouse ()
         QVERIFY2 (text.contains (part), qPrintable (text));
     QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j + 60)), QString ());
     QCOMPARE (panel.textUnderMouse (&proj, QPointF (i, j - 60)), QString ());
+}
+
+//---------------------------------------------------------------------------
+// Wind from 350° at 10 kt, that goes to 10° in 3 hours and to 90° in 12: to 26°
+// in 6. Mirrored, from 10° to 334°.
+//---------------------------------------------------------------------------
+void TestRoutePanel::tellsTheVmgOnlyUnderSail ()
+{
+    const std::unique_ptr<GribPlot> plot = openWind ();
+    const auto multiplyWind = [&] (int data, double k) {
+        for (time_t date : *plot->getListDates ())
+            if (GribRecord *record = plot->getReader ()->getRecord (
+                                        DataCode (data, LV_ABOV_GND, 10), date))
+                record->multiplyAllData (k);
+    };
+    multiplyWind (GRB_WIND_VX, 0.5);        // stronger, a dead run is as good
+    multiplyWind (GRB_WIND_VY, 0.5);
+    plot->setCurrentDate (*plot->getListDates ()->begin ());
+    QMainWindow window;
+    window.show ();
+    // What the panel says at the departure, or at the end
+    const auto described = [&] (Plan::Propulsion propulsion, double heading, const Position &to,
+                                bool atTheEnd = false) {
+        Util::setSettings ({ { "route_useCurrent", false }, { "route_propulsion", int (propulsion) },
+                             { "route_engineBelow", 60 }, { "route_speed", 20 },
+                             { "route_heading", heading },
+                             { "route_toDestination", to.lat != 0 },
+                             { "route_hasDeparture", false }, { "route_hasDestination", false } });
+        RoutePanel panel (&window);
+        window.addDockWidget (Qt::RightDockWidgetArea, &panel);
+        panel.show ();
+        panel.setPlotter (plot.get ());
+        choose (panel, 8, 42);
+        if (to.lat != 0)
+            choose (panel, to.lon, to.lat, true);
+        const bool done = QTest::qWaitFor ([&] {return ! panel.currentRoute ().empty ();});
+        if (! done)
+            return QString ();
+        const auto &track = panel.currentRoute ().track;
+        const Position p = (atTheEnd ? track.back () : track.front ()).position;
+        Projection_ZYGRIB proj (mapSize.width (), mapSize.height (), p.lon, p.lat, 200);
+        int i, j;
+        proj.map2screen (p.lon, p.lat, &i, &j);
+        return panel.textUnderMouse (&proj, QPointF (i, j));
+    };
+    const auto has = [] (const QString &text, const char *pattern) {
+        if (text.contains (QRegularExpression (pattern)))
+            return true;
+        qWarning () << pattern << "is not in" << text;
+        return false;
+    };
+    const Position none {0, 0}, north {8, 44}, south {8.4, 40};
+    const char *vmgOnly = "about [\\d.]+ kt<br>VMG [\\d.]+ kt<br><i>";
+    const char *best = "about [\\d.]+ kt<br>VMG [\\d.]+ kt; the best is [\\d.]+ kt at TWA \\d+°: true heading ";
+
+    // By heading: against the wind, before it, across it
+    for (double heading : {0, 172}) {
+        const QString text = described (Plan::SAIL, heading, none);
+        QVERIFY (has (text, best));
+        QVERIFY (has (text, "Within 6 hours the wind goes from 350° to 026°<br><i>"));
+        // the two headings have that angle to the wind, first the nearest one
+        const auto match = QRegularExpression ("TWA (\\d+)°: true heading (\\d+)° \\((\\w+) tack\\)"
+                                               " or (\\d+)° \\((\\w+) tack\\)").match (text);
+        QVERIFY2 (match.hasMatch (), qPrintable (text));
+        const bool starboardFirst = match.captured (3) == "starboard";
+        QCOMPARE (starboardFirst, heading == 172);
+        QCOMPARE (match.captured (5), starboardFirst ? "port" : "starboard");
+        const double twa = match.captured (1).toDouble ();
+        const double starboard = match.captured (starboardFirst ? 2 : 4).toDouble ();
+        const double port = match.captured (starboardFirst ? 4 : 2).toDouble ();
+        QCOMPARE (normalized180 (350 - starboard), twa);        // the wind on the right
+        QCOMPARE (normalized180 (350 - port), -twa);            // and on the left
+    }
+    QVERIFY (has (described (Plan::SAIL, 80, none), vmgOnly));
+    // To the destination the tack is told only against the wind
+    QVERIFY (has (described (Plan::SAIL, 0, north), best));
+    QVERIFY (has (described (Plan::SAIL, 0, north),
+                  "the wind goes from 350° to 026°: port tack favoured<br><i>"));
+    QVERIFY (has (described (Plan::SAIL, 0, south),
+                  "the wind goes from 350° to 026°<br><i>"));
+    multiplyWind (GRB_WIND_VX, -1);
+    QVERIFY (has (described (Plan::SAIL, 0, north),
+                  "the wind goes from 010° to 334°: starboard tack favoured<br><i>"));
+
+    // With the engine, at a constant speed, without wind, becalmed
+    const auto hasNothing = [&] (const QString &text) {
+        return has (text, "TWA|Wind not known") && ! text.contains ("VMG")
+                                                && ! text.contains ("Within");
+    };
+    QVERIFY (hasNothing (described (Plan::SAIL_AND_ENGINE, 0, north)));
+    QVERIFY (hasNothing (described (Plan::CONSTANT_SPEED, 0, none)));
+    Util::setSetting ("route_hours", 24);
+    QVERIFY (hasNothing (described (Plan::SAIL, 0, none, true)));
+    multiplyWind (GRB_WIND_VX, 0.1);
+    multiplyWind (GRB_WIND_VY, 0.1);
+    QVERIFY (hasNothing (described (Plan::SAIL, 0, none)));
 }
 
 //---------------------------------------------------------------------------

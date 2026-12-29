@@ -406,7 +406,7 @@ Rules to keep:
   known: the panel changes its label. An engine speed is never lower than that of the
   sails, and its hours are counted only where the wind is known.
 - `Point::wind` is the wind of the forecast, over the ground. The boat is given
-  `Point::windOnWater`, that is wind minus current: angle, speed, VMG and advice come from
+  `Point::windOnWater`, that is wind minus current: angle, speed and VMG come from
   that one. Show the first one, that is the one on the map, and say when they differ.
 - Colours (`RouteLayer::colorOf`, used by the panel too): green under sail, violet engine,
   red head to wind or dead run, dashed grey without a forecast, yellow and black on land.
@@ -414,8 +414,10 @@ Rules to keep:
   Change them together with `docs/`.
 - The warning of the land ignores the first mile, and the last one before a destination
   (`LandMap::harbourMiles`). It knows no rocks or small islands: never call a route safe.
-- Angles are true. The "best" angles of the advice come from the boat model, in steps of 5°,
-  because the curve is a rough one.
+- Directions (course, heading, wind, tacks) are in degrees from true north, never "right" or
+  "left". Only the TWA is from the bow, and the panel says so.
+- The best VMG (`betterVmg`) comes from the boat model, and is shown only when the boat
+  points too high or sails too low. No manoeuvre is suggested.
 - `mainWindowState` has a version (`WINDOW_STATE_VERSION`): increase it when a dock is added.
 
 `tests/tst_sailroute.cpp` checks the calculations against published examples,

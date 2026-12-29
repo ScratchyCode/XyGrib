@@ -346,15 +346,18 @@ PointOfSail pointOfSail (double twa)
 }
 
 //---------------------------------------------------------------------------
-int headingAdvice (const BoatModel &boat, double twa, double tws)
+std::optional<BestVmg> betterVmg (const BoatModel &boat, double twa, double tws)
 {
-    double change = 0;
-    if (twa < 40)
-        change = std::max (0.0, boat.bestUpwindAngle (tws) - twa);
-    else if (twa > 165)
-        // (with a lot of wind the straight course is as fast, not as stable)
-        change = std::min (0.0, std::min (160.0, boat.bestDownwindAngle (tws)) - twa);
-    return 5 * int (std::lround (change / 5));
+    const auto vmg = [&] (double angle) {
+        return std::fabs (boat.speed (angle, tws) * std::cos (rad (angle)));
+    };
+    const bool upwind = twa < 90;
+    const double best = upwind ? boat.bestUpwindAngle (tws) : boat.bestDownwindAngle (tws);
+    if (upwind ? twa >= best : twa <= best)
+        return std::nullopt;
+    if (vmg (best) - vmg (twa) < minVmgGain)
+        return std::nullopt;
+    return BestVmg {best, vmg (best)};
 }
 
 //===========================================================================
@@ -484,7 +487,6 @@ Point Calculation::look (const Position &position, double time, double course) c
         p.sail = pointOfSail (p.twa);
         p.expectedSpeed = boat.speed (p.twa, tws);
         p.vmg = p.expectedSpeed * std::cos (rad (p.twa));
-        p.advice = p.engine ? 0 : headingAdvice (boat, p.twa, tws);
     }
     return p;
 }
@@ -653,6 +655,27 @@ Route Calculation::run ()
 }
 
 } // namespace
+
+//---------------------------------------------------------------------------
+double windShift (const Route &route, const Point &from)
+{
+    const double minWind = 1;       // kt: the direction of less means nothing
+    if (! from.wind.known || from.windOnWater.speed () < minWind)
+        return 0;
+    // Step by step, the sum tells the side also when the wind goes past 0°/360°
+    double shift = 0, last = from.windOnWater.from ();
+    for (const Point &p : route.track) {
+        if (p.time <= from.time)
+            continue;
+        if (! p.wind.known || p.time > from.time + shiftHours*3600)
+            break;
+        if (p.windOnWater.speed () < minWind)
+            continue;
+        shift += normalized180 (p.windOnWater.from () - last);
+        last = p.windOnWater.from ();
+    }
+    return std::fabs (shift) < minWindShift ? 0 : shift;
+}
 
 //---------------------------------------------------------------------------
 Route compute (const Plan &plan, const BoatModel &boat,

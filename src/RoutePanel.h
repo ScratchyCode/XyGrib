@@ -165,6 +165,7 @@ class RoutePanel : public QDockWidget
         void updateSummary (bool hasWind, bool hasCurrent);
         void updateTable ();
         void updateModel ();
+        QStringList vmgLines (const SailRoute::Point &point) const;
         QString describe (const SailRoute::Point &point, const QString &title) const;
         void clearRoute ();
         void askDownload ();

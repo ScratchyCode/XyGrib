@@ -7,11 +7,11 @@ preparare la navigazione a vela con un approccio "venimo facenno".
 **[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
 **[Segnala un problema](https://github.com/ScratchyCode/XyGrib/issues/new/choose)**
 
-![Rotta da Ostia alle Bocche di Bonifacio sul vento previsto](docs/immagini/rotta-tirreno.jpg)
+![Rotta da Ostia alle Bocche di Bonifacio con pioggia, isobare e vento previsti](docs/immagini/rotta-tirreno.jpg)
 
 *Da Ostia alle Bocche di Bonifacio: verde a vela, rosso con il vento in prua o in poppa piena, viola a
-motore. La mappa mostra il vento all'ora della partenza, il pannello quello che la barca incontra ora
-per ora.*
+motore. La mappa mostra pioggia, isobare e vento all'ora della partenza, con un fronte in arrivo da
+nord-ovest. Il pannello dice il vento che la barca incontra ora per ora.*
 
 ## Scaricarlo
 

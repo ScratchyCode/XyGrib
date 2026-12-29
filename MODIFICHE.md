@@ -1,5 +1,24 @@
 # Modifiche rispetto a tizbac/XyGrib b572320
 
+## Versione 1.5.1
+Nella "Proiezione rotta":
+
+- **VMG al posto dei consigli**: passando il mouse sulla rotta non si legge più "Orza" o
+  "Poggia", che mescolavano due manovre e a volte promettevano una VMG migliore che non
+  c'era. Ora c'è la VMG con il vento di quel punto e, solo se si stringe o si poggia troppo
+  e si perdono almeno 0,1 kt, la migliore, con il TWA e le due prore vere che la danno.
+  In quel caso una seconda riga dice se entro 6 ore il vento incontrato gira di almeno 20°;
+  di bolina, da A a B, anche quali mure sono favorite. A motore, in bonaccia, senza vento
+  noto o a velocità costante le due righe non ci sono. Il calcolo della rotta e dei tempi
+  è lo stesso.
+- **Gradi dal nord geografico**: si leggono la rotta vera (Rv), quella della linea
+  disegnata, e la prora vera (Pv) per seguirla. Anche il vento che gira è scritto così,
+  "da 222° a 254°". Solo il TWA parte dalla prora, e il pannello lo dice.
+
+Pagina, guida e README hanno immagini nuove, con le precipitazioni e le isobare al posto dei
+colori del vento: si vedono la terra, i fronti e un ciclone in mezzo all'Atlantico, sulla
+rotta da Gran Canaria a Santa Lucia che sostituisce quella da Lisbona a Terceira.
+
 ## Versione 1.5.0
 Nella "Proiezione rotta":
 
@@ -88,8 +107,8 @@ mappa. Usa il vento del file aperto, qualunque sia il modello.
 - **Waypoint di verifica**: un numero di tratte, oppure uno ogni tante ore o miglia. Hanno
   un'etichetta sulla mappa e una riga nella tabella del pannello.
 - **Passando il mouse sulla rotta**: ora UTC e locale, miglia fatte e da fare,
-  vento, TWA con il lato, andatura, velocità e VMG stimate, corrente, e il
-  consiglio di poggiare o orzare quando la prua è inefficiente.
+  rotta e prora vere, vento, TWA con il lato, andatura, velocità e VMG stimate, corrente, e la
+  VMG migliore quando si stringe o si poggia troppo.
 - In grigio tratteggiato i tratti oltre la fine della previsione: lì il vento non
   viene inventato e il pannello lo dice. Gli altri colori sono spiegati sopra.
 - La barca gialla è dove si troverebbe all'ora mostrata sulla mappa: si muove

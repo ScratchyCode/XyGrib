@@ -863,10 +863,10 @@ void RoutePanel::updateSummary (bool hasWind, bool hasCurrent)
     lines << (toDestination && route.end == Route::COMPLETE ? tr ("Arrival:") : tr ("End:"))
                 + " " + utcAndLocal (end.time);
     if (toDestination) {
-        const QString first = angleText (route.track.front ().heading);
-        const QString last  = angleText (end.heading);
-        lines << (first == last ? tr ("Heading %1").arg (first)
-                                : tr ("Heading from %1 to %2").arg (first, last));
+        const QString first = angleText (route.track.front ().course);
+        const QString last  = angleText (end.course);
+        lines << (first == last ? tr ("True course %1").arg (first)
+                                : tr ("True course from %1 to %2").arg (first, last));
     }
     else
         lines << tr ("Position: %1").arg (positionText (end.position));
@@ -1078,6 +1078,41 @@ void RoutePanel::mouseLeft ()
 }
 
 //---------------------------------------------------------------------------
+// Under sail: the VMG and, when another angle gives a better one, the headings
+// that have it and how the wind is about to turn. Directions are from true north.
+//---------------------------------------------------------------------------
+QStringList RoutePanel::vmgLines (const Point &p) const
+{
+    const QString vmg = number (std::fabs (p.vmg));
+    const auto best = SailRoute::betterVmg (boat (), p.twa, p.windOnWater.speed ());
+    if (! best)
+        return { tr ("VMG %1 kt").arg (vmg) };
+    const auto direction = [] (double angle) {
+        return angleText (SailRoute::normalized360 (angle));
+    };
+    const double wind = p.windOnWater.from ();
+    QStringList headings { tr ("%1 (port tack)").arg (direction (wind + best->twa)),
+                           tr ("%1 (starboard tack)").arg (direction (wind - best->twa)) };
+    if (p.starboard)                    // first the nearest to the route
+        headings.swapItemsAt (0, 1);
+    QStringList lines { tr ("VMG %1 kt; the best is %2 kt at TWA %3°: true heading %4 or %5")
+                            .arg (vmg, number (best->vmg), number (best->twa, 0),
+                                  headings [0], headings [1]) };
+
+    const double shift = SailRoute::windShift (route, p);
+    if (shift != 0) {
+        QString text = tr ("Within %1 hours the wind goes from %2 to %3")
+                            .arg (number (SailRoute::shiftHours, 0),
+                                  direction (wind), direction (wind + shift));
+        // Against the wind the tack that goes to the side of the new wind
+        if (best->twa < 90 && mode () == Plan::TO_DESTINATION)
+            text += ": " + (shift > 0 ? tr ("port tack favoured") : tr ("starboard tack favoured"));
+        lines << text;
+    }
+    return lines;
+}
+
+//---------------------------------------------------------------------------
 QString RoutePanel::describe (const Point &p, const QString &title) const
 {
     QStringList lines;
@@ -1098,7 +1133,8 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
         }
 
     const bool hasCurrent = p.current.known && p.current.speed () > 0.005;
-    QString speed = tr ("Heading %1, speed %2 kt").arg (angleText (p.heading), number (p.speed));
+    lines << tr ("True course %1, true heading %2").arg (angleText (p.course), angleText (p.heading));
+    QString speed = tr ("Speed %1 kt").arg (number (p.speed));
     if (p.engine)
         speed += " " + tr ("with the engine");
     else if (p.zigzag)
@@ -1108,31 +1144,25 @@ QString RoutePanel::describe (const Point &p, const QString &title) const
         if (hasCurrent)
             lines << tr ("Over the water, with the current: %1 at %2 kt")
                         .arg (angleText (p.windOnWater.from ()), number (p.windOnWater.speed ()));
-        lines << tr ("TWA %1° %2: <b>%3</b>")
-                    .arg (number (p.twa, 0), p.starboard ? tr ("starboard") : tr ("port"),
-                          pointOfSailName (p.sail));
+        lines << (p.starboard ? tr ("TWA %1° to starboard of the bow: <b>%2</b>")
+                              : tr ("TWA %1° to port of the bow: <b>%2</b>"))
+                    .arg (number (p.twa, 0), pointOfSailName (p.sail));
         lines << speed;
-        lines << tr ("With this wind about %1 kt, VMG %2 kt %3")
-                    .arg (number (p.expectedSpeed), number (std::fabs (p.vmg)),
-                          p.vmg >= 0 ? tr ("upwind") : tr ("downwind"));
+        lines << tr ("With this wind about %1 kt").arg (number (p.expectedSpeed));
+        if (! p.engine && propulsion () != Plan::CONSTANT_SPEED
+                       && p.speed >= SailRoute::becalmedSpeed)
+            lines << vmgLines (p);
     }
     else {
         lines << speed;
         lines << tr ("Wind not known here at this time");
     }
     if (hasCurrent)
-        lines << tr ("Current: %1 kt towards %2; over the ground %3 kt, %4")
+        lines << tr ("Current: %1 kt towards %2; over the ground %3 kt")
                     .arg (number (p.current.speed ()), angleText (p.current.towards ()),
-                          number (p.speedOverGround), angleText (p.course));
-    if (p.advice != 0) {
-        const bool bearAway = p.advice > 0;
-        QString advice = (bearAway ? tr ("Bear away by about %1° (TWA %2°) for a better VMG")
-                                   : tr ("Head up by about %1° (TWA %2°) for a better VMG"))
-                            .arg (std::abs (p.advice)).arg (number (p.twa + p.advice, 0));
-        if (mode () == Plan::TO_DESTINATION)
-            advice += ", " + (bearAway ? tr ("tacking towards the destination")
-                                       : tr ("gybing towards the destination"));
-        lines << "<b>" + advice + "</b>";
-    }
+                          number (p.speedOverGround));
+    if (p.wind.known)
+        lines << "<i>" + tr ("Course, heading and wind: degrees from true north. "
+                             "TWA: degrees from the bow.") + "</i>";
     return "<div style='white-space:pre'>" + lines.join ("<br>") + "</div>";
 }

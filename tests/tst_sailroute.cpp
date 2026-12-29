@@ -287,28 +287,29 @@ void TestSailRoute::roughBoatIsLikeTheRealOnes ()
 }
 
 //---------------------------------------------------------------------------
-void TestSailRoute::adviceImprovesTheVmg ()
+void TestSailRoute::bestVmgIsNeverLower ()
 {
-    const auto vmg = [] (double twa, double tws) {
-        return std::fabs (boat.speed (twa, tws) * std::cos (twa*M_PI/180));
-    };
-    for (double tws : {5.0, 10.0, 20.0, 30.0}) {
-        for (double twa = 0; twa <= 180; twa += 1) {
-            const int advice = headingAdvice (boat, twa, tws);
-            QCOMPARE (advice % 5, 0);
-            if (twa >= 40 && twa <= 165)
-                QCOMPARE (advice, 0);
-            if (twa < 35)
-                QVERIFY (advice >= 5);              // bear away
-            if (twa < 40)
-                QVERIFY (advice >= 0 && twa + advice <= 60);
-            if (twa > 165) {
-                QVERIFY (advice <= -5);             // head up
-                QVERIFY (twa + advice >= 140 && twa + advice <= 165);
+    for (HullProfile hull : {HULL_CRUISING, HULL_STANDARD, HULL_FAST, HULL_PLANING}) {
+        const RoughBoat rough (9.35, hull, 0.9);
+        for (double tws = 4; tws <= 30; tws += 1) {
+            const auto vmg = [&] (double twa) {
+                return std::fabs (rough.speed (twa, tws) * std::cos (twa*M_PI/180));
+            };
+            const double upwind = rough.bestUpwindAngle (tws);
+            const double downwind = rough.bestDownwindAngle (tws);
+            for (double twa = 0; twa <= 180; twa += 0.5) {
+                const auto best = betterVmg (rough, twa, tws);
+                if (best) {
+                    QCOMPARE (best->twa, twa < 90 ? upwind : downwind);
+                    QVERIFY (twa < 90 ? twa < best->twa : twa > best->twa);
+                    QVERIFY (close (best->vmg, vmg (best->twa), 1e-9));
+                    QVERIFY (best->vmg >= vmg (twa) + 0.1 - 1e-9);
+                }
+                else if (twa < upwind || twa > downwind)
+                    QVERIFY (vmg (twa < 90 ? upwind : downwind) < vmg (twa) + 0.1);
             }
-            // better, or as fast and safer in a strong wind
-            if (advice != 0)
-                QVERIFY (vmg (twa + advice, tws) > vmg (twa, tws) - 0.25);
+            QVERIFY (betterVmg (rough, 10, tws));
+            QVERIFY (! betterVmg (rough, 90, tws));
         }
     }
 }
@@ -505,11 +506,10 @@ void TestSailRoute::engineWhenTheSailsAreNotEnough ()
     QVERIFY (close (constant.hours, 20, 1e-6));
     QCOMPARE (constant.hoursOfEngine + constant.hoursBecalmed, 0.0);
 
-    // Straight against the wind, without tacks and without advice
+    // Straight against the wind, without tacks
     plan.propulsion = Plan::SAIL_AND_ENGINE;
     const Route upwind = compute (plan, boat, wind (0, 6));
     QVERIFY (upwind.track.front ().engine && ! upwind.track.front ().zigzag);
-    QCOMPARE (upwind.track.front ().advice, 0);
     QVERIFY (close (upwind.hoursOfEngine, 20, 1e-6));
     // It is never used to go slower than under sail.
     plan.speed = 2;
@@ -520,6 +520,55 @@ void TestSailRoute::engineWhenTheSailsAreNotEnough ()
     const Route unknown = compute (plan, boat, Sampler ());
     QVERIFY (close (unknown.hours, 20, 1e-6));
     QCOMPARE (unknown.hoursOfEngine, 0.0);
+}
+
+//---------------------------------------------------------------------------
+void TestSailRoute::windTurnsAlongTheRoute_data ()
+{
+    QTest::addColumn<double> ("from");
+    QTest::addColumn<double> ("turn");              // degrees every hour
+    QTest::addColumn<double> ("known");             // hours of forecast
+    QTest::addColumn<double> ("shift");
+    QTest::newRow ("right")              << 100.0 <<  5.0 << 24.0 <<  30.0;
+    QTest::newRow ("left")               << 100.0 << -5.0 << 24.0 << -30.0;
+    QTest::newRow ("right, past north")  << 350.0 <<  5.0 << 24.0 <<  30.0;
+    QTest::newRow ("left, past north")   <<  10.0 << -5.0 << 24.0 << -30.0;
+    QTest::newRow ("more than half")     << 100.0 << 35.0 << 24.0 << 210.0;
+    QTest::newRow ("until the last hour") << 350.0 << 5.0 <<  5.0 <<  25.0;
+    QTest::newRow ("just enough")        << 350.0 <<  3.5 << 24.0 <<  21.0;
+    QTest::newRow ("too little, right")  << 350.0 <<  3.2 << 24.0 <<   0.0;
+    QTest::newRow ("too little, left")   <<  10.0 << -3.2 << 24.0 <<   0.0;
+    QTest::newRow ("ends too soon")      << 350.0 <<  5.0 <<  3.0 <<   0.0;
+    QTest::newRow ("no wind after")      << 350.0 <<  5.0 <<  0.0 <<   0.0;
+    QTest::newRow ("no wind")            << 350.0 <<  5.0 << -1.0 <<   0.0;
+}
+
+void TestSailRoute::windTurnsAlongTheRoute ()
+{
+    QFETCH (double, from);
+    QFETCH (double, turn);
+    QFETCH (double, known);
+    QFETCH (double, shift);
+    const Plan plan = headingPlan (90, 5, 12);
+    const Sampler turning = [&] (const Position &, double time) {
+        const double hours = (time - plan.departure) / HOUR;
+        return hours <= known ? Flow::blowingFrom (from + turn*hours, 12) : Flow ();
+    };
+    const Route route = compute (plan, boat, turning);
+    QVERIFY (close (windShift (route, route.track.front ()), shift, 1e-6));
+    QCOMPARE (windShift (route, route.track.back ()), 0.0);     // nothing after
+}
+
+// Steady in time, it turns with the place: 30 miles in 6 hours.
+void TestSailRoute::windTurnsWithThePlace ()
+{
+    const Sampler places = [] (const Position &p, double) {
+        return Flow::blowingFrom (350 + 60*(p.lon - 9), 12);
+    };
+    const Route route = compute (headingPlan (90, 5, 12), boat, places);
+    const double turn = 60 * (route.track [36].position.lon - 9);
+    QVERIFY (turn > 35);
+    QVERIFY (close (windShift (route, route.track.front ()), turn, 1e-6));
 }
 
 //---------------------------------------------------------------------------
