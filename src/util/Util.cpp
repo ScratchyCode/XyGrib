@@ -153,6 +153,20 @@ QVariant Util::getSetting (const QString &key, const QVariant &defaultValue)
     GLOB_hashSettings.insert (key, v);
     return v;
 }
+//---------------------------------------------------------------------
+QString Util::unit (const QString &setting)
+{
+    static const QHash<QString, QString> defaults {
+        { "unitsWindSpeed", "kts" },        { "unitsCurrentSpeed", "kts" },
+        { "unitsTemp", "°C" },              { "unitsDistance", "mille marin" },
+        { "unitsPosition", "dd°mm,mm'" },   { "timeZone", "UTC" },
+        { "longitudeDirection", "Auto" },   { "latitudeDirection", "Auto" },
+        { "geopotAltitudeUnit", "gpdm" },   { "isotherm0Unit", "m" },
+    };
+    Q_ASSERT (defaults.contains (setting));
+    const QString chosen = getSetting (setting, defaults.value (setting)).toString ();
+    return chosen.isEmpty () ? defaults.value (setting) : chosen;
+}
 //========================================================================
 QString Util::getSaveFileName (QWidget *parent, const QString &caption, 
                             const QString &dir, const QString &filter)
@@ -266,11 +280,11 @@ bool Util::isDirWritable (const QDir &dir)
 //======================================================================
 float Util::convertTemperature (float tempKelvin)
 {
-    QString unit = Util::getSetting("unitsTemp", QVariant(tr("°C"))).toString();
-    if (unit == tr("°K")) {
+    QString unit = Util::unit ("unitsTemp");
+    if (unit == "°K") {
         return tempKelvin;
     }
-    if (unit == tr("°F")) {
+    if (unit == "°F") {
         return 1.8f*(tempKelvin-273.15f)+32.0f;
     }
     return tempKelvin-273.15f;
@@ -278,15 +292,15 @@ float Util::convertTemperature (float tempKelvin)
 //-------------------------------------------------------
 QString Util::formatTemperature (float tempKelvin, bool withUnit)
 {
-    QString unit = Util::getSetting("unitsTemp", QVariant(tr("°C"))).toString();
+    QString unit = Util::unit ("unitsTemp");
     QString r;
-    if (unit == tr("°K")) {
+    if (unit == "°K") {
         r = QString::asprintf("%.1f", tempKelvin);
     }
-    else if (unit == tr("°F")) {
+    else if (unit == "°F") {
         r = QString::asprintf("%.1f", 1.8f*(tempKelvin-273.15f)+32.0f);
     }
-    else  {   // if (unit == tr("°K"))
+    else  {
         unit = tr("°C");
         r = QString::asprintf("%.1f", tempKelvin-273.15f);
     }
@@ -295,52 +309,54 @@ QString Util::formatTemperature (float tempKelvin, bool withUnit)
 //-------------------------------------------------------
 QString Util::formatTemperature_short(float tempKelvin, bool withUnit)
 {
-    QString unit = Util::getSetting("unitsTemp", tr("°C")).toString();
+    QString unit = Util::unit ("unitsTemp");
     QString r;
-    if (unit == tr("°K")) {
+    if (unit == "°K") {
         r = QString::asprintf("%d", qRound(tempKelvin) );
     }
-    else if (unit == tr("°F")) {
+    else if (unit == "°F") {
         r = QString::asprintf("%d", qRound(1.8f*(tempKelvin-273.15f)+32.0f) );
     }
-    else  {   // if (unit == tr("°K"))
+    else  {
         unit = tr("°C");
         r = QString::asprintf("%d", qRound(tempKelvin-273.15f) );
     }
     return (withUnit) ? r+""+unit : r;
 }
 //----------------------------------------------------------------
+static QString speedName (const QString &unit)
+{
+    return unit == "m/s"   ? Util::tr ("m/s")
+         : unit == "m/min" ? Util::tr ("m/min")
+         : unit == "km/h"  ? Util::tr ("km/h") : Util::tr ("kts");
+}
 QString Util::formatSpeed (float meterspersecond, bool withUnit, QString unit)
 {
     QString r;
     if (unit == "m/s") {
         r = QString::asprintf("%.1f ", meterspersecond);
-        unit = tr("m/s");
     }
     else if (unit == "m/min") {
         r = QString::asprintf("%d ", qRound(meterspersecond*60.f));
-        unit = tr("m/min");
     }
     else if (unit == "km/h") {
         r = QString::asprintf("%.1f ", meterspersecond*3.6);
-        unit = tr("km/h");
     }
-    else  {   // if (unit == tr("kts"))
+    else  {   // knots
         r = QString::asprintf("%.1f ", meterspersecond*3.6/1.852);
-        unit = tr("kts");
     }
-    return (withUnit) ? r+" "+unit : r;
+    return (withUnit) ? r+" "+speedName (unit) : r;
 }
 //----------------------------------------------------------------
 QString Util::formatSpeed_Wind (float meterspersecond, bool withUnit)
 {
-    QString unit = Util::getSetting("unitsWindSpeed", tr("km/h")).toString();
+    QString unit = Util::unit ("unitsWindSpeed");
     return Util::formatSpeed (meterspersecond, withUnit, unit);
 }
 //----------------------------------------------------------------
 QString Util::formatSpeed_Current (float meterspersecond, bool withUnit)
 {
-    QString unit = Util::getSetting("unitsCurrentSpeed", tr("kts")).toString();
+    QString unit = Util::unit ("unitsCurrentSpeed");
     return Util::formatSpeed (meterspersecond, withUnit, unit);
 }
 //----------------------------------------------------------------
@@ -354,11 +370,10 @@ QString Util::formatDirection (float angle, bool withUnit)
 //----------------------------------------------------------------
 QString Util::formatDistance (float mille, bool withUnit)
 {
-    QString unit = Util::getSetting("unitsDistance", tr("km")).toString();
+    QString unit = Util::unit ("unitsDistance");
     QString r;
     float d;
-    if (unit == tr("km")) {
-        unit = "km";
+    if (unit == "km") {
         d= mille*1.852f;
     }
     else  {
@@ -420,10 +435,10 @@ QString Util::getDataUnit (const DataCode &dtc)
     switch (dtc.dataType) {
         case GRB_GEOPOT_HGT:
             if (dtc.levelType == LV_ISOTHERM0)
-                unit = Util::getSetting("isotherm0Unit", "m").toString();
+                unit = Util::unit ("isotherm0Unit");
             else
-                unit = Util::getSetting("geopotAltitudeUnit", "gpm").toString();
-            if (unit == "dam")
+                unit = Util::unit ("geopotAltitudeUnit");
+            if (unit == "gpdm" || unit == "dam")
                 return tr("dam");
 
             if (unit == "gpft" ||  unit == "ft")
@@ -459,7 +474,7 @@ QString Util::getDataUnit (const DataCode &dtc)
         case GRB_DEWPOINT     : 
         case GRB_PRV_DIFF_TEMPDEW : 
         case GRB_PRV_THETA_E      : 
-            return Util::getSetting("unitsTemp", tr("°C")).toString();
+            return Util::unit ("unitsTemp");
         case GRB_WIND_GUST  :
         case GRB_WIND_VX    : 
         case GRB_WIND_VY    : 
@@ -467,12 +482,12 @@ QString Util::getDataUnit (const DataCode &dtc)
         case GRB_SHEAR : 
         case GRB_PRV_WIND_XY2D : 
         case GRB_PRV_WIND_JET  : 
-            return Util::getSetting("unitsWindSpeed", tr("km/h")).toString();
+            return speedName (Util::unit ("unitsWindSpeed"));
         case GRB_CUR_VX      : 
         case GRB_CUR_VY      : 
         case GRB_CUR_SPEED :
         case GRB_PRV_CUR_XY2D    : 
-            return Util::getSetting("unitsCurrentSpeed", tr("kts")).toString();
+            return speedName (Util::unit ("unitsCurrentSpeed"));
         case GRB_CAPE 		  : 
         case GRB_CIN 		  : 
         case GRB_LIGHTNING :
@@ -527,9 +542,9 @@ double Util::getDataCoef (const DataCode &dtc)
     switch (dtc.dataType) {
         case GRB_GEOPOT_HGT:
             if (dtc.levelType == LV_ISOTHERM0)
-                unit = Util::getSetting("isotherm0Unit", "m").toString();
+                unit = Util::unit ("isotherm0Unit");
             else
-                unit = Util::getSetting("geopotAltitudeUnit", "gpm").toString();
+                unit = Util::unit ("geopotAltitudeUnit");
 
             if (unit == "gpdm" ||  unit == "dam")
                 return 0.1;
@@ -665,21 +680,22 @@ QString Util::formatSnowDepth (float meter, bool withUnit)
 QString Util::formatDegres (float x, bool inf100)     // 123.4 -> 123°24.00'
 {
     const char *cdeg = "°";
-    QString tunit = Util::getSetting("unitsPosition", "").toString();
-    QString unit = (tunit=="") ? tr("dd°mm'ss\"") : tunit;
+    const QString unit = Util::unit ("unitsPosition");
     
     QString r;
-    if (unit == tr("dd°mm,mm'"))
+    if (unit == "dd°mm,mm'")
     {
-        int deg = (int) fabs(x);
-        float min = (fabs(x) - deg)*60.0f;
+        // (rounded before it is divided: never 60 minutes)
+        const long hundredths = std::lround (std::fabs (double (x)) * 6000);
+        const int deg = int (hundredths / 6000);
+        const double min = double (hundredths % 6000) / 100;
         char sign = (x<0) ? '-' : ' ';
         if (inf100)
         r = QString::asprintf("%c%02d%s%05.2f'", sign,deg,cdeg, min);
         else
         r = QString::asprintf("%c%03d%s%05.2f'", sign,deg,cdeg, min);
     }
-    else if (unit == tr("dd°mm'ss\""))
+    else if (unit == "dd°mm'ss\"")
     {
         int sec = (int) fabs(x*3600.0f);  // total en secondes
         int min = sec / 60;              // nombre entier de minutes
@@ -692,7 +708,7 @@ QString Util::formatDegres (float x, bool inf100)     // 123.4 -> 123°24.00'
         else
             r = QString::asprintf("%c%03d%s%02d'%02d\"", sign,deg,cdeg, min,sec);
     }
-    else // if (unit == tr("dd,dd°"))
+    else // if (unit == "dd,dd°")
     {
         if (inf100)
         r = QString::asprintf("%05.2f%s",x,cdeg);
@@ -712,7 +728,7 @@ QString Util::formatPosition(float x, float y)  // 123°24.00'W 45°67.89'N
 //---------------------------------------------------------------------
 QString Util::formatLongitude(float x)
 {
-    QString dir = Util::getSetting("longitudeDirection", "").toString();
+    QString dir = Util::unit ("longitudeDirection");
     while (x > 360)
         x -= 360;
     while (x < -360)
@@ -748,7 +764,7 @@ QString Util::formatLongitude(float x)
 //---------------------------------------------------------------------
 QString Util::formatLatitude(float y)
 {
-    QString dir = Util::getSetting("latitudeDirection", "").toString();
+    QString dir = Util::unit ("latitudeDirection");
     if (dir == "South+")
         return formatDegres(-y, true)+"S";
     else if (dir == "North+")
@@ -856,7 +872,7 @@ QDateTime Util::applyTimeZone (time_t t, QString *suffix)
     //dt.setTimeSpec(Qt::UTC);
     dt = dt.toUTC();
     
-    QString tmzone =  Util::getSetting("timeZone", "UTC").toString();
+    QString tmzone =  Util::unit ("timeZone");
     if (tmzone == "LOC") {
         dt = dt.toLocalTime();
         if (suffix != nullptr)

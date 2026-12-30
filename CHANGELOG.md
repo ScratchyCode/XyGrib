@@ -1,6 +1,15 @@
 # Changes
 
-In Italian, and with more details on this version: [MODIFICHE.md](MODIFICHE.md).
+In Italian, and shorter: [MODIFICHE.md](MODIFICHE.md).
+
+Changes in version 1.9.1
+- The units of a new installation are those of who sails: knots, nautical miles, degrees and decimal minutes,
+  geopotential heights in decameters. Who has already chosen keeps the choice.
+- At the first start the scale of the wind had no unit, and the window "Units" showed m/s with values in knots.
+- Geopotential heights in decameters had the label "m".
+- In the languages that translate the name of degrees and minutes, that choice gave decimal degrees.
+- Degrees and minutes never show 60 minutes.
+- The guide is much shorter; README, page and changes do not repeat each other.
 
 Changes in version 1.9.0
 - Files with a wind every 3 hours: the route calculates the wind in the hours between, as before. In a file with

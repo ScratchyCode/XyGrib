@@ -103,6 +103,10 @@ class Util : public QObject
     // changes stop, or when the program ends.
     static void     setSettingSoon (const QString &key, const QVariant &value);
     static QVariant getSetting (const QString &key, const QVariant &defaultValue);
+    // One of the choices of the window "Units", as it is saved: "unitsWindSpeed" gives
+    // "kts". Never translated: to be compared, not to be shown (see getDataUnit).
+    // The defaults are here only, those of who sails.
+    static QString  unit (const QString &setting);
     // Menu Options. Light, unless the user has chosen the dark one.
     static bool isDarkSkin () {return getSetting ("showDarkSkin", false).toBool ();}
     // Of the titles inside a window, easy to read on both.

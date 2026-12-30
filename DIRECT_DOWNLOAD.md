@@ -1,30 +1,11 @@
-# Building XyGrib with direct GRIB download
+# Direct GRIB download
 
 XyGrib used to fetch GRIB data through the OpenGribs broker
 (`grbsrv.opengribs.org`). That broker lost its dataset backend in September 2026 and
 has been removed from the code entirely: XyGrib now fetches straight from upstream
 providers, with no broker and no server of its own in the loop.
 
-## Quick start
-
-```
-# Debian / Ubuntu
-sudo apt-get install -y cmake g++ qt6-base-dev qt6-tools-dev qt6-tools-dev-tools \
-                        libproj-dev libnova-dev libopenjp2-7-dev libbz2-dev \
-                        libaec-dev zlib1g-dev libpng-dev
-
-# Arch Linux / Manjaro
-sudo pacman -S --needed base-devel cmake qt6-base qt6-tools libaec \
-                        proj libnova openjpeg2 bzip2 zlib libpng
-
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j"$(nproc)"
-
-./build/src/XyGrib
-```
-
-That is all. The configure step needs no extra flags once the packages above are present.
-`libaec` is required because DWD ICON uses CCSDS (GRIB2 data template 5.42) compression.
+To build the program see [INSTALL.md](INSTALL.md).
 
 ## How a download runs
 
@@ -150,39 +131,16 @@ expects.
 
 ## Verifying a download
 
-The reader, not the downloader, decides whether a file is usable, so check with
-XyGrib's own code. A file is good when the reader reports records, dates and a sane
-zone, and the expected parameters resolve to varying values:
+The reader, not the downloader, decides whether a file is usable. A file is good when XyGrib opens it with
+records, dates and a sane zone ("File", "File information"), and the expected parameters have varying values.
 
-```
-# after a direct download, inspect what the reader actually stored
-./dump_codes path/to/your.grb
-```
-
-Minimum acceptance for a GFS + WW3 request: `ok=yes`, a non-zero record count, more
+Minimum acceptance for a GFS + WW3 request: a non-zero record count, more
 than one forecast date, the requested bounding box echoed back, and wind, MSL pressure
 and wave fields all resolving with `min != max`. For ICON, also check that the model is
 shown as `DWD-ICON` / `DWD-ICON-EU Nest` and that the coloured map covers the expected
 domain.
 
 ## Troubleshooting
-
-**Configure fails with `Unknown CMake command "qt_create_translation"`.**
-`Qt6LinguistToolsConfig.cmake` is missing. It ships in `qt6-tools-dev`, which is a
-*different package* from `qt6-tools-dev-tools`. The `-tools` package provides the
-`lrelease` / `lupdate` binaries; the non-`-tools` one provides the CMake config. Both
-are needed:
-
-```
-sudo apt-get install -y qt6-tools-dev qt6-tools-dev-tools
-```
-
-On Arch Linux / Manjaro both are provided by `qt6-tools`. Alternatively, configure
-with `-DGEN_TRANSLATIONS=OFF` to skip translations entirely.
-
-**Configure fails with a missing `libaec` / `szlib.h`.**
-Install the development package (`libaec-dev` on Debian/Ubuntu, `libaec` on Arch).
-DWD ICON files cannot be decoded without it.
 
 **Download reports "Upstream returned no GRIB data".**
 The requested forecast cycle is not published yet. The server answers a non-200 with an

@@ -101,3 +101,22 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$MS
 cmake --build build
 ```
 The single .exe is made by `.github/workflows/release.yml`.
+
+## If the configuration fails
+
+**Configure fails with `Unknown CMake command "qt_create_translation"`.**
+`Qt6LinguistToolsConfig.cmake` is missing. It ships in `qt6-tools-dev`, which is a
+*different package* from `qt6-tools-dev-tools`. The `-tools` package provides the
+`lrelease` / `lupdate` binaries; the non-`-tools` one provides the CMake config. Both
+are needed:
+
+```
+sudo apt-get install -y qt6-tools-dev qt6-tools-dev-tools
+```
+
+On Arch Linux / Manjaro both are provided by `qt6-tools`. Alternatively, configure
+with `-DGEN_TRANSLATIONS=OFF` to skip translations entirely.
+
+**Configure fails with a missing `libaec` / `szlib.h`.**
+Install the development package (`libaec-dev` on Debian/Ubuntu, `libaec` on Arch).
+DWD ICON files cannot be decoded without it.

@@ -396,7 +396,7 @@ Five pieces, so that each can change alone:
   With a wind every 3 hours this is wrong by 1.1 kt (rms) in the hours between, against 1.8 for
   the same value repeated; every 6 hours by 1.6. The arrival changes by 18 and 35 minutes on
   average after 3 days (GFS, 242 routes in the Atlantic). A cubic curve is not better. The guide
-  (`docs/guida.html#ore`) has the same numbers.
+  (`docs/guida.html#ore`) tells only the 18 minutes.
 - `LandMap` — where a route crosses the land, from the coastlines `gshhs_*.rim` (the
   detailed ones if installed). A place is on land when the coastlines around it are odd;
   along the route it changes at every coastline crossed. Only the pieces of coast of the
@@ -488,8 +488,7 @@ Rules to keep:
 - "Drift" is all that moves the boat from the estimated place: current, leeway and errors. Never call
   it the current: one leg can not tell them apart. Two opposite tacks can (`separate`), but a wrong log
   still looks like leeway when they are symmetrical about the wind.
-- `Leg::usualLeeway` is a rule of thumb, `COMPASS_ERROR` and `LOG_ERROR` are assumptions: the guide
-  (`docs/guida.html#logbook`) has the same numbers.
+- `Leg::usualLeeway` is a rule of thumb, `COMPASS_ERROR` and `LOG_ERROR` are assumptions.
 
 `tests/tst_logbook.cpp` sails simulated legs, minute by minute, and looks for the current and the leeway
 that were put in them.
@@ -534,6 +533,13 @@ no message is shown.
   `GebcoGrid::address` every other time asks `format=image/png; mode=8bit`, that needs no
   file. It has at most 256 colours: enough for the open sea, but with land and sea the bottom
   would get false steps, and that answer is not used.
+
+## Units
+
+The choices of the window "Units" and their defaults are in `Util::unit()` only. It gives the name as it is saved
+("kts", "dd°mm,mm'"), never translated: compare that one, and show `Util::getDataUnit()`. Do not ask for them with
+`Util::getSetting (name, default)`: it remembers the default of whoever asks first, and a new installation had a wind
+without a unit. `tst_downloaddialog::unitsOfANewInstall` starts from nothing in five languages.
 
 ## Texts, skins and size of the text
 

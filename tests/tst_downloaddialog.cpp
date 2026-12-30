@@ -6,10 +6,12 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QTreeWidget>
 #include <QtTest>
 
 #include "DialogLoadGRIB.h"
+#include "DialogUnits.h"
 #include "FakeNetwork.h"
 #include "Font.h"
 #include "GribProvider.h"
@@ -481,6 +483,71 @@ void TestDownloadDialog::routeHasItsOwnChoices ()
 }
 
 //-------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------
+// The defaults are those of a sailor, in every language, and their names are shown.
+static void forgetTheUnits ()
+{
+    for (const char *setting : { "unitsWindSpeed", "unitsCurrentSpeed", "unitsTemp", "unitsDistance",
+                                 "unitsPosition", "longitudeDirection", "latitudeDirection", "timeZone",
+                                 "geopotAltitudeUnit", "isotherm0Unit" })
+        Util::setSetting (setting, "", false);
+}
+void TestDownloadDialog::unitsOfANewInstall_data ()
+{
+    QTest::addColumn<QString> ("language");
+    for (const char *language : {"en", "it", "de", "es", "fr"})
+        QTest::newRow (language) << language;
+}
+void TestDownloadDialog::unitsOfANewInstall ()
+{
+    QFETCH (QString, language);
+    QTranslator translator;
+    if (language != "en") {
+        QVERIFY (translator.load (XYGRIB_SOURCE_DIR "/data/tr/xyGrib_" + language + ".qm"));
+        QCoreApplication::installTranslator (&translator);
+    }
+    forgetTheUnits ();
+    const DialogUnits window;                           // it must not change them
+    const float knot = 1.852f / 3.6f;
+    const QString knots = Util::tr ("kts");
+    QVERIFY (! knots.isEmpty ());
+    QCOMPARE (Util::getDataUnit (GRB_WIND_SPEED), knots);
+    QCOMPARE (Util::getDataUnit (GRB_CUR_SPEED), knots);
+    QCOMPARE (Util::formatSpeed_Wind (10*knot).simplified (), "10.0 " + knots);
+    QCOMPARE (Util::formatSpeed_Current (2*knot).simplified (), "2.0 " + knots);
+    QCOMPARE (Util::formatTemperature (293.15f), "20.0" + Util::tr ("°C"));
+    QCOMPARE (Util::formatDistance (120).simplified (), QString ("120 NM"));
+    QCOMPARE (Util::formatPosition (12.25f, 41.5f).simplified (), QString ("41°30.00'N 012°15.00'E"));
+    QCOMPARE (Util::formatLatitude (-41.99999f).simplified (), QString ("42°00.00'S"));
+    const QString decameters = Util::tr ("dam");
+    QCOMPARE (Util::getDataUnit (DataCode (GRB_GEOPOT_HGT, LV_ISOBARIC, 500)), decameters);
+    QCOMPARE (Util::formatGeopotAltitude (5520, true), "552 " + decameters);
+    QCOMPARE (Util::formatIsotherm0HGT (2500, true), "2500 " + Util::tr ("m"));
+    QCOMPARE (Util::formatDateTimeShort (0).right (3), QString ("UTC"));
+}
+// What is chosen in the window is what is used. Ok without a change changes nothing.
+void TestDownloadDialog::unitsInTheWindow ()
+{
+    QTranslator translator;                             // "dd°mm,mm'" is "gg°mm,mm'"
+    QVERIFY (translator.load (XYGRIB_SOURCE_DIR "/data/tr/xyGrib_es.qm"));
+    QCoreApplication::installTranslator (&translator);
+    forgetTheUnits ();
+    const QString position = Util::formatPosition (12.25f, 41.5f), wind = Util::formatSpeed_Wind (10);
+    DialogUnits (nullptr).slotBtOK ();
+    QCOMPARE (Util::getSetting ("unitsWindSpeed", "").toString (), QString ("kts"));
+    QCOMPARE (Util::getSetting ("unitsPosition", "").toString (), QString ("dd°mm,mm'"));
+    QCOMPARE (Util::getSetting ("geopotAltitudeUnit", "").toString (), QString ("gpdm"));
+    QCOMPARE (Util::formatPosition (12.25f, 41.5f), position);
+    QCOMPARE (Util::formatSpeed_Wind (10), wind);
+
+    Util::setSetting ("unitsWindSpeed", "km/h", false);
+    Util::setSetting ("unitsPosition", "dd°mm'ss\"", false);
+    DialogUnits (nullptr).slotBtOK ();                  // who has chosen keeps the choice
+    QCOMPARE (Util::formatSpeed_Wind (10).simplified (), QString ("36.0 km/h"));
+    QCOMPARE (Util::formatPosition (12.25f, 41.5f).simplified (), QString ("41°30'00\"N 012°15'00\"E"));
+    forgetTheUnits ();
+}
+
 int main (int argc, char **argv)
 {
     // An empty home for the settings, before anything reads them.

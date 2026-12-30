@@ -24,6 +24,11 @@ class TestDownloadDialog : public QObject
         void startsWithTheChoicesOfTheLastTime ();
         void routeHasItsOwnChoices ();
 
+        // The other window whose choices count everywhere: the units
+        void unitsOfANewInstall_data ();
+        void unitsOfANewInstall ();
+        void unitsInTheWindow ();
+
     private:
         QStringList messages;       // shown to the user
 

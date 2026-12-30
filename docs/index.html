@@ -25,7 +25,7 @@
     <a href="guida.html">Guida</a>
     <a href="https://github.com/ScratchyCode/XyGrib">Codice sorgente</a>
   </div>
-  <p class="nota"><strong id="versione">Versione 1.9.0 del 30 dicembre 2026</strong>
+  <p class="nota"><strong id="versione">Versione 1.9.1 del 30 dicembre 2026</strong>
   (<a href="https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md">novità</a>).
   Windows 10 e 11 a 64 bit: un solo file, niente da installare.</p>
   <p class="nota">Rispetto agli altri XyGrib aggiunge la rotta proiettata sul vento previsto, le correnti marine, i
@@ -33,9 +33,8 @@
   <figure>
     <img src="immagini/rotta-tirreno.jpg" width="1100" height="903" alt="Piogge, isobare e vento sul Tirreno con la rotta da Ostia alle Bocche di Bonifacio, i waypoint con gli orari e il pannello con i dati della barca">
     <figcaption>Da Ostia alle Bocche di Bonifacio con ICON-EU: in verde i tratti a vela, in arancione
-    quelli a bordi, in rosso il vento in prua o in poppa piena, in viola il motore. La mappa mostra pioggia,
-    isobare e vento 3 ore dopo la partenza; «Meteo incontrato dalla barca», nel pannello, è quello che trova strada
-    facendo.</figcaption>
+    quelli a bordi, in rosso il vento in prua o in poppa piena, in viola il motore. Un fronte arriva da
+    nord-ovest.</figcaption>
   </figure>
 </section>
 
@@ -96,22 +95,22 @@ sha256sum XyGrib-Ubuntu.deb</pre>
     <li>Inserisci lunghezza e carena, poi scegli «Solo vela» oppure «Vela e motore».</li>
     <li>Passa il mouse sulla rotta per leggere vento e andatura ora per ora.</li>
   </ol>
-  <p>Quale modello scegliere, come leggere il risultato e come tarare la resa sulla tua barca è spiegato nella
-  <a href="guida.html">guida</a>.</p>
+  <p>Il resto è nella <a href="guida.html">guida</a>.</p>
   <figure>
     <img loading="lazy" src="immagini/disponibilita.jpg" width="1172" height="487" alt="Finestra Disponibilità con l'elenco dei modelli, le corse complete e l'orario previsto della prossima">
     <figcaption>«Disponibilità» mostra quali corse di ogni modello sono complete, prima di scaricarle.</figcaption>
   </figure>
 </section>
 
-<section>
+<section id="limiti">
   <div class="limiti">
     <h2>Cosa non fa</h2>
     <ul>
       <li>Non sostituisce le carte nautiche ufficiali, i bollettini, gli avvisi ai naviganti e gli strumenti di bordo.</li>
-      <li>I fondali sono indicativi: hanno un valore ogni 115 metri, e uno scoglio isolato può mancare. Non usarli sotto costa o in acque basse.</li>
-      <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca. Di bolina con vento fresco è ridotta per scarroccio, onde e virate, ma con una media: le onde previste non sono usate.</li>
-      <li>La rotta è una linea tra due punti: il programma avvisa se tocca terra o passa sulle secche, ma non controlla i bordi e non cerca il percorso migliore. Se l'avviso non c'è, la rotta va controllata lo stesso sulla carta nautica.</li>
+      <li>I fondali sono indicativi: uno scoglio isolato può mancare. Non usarli sotto costa o in acque basse.</li>
+      <li>Gli avvisi di terra e secche guardano la linea disegnata, non i bordi. Anche senza avvisi la rotta va controllata sulla carta nautica.</li>
+      <li>Non cerca il percorso migliore: lo scegli tu.</li>
+      <li>La velocità viene da curve generiche per tipo di carena, non dalla polare della tua barca, e non tiene conto delle onde previste.</li>
       <li>Una previsione resta una previsione: più è lontana nel tempo, meno è affidabile.</li>
     </ul>
   </div>
@@ -119,12 +118,15 @@ sha256sum XyGrib-Ubuntu.deb</pre>
 
 <section>
   <h2>Provalo e raccontaci com'è andata</h2>
-  <p>È uno strumento teorico: conta l'esperienza in mare. Rifai la rotta con ogni previsione nuova, partendo da dove
-  sei, e guarda quanto la stima somiglia a quello che fa la tua barca.</p>
-  <p>Il confronto più utile è quello con una navigazione vera: che velocità stimava il programma e che
-  velocità hai fatto, con quale vento e quale barca. Scrivilo nelle
-  <a href="https://github.com/ScratchyCode/XyGrib/issues/new/choose">segnalazioni su GitHub</a>, insieme ai problemi che trovi.
-  Cosa cambierà è scritto nei <a href="guida.html#prossimi">prossimi aggiornamenti</a>.</p>
+  <p>È uno strumento teorico: conta l'esperienza in mare. Il confronto più utile è con una navigazione vera: che velocità
+  stimava il programma e che velocità hai fatto, con quale vento e quale barca. Scrivilo nelle
+  <a href="https://github.com/ScratchyCode/XyGrib/issues/new/choose">segnalazioni su GitHub</a>, insieme ai problemi che trovi.</p>
+  <h3 id="prossimi">Prossimi aggiornamenti</h3>
+  <ol>
+    <li>Correggere la stima di bolina con vento forte, con i dati di navigazioni vere.</li>
+    <li>Usare le onde previste anche per la velocità.</li>
+    <li>Leggere la polare della tua barca da un file.</li>
+  </ol>
 </section>
 
 </main>

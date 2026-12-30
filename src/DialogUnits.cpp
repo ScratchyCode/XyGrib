@@ -59,50 +59,16 @@ DialogUnits::DialogUnits (QWidget *parent) : DialogBoxBase (parent)
     layout->addWidget( btCancel, lig,1);
     
     //===============================================================
-    // restaure les valeurs enregistrées dans les settings
-    QString tunit;
-    int ind;
-
-    tunit = Util::getSetting("unitsWindSpeed", "").toString();
-    ind = (tunit=="") ? 0 : cbWindSpeedUnit->findData(tunit);
-    cbWindSpeedUnit->setCurrentIndex( ind );
-
-    tunit = Util::getSetting("unitsCurrentSpeed", "").toString();
-    ind = (tunit=="") ? 0 : cbCurrentSpeedUnit->findData(tunit);
-    cbCurrentSpeedUnit->setCurrentIndex( ind );
-
-    tunit = Util::getSetting("unitsTemp",   "").toString();
-    ind = (tunit=="") ? 0 : cbTempUnit->findData(tunit);
-    cbTempUnit->setCurrentIndex( ind );
-
-    tunit = Util::getSetting("unitsPosition", "").toString();
-    ind = (tunit=="") ? 0 : cbPositionUnit->findData(tunit);
-    cbPositionUnit->setCurrentIndex( ind );
-    
-    tunit = Util::getSetting("unitsDistance", "").toString();
-    ind = (tunit=="") ? 0 : cbDistanceUnit->findData(tunit);
-    cbDistanceUnit->setCurrentIndex( ind );
-    
-    tunit = Util::getSetting("longitudeDirection", "").toString();
-    ind = (tunit=="") ? 0 : cbLongitude->findData(tunit);
-    cbLongitude->setCurrentIndex( ind );
-    
-    tunit = Util::getSetting("latitudeDirection", "").toString();
-    ind = (tunit=="") ? 0 : cbLatitude->findData(tunit);
-    cbLatitude->setCurrentIndex( ind );
-    
-    tunit = Util::getSetting("timeZone", "UTC").toString();
-    ind = (tunit=="") ? 0 : cbTimeZone->findData(tunit);
-    cbTimeZone->setCurrentIndex( ind );
-    isTimeZoneChanged = false;    
-    
-    tunit = Util::getSetting("geopotAltitudeUnit", "").toString();
-    ind = (tunit=="") ? 0 : cbAltitude->findData(tunit);
-    cbAltitude->setCurrentIndex( ind );
-    
-    tunit = Util::getSetting("isotherm0Unit", "").toString();
-    ind = (tunit=="") ? 0 : cbIsotherme0->findData(tunit);
-    cbIsotherme0->setCurrentIndex( ind );
+    choices = {
+        { cbWindSpeedUnit, "unitsWindSpeed" }, { cbCurrentSpeedUnit, "unitsCurrentSpeed" },
+        { cbTempUnit, "unitsTemp" },           { cbDistanceUnit, "unitsDistance" },
+        { cbPositionUnit, "unitsPosition" },   { cbLongitude, "longitudeDirection" },
+        { cbLatitude, "latitudeDirection" },   { cbTimeZone, "timeZone" },
+        { cbAltitude, "geopotAltitudeUnit" },  { cbIsotherme0, "isotherm0Unit" },
+    };
+    for (const auto &choice : choices)
+        choice.first->setCurrentIndex (qMax (0, choice.first->findData (Util::unit (choice.second))));
+    isTimeZoneChanged = false;
 
     //===============================================================
     connect(btCancel, SIGNAL(clicked()), this, SLOT(slotBtCancel()));
@@ -112,31 +78,9 @@ DialogUnits::DialogUnits (QWidget *parent) : DialogBoxBase (parent)
 //-------------------------------------------------------------------------------
 void DialogUnits::slotBtOK()
 {
-    QComboBox *cb;
-    
-    cb = cbWindSpeedUnit;
-    Util::setSetting("unitsWindSpeed", cb->itemData(cb->currentIndex()).toString(), false);
-    cb = cbCurrentSpeedUnit;
-    Util::setSetting("unitsCurrentSpeed", cb->itemData(cb->currentIndex()).toString(), false);
-    cb = cbTempUnit;
-    Util::setSetting("unitsTemp",      cb->itemData(cb->currentIndex()).toString(), false);
-    cb = cbPositionUnit;
-    Util::setSetting("unitsPosition",  cb->itemData(cb->currentIndex()).toString(), false);
-    cb = cbDistanceUnit;
-    Util::setSetting("unitsDistance",  cb->itemData(cb->currentIndex()).toString(), false);
-
-    cb = cbAltitude;
-    Util::setSetting("geopotAltitudeUnit",  cb->itemData(cb->currentIndex()).toString(), false);
-    cb = cbIsotherme0;
-    Util::setSetting("isotherm0Unit",  cb->itemData(cb->currentIndex()).toString(), false);
-
-    cb = cbLongitude;
-    Util::setSetting("longitudeDirection", cb->itemData(cb->currentIndex()).toString(), false);
-    cb = cbLatitude;
-    Util::setSetting("latitudeDirection",  cb->itemData(cb->currentIndex()).toString(), false);
-
-    cb = cbTimeZone;
-    Util::setSetting("timeZone",  cb->itemData(cb->currentIndex()).toString());
+    for (const auto &choice : choices)
+        Util::setSetting (choice.second, choice.first->currentData ().toString (),
+                          choice == choices.last ());       // the file is written once
     if	(isTimeZoneChanged)
     {
         isTimeZoneChanged = false;
@@ -284,7 +228,7 @@ void DialogUnits::slotTimeZoneChanged(int index)
     {
         time_t locnow = QDateTime::currentDateTime().toSecsSinceEpoch();
         
-        QString saveTimeZone = Util::getSetting("timeZone", "UTC").toString();
+        QString saveTimeZone = Util::unit ("timeZone");
         Util::setSetting("timeZone",  "UTC", false);
         QString tutc = Util::formatDateTimeLong (locnow);
         Util::setSetting("timeZone",  "LOC", false);

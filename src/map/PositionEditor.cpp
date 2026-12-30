@@ -81,7 +81,7 @@ LongitudeEditor::LongitudeEditor(double val, QWidget *parent)
     while (val < -360)
         val += 360;
     
-    QString userdir = Util::getSetting("longitudeDirection", "").toString();
+    QString userdir = Util::unit ("longitudeDirection");
     int    deg;
     double min;
     if (userdir == "East+")    {
@@ -151,7 +151,7 @@ LatitudeEditor::LatitudeEditor(double val, QWidget *parent)
     cbDirection->addItem( "S", "S");
     cbSigne->setCurrentIndex( cbSigne->findText("+") );
     
-    QString userdir = Util::getSetting("latitudeDirection", "").toString();
+    QString userdir = Util::unit ("latitudeDirection");
     int    deg;
     double min;
     if (userdir == "North+")    {

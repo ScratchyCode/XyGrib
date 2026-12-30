@@ -29,6 +29,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QButtonGroup>
 #include <QRadioButton>
 #include <QLineEdit>
+#include <QPair>
+#include <QVector>
 
 #include "DialogBoxBase.h"
 
@@ -64,6 +66,7 @@ class DialogUnits : public DialogBoxBase
 
         QComboBox *cbTimeZone;
         bool      isTimeZoneChanged;
+        QVector<QPair<QComboBox *, QString>> choices;   // each with the name of its setting
         
         QFrame * createFrameGui(QWidget *parent);
 };
