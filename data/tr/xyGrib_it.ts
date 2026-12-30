@@ -1348,14 +1348,6 @@ Il file intero viene conservato; quello nuovo contiene solo l&apos;area selezion
         <translation>Dimensione:</translation>
     </message>
     <message>
-        <source>Too much for the memory of this computer in full detail (%1 once open): the grid will be coarser.</source>
-        <translation>Troppo per la memoria di questo computer con tutto il dettaglio (%1 una volta aperto): la griglia sarà più rada.</translation>
-    </message>
-    <message>
-        <source>%1 of memory needed once open, a lot for this computer: select fewer data or days.</source>
-        <translation>Una volta aperto servono %1 di memoria, molti per questo computer: scegli meno dati o meno giorni.</translation>
-    </message>
-    <message>
         <source>Select at least one of the data above.</source>
         <translation>Scegli almeno uno dei dati qui sopra.</translation>
     </message>
@@ -1940,6 +1932,379 @@ La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sot
     <message>
         <source>m/min</source>
         <translation>m/min</translation>
+    </message>
+</context>
+<context>
+    <name>DispersionMap</name>
+    <message>
+        <source>Colours: %1</source>
+        <translation>Colori: %1</translation>
+    </message>
+    <message>
+        <source>0: equal. 1: as different as two days of this season taken at random.</source>
+        <translation>0: uguali. 1: diversi come due giorni a caso di questa stagione.</translation>
+    </message>
+    <message>
+        <source>Red: higher than the mean. Blue: lower.</source>
+        <translation>Rosso: più alto della media. Blu: più basso.</translation>
+    </message>
+    <message>
+        <source>Lines: mean of the models (%1)</source>
+        <translation>Linee: media dei modelli (%1)</translation>
+    </message>
+    <message>
+        <source>Grey: not compared</source>
+        <translation>Grigio: non confrontato</translation>
+    </message>
+    <message>
+        <source>Not compared: the ground is too high, or a model has no data</source>
+        <translation>Non confrontato: il terreno è troppo alto, o un modello non ha dati</translation>
+    </message>
+    <message>
+        <source>Dispersion</source>
+        <translation>Dispersione</translation>
+    </message>
+    <message>
+        <source>Standard deviation</source>
+        <translation>Deviazione standard</translation>
+    </message>
+    <message>
+        <source>Mean</source>
+        <translation>Media</translation>
+    </message>
+</context>
+<context>
+    <name>DispersionPanel</name>
+    <message>
+        <source>Dispersion matrix</source>
+        <translation>Matrice di dispersione</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Area</translation>
+    </message>
+    <message>
+        <source>All Europe</source>
+        <translation>Tutta l&apos;Europa</translation>
+    </message>
+    <message>
+        <source>All the domain of ICON-EU</source>
+        <translation>Tutta la zona coperta da ICON-EU</translation>
+    </message>
+    <message>
+        <source>As the map</source>
+        <translation>Come la mappa</translation>
+    </message>
+    <message>
+        <source>What the map shows now</source>
+        <translation>Quella che la mappa mostra adesso</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>Selezione</translation>
+    </message>
+    <message>
+        <source>The rectangle selected on the map with the mouse</source>
+        <translation>Il rettangolo selezionato sulla mappa con il mouse</translation>
+    </message>
+    <message>
+        <source>What to compare</source>
+        <translation>Che cosa confrontare</translation>
+    </message>
+    <message>
+        <source>days</source>
+        <translation>giorni</translation>
+    </message>
+    <message>
+        <source>Period:</source>
+        <translation>Periodo:</translation>
+    </message>
+    <message>
+        <source>After 5 days ICON-EU ends; after 6 days there is a value every 6 hours.</source>
+        <translation>Dopo 5 giorni ICON-EU finisce; dopo 6 giorni c&apos;è un valore ogni 6 ore.</translation>
+    </message>
+    <message>
+        <source>Map</source>
+        <translation>Mappa</translation>
+    </message>
+    <message>
+        <source>On the map, in place of the file open</source>
+        <translation>Sulla mappa, al posto del file aperto</translation>
+    </message>
+    <message>
+        <source>Time before</source>
+        <translation>Orario precedente</translation>
+    </message>
+    <message>
+        <source>Next time</source>
+        <translation>Orario successivo</translation>
+    </message>
+    <message>
+        <source>This area is outside Europe, or too small: choose another one.</source>
+        <translation>Quest&apos;area è fuori dall&apos;Europa, o troppo piccola: scegline un&apos;altra.</translation>
+    </message>
+    <message>
+        <source>Choose at least one thing to compare.</source>
+        <translation>Scegli almeno una cosa da confrontare.</translation>
+    </message>
+    <message>
+        <source>%1: %2 minus the mean</source>
+        <translation>%1: %2 meno la media</translation>
+    </message>
+    <message>
+        <source>%1: dispersion of the models</source>
+        <translation>%1: dispersione dei modelli</translation>
+    </message>
+    <message>
+        <source>run</source>
+        <translation>corsa</translation>
+    </message>
+    <message>
+        <source>Dispersion of the models</source>
+        <translation>Dispersione dei modelli</translation>
+    </message>
+    <message>
+        <source>%1 minus the mean</source>
+        <translation>%1 meno la media</translation>
+    </message>
+    <message>
+        <source>Total dispersion (chi²)</source>
+        <translation>Dispersione totale (chi²)</translation>
+    </message>
+    <message>
+        <source>Total dispersion</source>
+        <translation>Dispersione totale</translation>
+    </message>
+    <message>
+        <source>Distance² of each model from the mean</source>
+        <translation>Distanza² di ogni modello dalla media</translation>
+    </message>
+    <message>
+        <source>Distance of each model from the mean</source>
+        <translation>Distanza di ogni modello dalla media</translation>
+    </message>
+    <message>
+        <source>the farthest</source>
+        <translation>il più lontano</translation>
+    </message>
+    <message>
+        <source>Distance² between two models</source>
+        <translation>Distanza² tra due modelli</translation>
+    </message>
+    <message>
+        <source>Distance between two models</source>
+        <translation>Distanza tra due modelli</translation>
+    </message>
+    <message>
+        <source>At this time there are not two models to compare.</source>
+        <translation>A quest&apos;ora non ci sono due modelli da confrontare.</translation>
+    </message>
+    <message>
+        <source>0: equal models. 1: as different as days of this season taken at random (2 for the distance² between two models).</source>
+        <translation>0: modelli uguali. 1: diversi come giorni a caso di questa stagione (2 per la distanza² tra due modelli).</translation>
+    </message>
+    <message>
+        <source>The file with the natural variability is missing: the differences are in %1.</source>
+        <translation>Manca il file con la variabilità naturale: le differenze sono in %1.</translation>
+    </message>
+    <message>
+        <source>Two models at this time: not to be compared with the times when they are three.</source>
+        <translation>A quest&apos;ora i modelli sono due: il numero non si confronta con le ore in cui sono tre.</translation>
+    </message>
+    <message>
+        <source>Left out: ground above %1 m.</source>
+        <translation>Esclusi: i punti con il terreno sopra %1 m.</translation>
+    </message>
+    <message>
+        <source>It measures how much the models agree, not how good they are: they can be wrong together.</source>
+        <translation>Misura la concordanza tra i modelli, non quanto sono buoni: possono sbagliare insieme.</translation>
+    </message>
+    <message>
+        <source>Total dispersion in time (chi²)</source>
+        <translation>Dispersione totale nel tempo (chi²)</translation>
+    </message>
+    <message>
+        <source>Total dispersion in time</source>
+        <translation>Dispersione totale nel tempo</translation>
+    </message>
+    <message>
+        <source>from here %1 models</source>
+        <translation>da qui %1 modelli</translation>
+    </message>
+    <message>
+        <source>day</source>
+        <translation>giorno</translation>
+    </message>
+</context>
+<context>
+    <name>Ensemble</name>
+    <message>
+        <source>Pressure at sea level</source>
+        <translation>Pressione al livello del mare</translation>
+    </message>
+    <message>
+        <source>Temperature at 850 hPa</source>
+        <translation>Temperatura a 850 hPa</translation>
+    </message>
+    <message>
+        <source>Geopotential at 500 hPa</source>
+        <translation>Geopotenziale a 500 hPa</translation>
+    </message>
+    <message>
+        <source>Precipitation</source>
+        <translation>Precipitazioni</translation>
+    </message>
+</context>
+<context>
+    <name>EnsembleDownload</name>
+    <message>
+        <source>The servers do not answer: check the connection.</source>
+        <translation>I server non rispondono: controlla la connessione.</translation>
+    </message>
+    <message>
+        <source>the server does not answer</source>
+        <translation>il server non risponde</translation>
+    </message>
+    <message>
+        <source>its grid is not on the server</source>
+        <translation>la sua griglia non è sul server</translation>
+    </message>
+    <message>
+        <source>the server answers with an error (HTTP %1)</source>
+        <translation>il server risponde con un errore (HTTP %1)</translation>
+    </message>
+    <message>
+        <source>the data cannot be written to the disk</source>
+        <translation>i dati non si possono scrivere sul disco</translation>
+    </message>
+    <message>
+        <source>%1 is not complete: %2.</source>
+        <translation>%1 non è completo: %2.</translation>
+    </message>
+    <message>
+        <source>%1 is missing: %2.</source>
+        <translation>Manca %1: %2.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: %n field(s) not on the server.</source>
+        <translation>
+            <numerusform>%1: %n campo non è sul server.</numerusform>
+            <numerusform>%1: %n campi non sono sul server.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>EnsembleDownloadBox</name>
+    <message>
+        <source>Data</source>
+        <translation>Dati</translation>
+    </message>
+    <message>
+        <source>%1 of %2 files, %3 MB</source>
+        <translation>%1 file di %2, %3 MB</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation>Genera</translation>
+    </message>
+    <message>
+        <source>Cancelled: what had already arrived is kept.</source>
+        <translation>Annullato: quello che era già arrivato resta.</translation>
+    </message>
+    <message>
+        <source>Last run of all these models: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Ultima corsa di tutti questi modelli: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>Looking for the last run that all the models have...</source>
+        <translation>Cerco l&apos;ultima corsa che hanno tutti i modelli...</translation>
+    </message>
+    <message>
+        <source>Nothing to download: the data are already here.</source>
+        <translation>Niente da scaricare: i dati ci sono già.</translation>
+    </message>
+    <message>
+        <source>To download: &lt;b&gt;about %1 MB&lt;/b&gt; (%2)</source>
+        <translation>Da scaricare: &lt;b&gt;circa %1 MB&lt;/b&gt; (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>EnsemblePanel</name>
+    <message>
+        <source>Comparison of models</source>
+        <translation>Confronto tra modelli</translation>
+    </message>
+    <message>
+        <source>Point</source>
+        <translation>Punto</translation>
+    </message>
+    <message>
+        <source>What to compare</source>
+        <translation>Che cosa confrontare</translation>
+    </message>
+    <message>
+        <source>days</source>
+        <translation>giorni</translation>
+    </message>
+    <message>
+        <source>Period:</source>
+        <translation>Periodo:</translation>
+    </message>
+    <message>
+        <source>After 5 days ICON-EU ends; after 6 days there is a value every 6 hours.</source>
+        <translation>Dopo 5 giorni ICON-EU finisce; dopo 6 giorni c&apos;è un valore ogni 6 ore.</translation>
+    </message>
+    <message>
+        <source>Precipitation: total since the start</source>
+        <translation>Precipitazioni: totale dall&apos;inizio</translation>
+    </message>
+    <message>
+        <source>Precipitation: in each interval</source>
+        <translation>Precipitazioni: in ogni intervallo</translation>
+    </message>
+    <message>
+        <source>Choose a point on the map, or write its position.</source>
+        <translation>Scegli un punto sulla mappa, o scrivi la sua posizione.</translation>
+    </message>
+    <message>
+        <source>Choose at least one thing to compare.</source>
+        <translation>Scegli almeno una cosa da confrontare.</translation>
+    </message>
+    <message>
+        <source>Run: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation>Corsa: &lt;b&gt;%1&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>%1 is missing: its data are not here.</source>
+        <translation>Manca %1: i suoi dati non ci sono.</translation>
+    </message>
+    <message>
+        <source>%1 does not reach this point.</source>
+        <translation>%1 non arriva a questo punto.</translation>
+    </message>
+    <message>
+        <source>Models that agree can still be wrong together.</source>
+        <translation>Modelli concordi possono comunque sbagliare insieme.</translation>
+    </message>
+    <message>
+        <source>Mean</source>
+        <translation>Media</translation>
+    </message>
+    <message>
+        <source>from here 1 model</source>
+        <translation>da qui 1 modello</translation>
+    </message>
+    <message>
+        <source>from here %1 models</source>
+        <translation>da qui %1 modelli</translation>
+    </message>
+    <message>
+        <source>day</source>
+        <translation>giorno</translation>
     </message>
 </context>
 <context>
@@ -3187,6 +3552,30 @@ Il programma lo tiene in %1</translation>
         <source>Get it from the project releases page: &lt;a href=&quot;https://github.com/ScratchyCode/XyGrib/releases&quot;&gt;github.com/ScratchyCode/XyGrib/releases&lt;/a&gt;</source>
         <translation>Scaricala dalla pagina delle versioni del progetto: &lt;a href=&quot;https://github.com/ScratchyCode/XyGrib/releases&quot;&gt;github.com/ScratchyCode/XyGrib/releases&lt;/a&gt;</translation>
     </message>
+    <message>
+        <source>Dispersion matrix</source>
+        <translation>Matrice di dispersione</translation>
+    </message>
+    <message>
+        <source>Select a rectangle on the map first, with the left button of the mouse.</source>
+        <translation>Prima seleziona un rettangolo sulla mappa, con il tasto sinistro del mouse.</translation>
+    </message>
+    <message>
+        <source>The file is not there any more: it has been moved or deleted, or its disk is not connected.</source>
+        <translation>Il file non c&apos;è più: è stato spostato o cancellato, o il suo disco non è collegato.</translation>
+    </message>
+    <message>
+        <source>The file has changed since it was opened.</source>
+        <translation>Il file è cambiato da quando è stato aperto.</translation>
+    </message>
+    <message>
+        <source>Some of its data are damaged and are not shown.</source>
+        <translation>Alcuni suoi dati sono danneggiati e non vengono mostrati.</translation>
+    </message>
+    <message>
+        <source>XyGrib reads the maps from the file when it needs them: what is not in memory cannot be shown. Open the file again.</source>
+        <translation>XyGrib legge le mappe dal file quando servono: quelle che non sono in memoria non si possono mostrare. Apri di nuovo il file.</translation>
+    </message>
 </context>
 <context>
     <name>MapDrawer</name>
@@ -3261,6 +3650,17 @@ Il programma lo tiene in %1</translation>
     <message>
         <source>(interpolated)</source>
         <translation>(interpolati)</translation>
+    </message>
+</context>
+<context>
+    <name>MapsLoading</name>
+    <message>
+        <source>Reading the data of this place...</source>
+        <translation>Leggo i dati di questo punto...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
     </message>
 </context>
 <context>
@@ -4128,6 +4528,26 @@ Il programma lo tiene in %1</translation>
     <message>
         <source>Very large</source>
         <translation>Molto grande</translation>
+    </message>
+    <message>
+        <source>Ensemble</source>
+        <translation>Ensemble</translation>
+    </message>
+    <message>
+        <source>Comparison of models</source>
+        <translation>Confronto tra modelli</translation>
+    </message>
+    <message>
+        <source>The forecasts of ECMWF, GFS and ICON-EU at a point, a line for each one</source>
+        <translation>Le previsioni di ECMWF, GFS e ICON-EU in un punto, una linea per ognuno</translation>
+    </message>
+    <message>
+        <source>Dispersion matrix</source>
+        <translation>Matrice di dispersione</translation>
+    </message>
+    <message>
+        <source>Where, how much and from when the models differ over Europe</source>
+        <translation>Dove, quanto e da quando i modelli sono diversi in Europa</translation>
     </message>
 </context>
 <context>
@@ -5642,14 +6062,6 @@ Tra un&apos;ora e l&apos;altra il vento è interpolato: l&apos;arrivo cambia di 
         <translation>°C</translation>
     </message>
     <message>
-        <source>°K</source>
-        <translation>°K</translation>
-    </message>
-    <message>
-        <source>°F</source>
-        <translation>°F</translation>
-    </message>
-    <message>
         <source>km/h</source>
         <translation>km/h</translation>
     </message>
@@ -5660,10 +6072,6 @@ Tra un&apos;ora e l&apos;altra il vento è interpolato: l&apos;arrivo cambia di 
     <message>
         <source>kts</source>
         <translation>kts</translation>
-    </message>
-    <message>
-        <source>km</source>
-        <translation>km</translation>
     </message>
     <message>
         <source>dam</source>
@@ -5704,14 +6112,6 @@ Tra un&apos;ora e l&apos;altra il vento è interpolato: l&apos;arrivo cambia di 
     <message>
         <source>%</source>
         <translation>%</translation>
-    </message>
-    <message>
-        <source>dd°mm&apos;ss&quot;</source>
-        <translation>dd°mm&apos;ss&quot;</translation>
-    </message>
-    <message>
-        <source>dd°mm,mm&apos;</source>
-        <translation>dd°mm,mm&apos;</translation>
     </message>
     <message>
         <source>m/min</source>

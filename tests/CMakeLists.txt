@@ -21,6 +21,10 @@ get_target_property(XYGRIB_TEST_LIBS xygribcore LINK_LIBRARIES)
 xygrib_test(tst_mapdata)
 xygrib_test(tst_rendering)
 xygrib_test(tst_forecastdata)
+xygrib_test(tst_gribondemand)
+xygrib_test(tst_ensemble)
+xygrib_test(tst_dispersion)
+xygrib_test(tst_ensemblepanel)
 xygrib_test(tst_downloaddialog)
 xygrib_test(tst_modelruns)
 xygrib_test(tst_sailroute)
@@ -30,6 +34,15 @@ xygrib_test(tst_logbook)
 add_test(NAME mapdata COMMAND tst_mapdata)
 set_tests_properties(mapdata PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+add_test(NAME gribondemand COMMAND tst_gribondemand)
+set_tests_properties(gribondemand PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_test(NAME ensemble COMMAND tst_ensemble)
+set_tests_properties(ensemble PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_test(NAME dispersion COMMAND tst_dispersion)
+set_tests_properties(dispersion PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_test(NAME modelruns COMMAND tst_modelruns)
 set_tests_properties(modelruns PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -38,6 +51,7 @@ set_tests_properties(sailroute PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen
 
 add_test(NAME routepanel COMMAND tst_routepanel)
 add_test(NAME logbook COMMAND tst_logbook)
+add_test(NAME ensemblepanel COMMAND tst_ensemblepanel)
 add_test(NAME forecastdata COMMAND tst_forecastdata)
 add_test(NAME downloaddialog COMMAND tst_downloaddialog)
 

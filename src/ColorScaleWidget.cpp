@@ -152,5 +152,12 @@ ColorScaleWidget::ColorScaleWidget (QWidget *parent)
 //---------------------------------------------------------------
 void ColorScaleWidget::setColorScale (DataColors *datacolors, const DataCode& dtc)
 {
-    graph->setColorScale (datacolors, dtc);
+    lastColors = datacolors;
+    lastCode = dtc;
+    graph->setColorScale (isOff ? nullptr : datacolors, dtc);
+}
+void ColorScaleWidget::setOff (bool off)
+{
+    isOff = off;
+    setColorScale (lastColors, lastCode);
 }

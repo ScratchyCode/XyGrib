@@ -190,6 +190,8 @@ class MeteoTableWidget : public QWidget
                                     { return lspinfos; }
 
         QWidget *getDataHeaders (); 
+        // False: the user stopped it while it was reading the data.
+        bool isComplete () const {return isLoaded;}
         
     private:
         double          lon, lat;
@@ -207,6 +209,8 @@ class MeteoTableWidget : public QWidget
         
         QList <MTGribData *> listVisibleData;
         
+        std::set<int>  visibleLevels;       // hPa
+        bool  isLoaded = false;
         void  createTable();
         void  createListVisibleGribData();
         

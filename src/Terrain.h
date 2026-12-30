@@ -86,6 +86,9 @@ public:
     void  setHandles (class MapHandles *newHandles) {handles = newHandles;}
     bool  isDraggingHandle () const {return isDraggingHandleEnCours;}
     void  setLogbookLayer (const class LogbookLayer *layer) {logbookLayer = layer;}
+    void  setEnsembleLayer (const class EnsembleLayer *layer);
+    // The map of the dispersion of the models is there instead of the data of the file
+    const class DispersionMap *dispersionMap () const;
     void  setDepthLayer (class DepthLayer *layer);
     // What is over the map has changed, the map has not.
     void  updateOverlay ();
@@ -104,7 +107,7 @@ public:
     void     setColorMapData (const DataCode &dtc);
     DataCode getColorMapData ();
                     
-    QPixmap * createPixmap (time_t date, int width, int height);
+    QPixmap * createPixmap (time_t date, int width, int height, bool asShown = false);
     
 public slots :
     // Map
@@ -181,6 +184,8 @@ signals:
     void mouseMoved   (QMouseEvent * e);
     void mouseLeave   (QEvent * e);
     void pointPicked  (double lon, double lat);
+    // A click that is not for anything else: it has not moved, or selected, or picked.
+    void placeClicked (double lon, double lat);
     void mapRendererChanged (bool useOpenGL);   // GL on/off (also on fallback)
     // The data shown are about to be deleted: another file, or none, follows.
     void meteoDataClosing ();
@@ -288,6 +293,7 @@ private:
     bool    handleMoved = false;
     bool    handleCursor = false;       // the one shown over a handle
     const class LogbookLayer *logbookLayer = nullptr;
+    const class EnsembleLayer *ensembleLayer = nullptr;
     class DepthLayer *depthLayer = nullptr;
     void        drawDepthCredits (QPainter &pnt, const Projection *p) const;
     bool    	isResizing;

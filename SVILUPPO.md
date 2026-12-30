@@ -90,11 +90,13 @@ No output = connections resolved. (rc=124 is just the timeout killing the GUI.)
 - `src/GribCropper.*` — writes a new GRIB file with the part of another one that covers
   an area. `src/GridWindow.h` has the arithmetic on rows and columns.
 - `src/GribReader.*`, `src/Grib2Record.*`, `src/GribRecord.*` — read GRIB into the
-  viewer's data model. `GribRecord` maps (center, model, grid) IDs to display names
+  viewer's data model. The values are in `src/GribValues.*`: see "Values on demand". `GribRecord` maps (center, model, grid) IDs to display names
   (see `DataDefines.h` `DATA_CENTER_MODEL`, `DataQString.cpp`).
 - `src/SailRoute.*`, `src/RouteWeather.*`, `src/RouteLayer.*`, `src/RoutePanel.*` — the
   weather routing; `src/DepthLayer.*`, `src/TileCache.*` — the seabed. See "Weather
   routing" and "Seabed" below.
+- `src/Ensemble.*`, `src/EnsembleDownload.*`, `src/EnsembleStore.*`, `src/Dispersion.*` and the
+  panels — the menu "Ensemble": see "Comparison of models".
 - `src/g2clib-1.6.0/` — bundled GRIB2 decoding. `aecunpack.c` and `aecpack.c` add CCSDS
   (template 5.42) via system libaec.
 - `src/util/`, `src/map/`, `src/GUI/` — helpers, map/projection, generated UI dialogs.
@@ -106,6 +108,26 @@ There is **no `.qrc`**; everything is loaded from disk at runtime via `Util::pat
 etc., rooted at `GLOB_AppDataDir` (resolved in `src/util/Settings.cpp`
 `findAppDataDir()`). This matters for packaging: an AppImage/DMG that bundles `data/`
 must land it where `findAppDataDir()` looks, or set the `appDataDir` setting.
+
+### Values on demand
+
+A GRIB file is an archive that stays on the disk. `GribReader` reads the headers of all the messages when it opens it;
+the values of a map are read when somebody asks for them, and forgotten when the maps in memory are too many.
+
+- `GribValues` are the values of one map: fixed, or made by a function (read from the file, or calculated from other
+  maps: that is how the computed data, the sums and the interpolated times work). `GribStore` keeps the ones in memory
+  within a limit, 1 GB or half the memory available, and forgets the least used first.
+- **Threads.** There is a store for each thread, and only that thread forgets maps. `at ()` is for that thread, and for
+  others only while it waits for them with `GribStore::KeepAll`. Any other thread takes the whole block with `get ()`.
+  Work for several maps goes through `GribStore::inParallel`.
+- Never read all the maps to know something about them: the header is enough for the grid, the times and the kind of data.
+  Who asks for a few points of many maps (table of a place, route) calls `keepAround` first.
+- g2clib is called by several threads: no `static` variable in it that changes.
+- The file is opened again by `GribFile` for each reading, and it checks that size and date are the same. If not, the
+  maps in memory stay and `MainWindow` tells it once.
+- Compressed files (.gz, .bz2) can not be read from the middle: they are read at once, with a coarser grid when
+  they are too big for the memory (`GribReader::readCompressedFile`).
+- `tests/tst_gribondemand.cpp` compares the values with the ones read at once. A change here must not change any value.
 
 ### Map rendering (GL canvas)
 
@@ -533,6 +555,31 @@ no message is shown.
   `GebcoGrid::address` every other time asks `format=image/png; mode=8bit`, that needs no
   file. It has at most 256 colours: enough for the open sea, but with land and sea the bottom
   would get false steps, and that answer is not used.
+
+## Comparison of models
+
+Menu "Ensemble". The file open is never touched: these fields are in a temporary file of their own, in the cache.
+
+- `src/Ensemble` has the two lists to extend: `models ()` and `quantities ()`. The download, the panels and the charts
+  take everything from there. Always the same run of 00 or 12 UTC for all the models, complete on all the servers.
+- `src/EnsembleDownload` downloads only the fields that are missing, one server beside the other. For ECMWF and GFS it
+  asks the bytes of a field; for a point in Europe it keeps the whole domain of ICON-EU, so another point is free.
+- `src/EnsembleStore` can be used by several threads. The calculations run in the background (`src/LastTask.h`, only the
+  last one asked): they take `EnsembleDownload::sharedStore ()`, because they can outlive the panel.
+- Precipitation: the models publish totals of different periods. `Ensemble::amountBetween` finds what falls between two
+  hours from sums and differences, or says that it can not be known. Never divide a total.
+- A missing value is `NOTHING`: it breaks the line. The mean is not joined where the number of models changes.
+- `src/Dispersion`: definitions at the top of the header. A common grid of 0.25°; ICON-EU is averaged over its cells, or its
+  detail would count as a difference. The full matrix (N x N) is never calculated. The tests check the identities: the sum of
+  the distances² from the mean is (M-1) chi², that of the distances² between the pairs is M (M-1) chi².
+- chi² is a statistic, not a test: no probability from its tables. In the texts it measures how much the models agree
+  ("concordanza"), never how reliable the forecast is.
+- `data/ensemble/` comes from `tools/variability-era5.py` (ERA5 1991-2020, to run only once). Without that file the
+  differences are shown in their unit and there is no chi²: do not invent a natural variability.
+- `src/EnsembleLayer` draws the dispersion in place of the data of the file; `Terrain::createPixmap (..., asShown)` decides if a
+  saved picture has it. `src/TimeChart` has its own colours, checked for colour-blind people on both skins; each
+  model has also its own dashes.
+- The state of the window has a version (`WINDOW_STATE_VERSION` in `MainWindow.cpp`): one more for each new panel.
 
 ## Units
 

@@ -20,7 +20,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "RouteWeather.h"
 
 #include <algorithm>
+#include <array>
 
+#include "GribValues.h"
 #include "GriddedReader.h"
 
 namespace {
@@ -36,19 +38,46 @@ struct Frame
     GriddedRecord *b;           // component towards north, or direction
 };
 
+//---------------------------------------------------------------------------
+// A route needs many maps, near few points: only the values around stay in memory. The
+// next times are read together with the first one that is missing, by several threads.
+//---------------------------------------------------------------------------
+template <class Frames, class RecordsOf>
+void keepAround (const Frames &frames, size_t k, double lon, double lat, RecordsOf recordsOf)
+{
+    const auto isKept = [&] (const GriddedRecord *record) {
+        return record->isKeptAround (lon, lat);
+    };
+    const auto records = recordsOf (frames [k]);
+    if (std::all_of (records.begin (), records.end (), isKept))
+        return;
+    std::vector<const GriddedRecord *> missing;
+    for (size_t n = k; n < frames.size () && n < k + 8; n++)
+        for (const GriddedRecord *record : recordsOf (frames [n]))
+            if (! isKept (record))
+                missing.push_back (record);
+    GribStore::inParallel (int (missing.size ()), [&] (int n) {
+        missing [n]->keepAround (lon, lat);
+    });
+}
+
 struct Series
 {
     bool isWind = true;         // or current
     bool components = true;
     std::vector<Frame> frames;  // in the order of time
 
-    SailRoute::Flow at (const Frame &frame, double lon, double lat) const;
+    SailRoute::Flow ofFrame (size_t k, double lon, double lat) const;
     SailRoute::Flow at (double lon, double lat, double time) const;
 };
 
 //---------------------------------------------------------------------------
-SailRoute::Flow Series::at (const Frame &frame, double lon, double lat) const
+SailRoute::Flow Series::ofFrame (size_t k, double lon, double lat) const
 {
+    keepAround (frames, k, lon, lat, [] (const Frame &frame) {
+        return std::array<const GriddedRecord *, 2> { frame.a, frame.b };
+    });
+    const Frame &frame = frames [k];
     const double a = frame.a->getInterpolatedValue (lon, lat, true);
     const double b = frame.b->getInterpolatedValue (lon, lat, true);
     if (! GribDataIsDef (a) || ! GribDataIsDef (b))
@@ -66,12 +95,12 @@ SailRoute::Flow Series::at (double lon, double lat, double time) const
     if (next == frames.end ())
         return SailRoute::Flow ();
     if (double (next->date) <= time + 0.5)
-        return at (*next, lon, lat);
+        return ofFrame (next - frames.begin (), lon, lat);
     if (next == frames.begin ())
         return SailRoute::Flow ();
     const Frame &previous = *(next - 1);
-    const SailRoute::Flow f0 = at (previous, lon, lat);
-    const SailRoute::Flow f1 = at (*next, lon, lat);
+    const SailRoute::Flow f0 = ofFrame (next - frames.begin () - 1, lon, lat);
+    const SailRoute::Flow f1 = ofFrame (next - frames.begin (), lon, lat);
     if (! f0.known || ! f1.known)
         return SailRoute::Flow ();
     const double k = (time - previous.date) / (next->date - previous.date);
@@ -172,8 +201,11 @@ SailRoute::WaveSampler RouteWeather::waves (GriddedReader *reader)
         return SailRoute::WaveSampler ();
     return [frames] (const SailRoute::Position &p, double time) -> std::optional<double> {
         const double lon = SailRoute::normalized180 (p.lon);
-        const auto height = [&] (GriddedRecord *record) -> std::optional<double> {
-            const double h = record->getInterpolatedValue (lon, p.lat, true);
+        const auto height = [&] (size_t k) -> std::optional<double> {
+            keepAround (frames, k, lon, p.lat, [] (const auto &frame) {
+                return std::array<const GriddedRecord *, 1> { frame.second };
+            });
+            const double h = frames [k].second->getInterpolatedValue (lon, p.lat, true);
             return GribDataIsDef (h) ? std::optional<double> (h) : std::nullopt;
         };
         const auto next = std::lower_bound (frames.begin (), frames.end (), time - 0.5,
@@ -181,11 +213,11 @@ SailRoute::WaveSampler RouteWeather::waves (GriddedReader *reader)
         if (next == frames.end ())
             return std::nullopt;
         if (double (next->first) <= time + 0.5)
-            return height (next->second);
+            return height (next - frames.begin ());
         if (next == frames.begin ())
             return std::nullopt;
         const auto &previous = *(next - 1);
-        const auto h0 = height (previous.second), h1 = height (next->second);
+        const auto h0 = height (next - frames.begin () - 1), h1 = height (next - frames.begin ());
         if (! h0 || ! h1 || Gap {previous.first, next->first}.isTooLong ())
             return std::nullopt;
         const double k = (time - previous.first) / double (next->first - previous.first);

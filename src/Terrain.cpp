@@ -48,7 +48,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "MapGLCanvas.h"
 #include "LineGeometry.h"
 #include "DepthLayer.h"
+#include "EnsembleLayer.h"
 #include "LogbookLayer.h"
+#include "MapsLoading.h"
 #include "RouteLayer.h"
 
 // Opt-in profiling of the GL path: XYGRIB_GL_PROFILE=1 logs per-phase timings
@@ -1278,10 +1280,13 @@ void Terrain::mouseReleaseEvent (QMouseEvent * e) {
         // TODO use  tiles to drag map
         isDraggingMapEnCours = false;
         const QPoint moved = e->position().toPoint() - pressPosition;
-        if (isPickingPoint && moved.manhattanLength() <= 4) {
+        if (moved.manhattanLength() <= 4) {
             proj->screen2map (pressPosition.x(), pressPosition.y(), &x0, &y0);
-            emit pointPicked (x0, y0);
-            return;
+            if (isPickingPoint) {
+                emit pointPicked (x0, y0);
+                return;
+            }
+            emit placeClicked (x0, y0);
         }
         setProjection (proj);
     }
@@ -1303,6 +1308,7 @@ void Terrain::mouseReleaseEvent (QMouseEvent * e) {
         }
         else {
             emit mouseClicked(e);
+            emit placeClicked (selX1, selY1);
         }
     }
     else {
@@ -1397,6 +1403,16 @@ void Terrain::setDepthLayer (DepthLayer *layer)
     });
 }
 //---------------------------------------------------------
+void Terrain::setEnsembleLayer (const EnsembleLayer *layer)
+{
+    ensembleLayer = layer;
+    drawer->setEnsembleLayer (layer);
+}
+const DispersionMap *Terrain::dispersionMap () const
+{
+    return ensembleLayer ? ensembleLayer->map () : nullptr;
+}
+//---------------------------------------------------------
 // The sources of the seabed, as their licences ask.
 //---------------------------------------------------------
 void Terrain::drawDepthCredits (QPainter &pnt, const Projection *p) const
@@ -1468,12 +1484,14 @@ void Terrain::drawOverlay (QPainter &pnt, bool withCartouche)
 {
     // Cartouche: an annotation on top of the map, so it must not pan with
     // the layers (the raster path draws it into the map image instead).
-    if (withCartouche && drawCartouche && griddedPlot != nullptr
+    if (dispersionMap ())
+        dispersionMap ()->drawLegend (pnt, proj->getW ());
+    else if (withCartouche && drawCartouche && griddedPlot != nullptr
         && currentFileType == DATATYPE_GRIB) {
         drawer->draw_Cartouche_Gridded (pnt, proj, griddedPlot);
     }
     if (glMode && depthLayer != nullptr)
-        depthLayer->draw (pnt, proj, drawer->hasColorMap (griddedPlot));
+        depthLayer->draw (pnt, proj, dispersionMap () || drawer->hasColorMap (griddedPlot));
     drawDepthCredits (pnt, proj);
 
     if (selX0 != selX1 && selY0 != selY1) {
@@ -1505,6 +1523,8 @@ void Terrain::drawOverlay (QPainter &pnt, bool withCartouche)
         routeLayer->draw (pnt, proj, getCurrentDate ());
     if (logbookLayer != nullptr)
         logbookLayer->draw (pnt, proj);
+    if (ensembleLayer != nullptr)
+        ensembleLayer->drawPoint (pnt, proj);
 
     if (pleaseWait) {
         // Write the message "please wait..." on the map
@@ -1943,6 +1963,7 @@ void Terrain::renderLayersGL ()
     const int H = height () + 2 * M;
     if (W <= 0 || H <= 0 || !drawer)
         return;
+    const MapsLoading::Drawing drawing (m_loading ? nullptr : griddedPlot);
 
     // The painter layers and the label atlas are rasterized at the resolution
     // of the screen, not at the logical one, or they look blurred on HiDPI.
@@ -2010,7 +2031,15 @@ void Terrain::renderLayersGL ()
     std::vector<IsoLine*> isolines;
     FieldLayer field;
     bool useFieldShader = false;
-    if (!m_loading && currentFileType == DATATYPE_GRIB && griddedPlot) {
+    if (dispersionMap ()) {
+        overMeteo = newLayer ();
+        QPainter painter (&overMeteo);
+        painter.setRenderHint (QPainter::Antialiasing, true);
+        dispersionMap ()->draw (painter, p);
+        meteoRaster = true;
+        lap ("dispersion of the models");
+    }
+    else if (!m_loading && currentFileType == DATATYPE_GRIB && griddedPlot) {
         // Scalar colormap fields go through the fragment shader (grid +
         // mapping + LUT textures); the multi-record variants (2D vectors,
         // deltas, gusts) stay on the painter path.
@@ -2129,7 +2158,8 @@ void Terrain::renderLayersGL ()
     // projection units: re-emitted per view change, never per pan.
     std::vector<LineInstance> metSegs;
     std::vector<float> metFill;
-    drawer->collectMeteoVectors (p, griddedPlot, metSegs, metFill);
+    if (! dispersionMap ())
+        drawer->collectMeteoVectors (p, griddedPlot, metSegs, metFill);
 
     // Isoline segments in projection units (so they move with the map on a
     // pan); off-screen ones are dropped, as before.
@@ -2245,7 +2275,7 @@ void Terrain::renderLayersGL ()
 //---------------------------------------------------------
 void Terrain::drawMapScene (QPainter& pnt, bool mustRedraw, bool isEarthMapValid)
 {
-    if (m_loading || griddedPlot == nullptr
+    if (m_loading || dispersionMap () || griddedPlot == nullptr
         || currentFileType != DATATYPE_GRIB) {
         drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
         return;
@@ -2347,7 +2377,9 @@ time_t Terrain::getCurrentDate()
     return 0;
 }
 //------------------------------------------------------------------------
-QPixmap * Terrain::createPixmap (time_t date, int width, int height)
+// asShown: the dispersion of the models if it is on the map, not the data of the file.
+//------------------------------------------------------------------------
+QPixmap * Terrain::createPixmap (time_t date, int width, int height, bool asShown)
 {
     Projection *scaledproj = proj->clone(); 
     MapDrawer  *scaleddrawer = new MapDrawer (*drawer);
@@ -2360,7 +2392,10 @@ QPixmap * Terrain::createPixmap (time_t date, int width, int height)
                                    height/double (proj->getH ()));
         scaledproj->setScreenSize (width, height);
         scaledproj->zoom (k);
-        switch (currentFileType) {
+        asShown = asShown && dispersionMap ();
+        if (asShown)
+            scaleddrawer->setEnsembleLayer (ensembleLayer);
+        switch (asShown ? DATATYPE_NONE : currentFileType) {
             case DATATYPE_GRIB :
                 if (griddedPlot && griddedPlot->isReaderOk() )
                 {
@@ -2387,6 +2422,10 @@ QPixmap * Terrain::createPixmap (time_t date, int width, int height)
                 routeLayer->draw (pnt, scaledproj, date);
             if (logbookLayer)
                 logbookLayer->draw (pnt, scaledproj);
+            if (asShown)
+                dispersionMap ()->drawLegend (pnt, width);
+            if (ensembleLayer)
+                ensembleLayer->drawPoint (pnt, scaledproj);
         }
     }
     else {

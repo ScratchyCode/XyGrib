@@ -2,7 +2,27 @@
 
 In Italian, and shorter: [MODIFICHE.md](MODIFICHE.md).
 
-Changes in version 1.9.2, by Pietro Squilla
+Changes in version 1.9.3
+- New menu "Ensemble". "Comparison of models": the forecasts of ECMWF, GFS and ICON-EU at a point, one line for each
+  model and a thicker one for the mean: pressure, temperature at 850 hPa, geopotential at 500 hPa, precipitation
+  (total since the start, or in each interval). The same run for all of them, only the fields needed are
+  downloaded, and if a server does not answer the others are shown.
+- "Dispersion matrix": a map of the standard deviation of the models divided by the natural variability of the season
+  (0: equal, 1: as different as two days taken at random), with the mean as isolines; the difference of each model from
+  the mean; the distances of the models from the mean and from each other; chi2 of the area and its curve in time.
+  A click on the map opens the comparison at that point.
+- The natural variability comes from ERA5, 1991-2020 (data/ensemble, made by tools/variability-era5.py). Points
+  with the ground above 1000 m (pressure) or 1500 m (temperature at 850 hPa) are left out.
+- Large GRIB files: the program reads the headers when it opens a file, and each map only when it is needed, always with
+  all its points. The maps in memory stay within 1 GB (less on a small computer). A file of 7.2 GB opens in a few
+  seconds instead of minutes. Only compressed files (.gz, .bz2) are still read at once, with a coarser grid when they are
+  too big for the memory.
+- The next hours are prepared while the animation or the time goes on. The table of a point and the wind of a route
+  show their progress, and the window does not stop.
+- A warning when the file open has been moved, deleted, changed, or has damaged data.
+- A panel opened after a change of the size of the text is no longer cut on the right.
+
+Changes in version 1.9.2
 - "Route projection" is now "Weather routing" (in Italian "Routing meteo"). The panel says that the route is chosen
   by the user: the program does not look for the best one.
 - Route: with little wind and a strong current the boat was still even when a heading far from the course made it

@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QApplication>
 #include <QMainWindow>
 #include <QMouseEvent>
+#include <QTimer>
 
 #include "DialogGraphicsParams.h"
 #include "ImageWriter.h"
@@ -40,6 +41,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "DialogSelectMetar.h"
 #include "POI.h"
 #include "GribAnimator.h"
+#include "GribFile.h"
+#include "EnsembleLayer.h"
+#include "GribValues.h"
 #include "Projection.h"
 #include "DialogFonts.h"
 #include "GriddedPlotter.h"
@@ -174,6 +178,13 @@ public slots:
         BoardPanel   *boardPanel{};
         class RoutePanel *routePanel;
         class LogbookPanel *logbookPanel;
+        class EnsembleDownload *ensembleDownload;
+        class EnsemblePanel *ensemblePanel;
+        class DispersionPanel *dispersionPanel;
+        EnsembleLayer ensembleLayer;
+        void stopPickingBut (const QWidget *panel);     // one panel at a time
+        std::shared_ptr<GribStore> gribStore = GribStore::ofThisThread ();
+        QTimer timerBoard;
         class DepthLayer *depthLayer;
         QStatusBar   *statusBar{};
         DateChooser  *dateChooser{};
@@ -219,6 +230,7 @@ public slots:
         
         int  mouseClicX = 0, mouseClicY = 0;
         void updateBoardPanel ();
+        void slotGribFileProblem (int problem);
         void showRouteToolTip (QMouseEvent *e);
         void showPopupMenu (QMouseEvent *e);
         void showForecastAt (double time);

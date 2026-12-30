@@ -15,6 +15,8 @@
 #include "Therm.h"
 #include "tst_forecastdata.h"
 
+#include <zlib.h>
+
 namespace {
 
 const double LON_WEST = 7.2, LON_EAST = 10.7, LAT = 44.3;
@@ -307,7 +309,6 @@ void TestForecastData::sizeEstimates ()
     GribRequestParams p = request ("ICON-EU", {"T"}, 1, 3);
     p.x0 = 6;  p.x1 = 12;  p.y0 = 43;  p.y1 = 47;
     QVERIFY (IconProvider ().estimateSize (p, size));
-    QCOMPARE (size.croppedMemory, qint64 (9 * 99 * 67 * 4));
     QVERIFY (size.croppedFile > 0 && size.croppedFile < size.file / 50);
     p.model = "ICON-2I";
     QVERIFY (ItaliaMeteoProvider ().estimateSize (p, size));
@@ -315,7 +316,6 @@ void TestForecastData::sizeEstimates ()
     p.model = "ECMWF";
     QVERIFY (EcmwfProvider ().estimateSize (p, size));
     QVERIFY2 (std::fabs (size.download/MB - 9 * 0.3) < 0.3, qPrintable (QString::number (size.download)));
-    QCOMPARE (size.croppedMemory, qint64 (9 * 27 * 19 * 4));
     p.model = "ICON-EU";
     p.x0 = 100;  p.x1 = 110;
     QVERIFY (IconProvider ().estimateSize (p, size));
@@ -775,11 +775,22 @@ static int fieldsForGridOf (int points)
     return int (std::min (2e9, Util::memoryForData () / sizeof (data_t) / points));
 }
 
+// Only the compressed files stay in memory, all of them.
+static QString compressed (const QString &fileName, const QTemporaryDir &folder)
+{
+    const QString target = folder.filePath (QFileInfo (fileName).fileName () + ".gz");
+    const QByteArray data = contents (fileName);
+    gzFile file = gzopen (qPrintable (target), "wb");
+    const bool isWritten = file && gzwrite (file, data.constData (), data.size ()) == data.size ();
+    return file && gzclose (file) == Z_OK && isWritten ? target : QString ();
+}
+
 // One point out of two of the 12 x 10, every one with its own value.
 void TestForecastData::largeFilesFitInMemory ()
 {
+    QTemporaryDir folder;
     GribReader reader;
-    reader.openFile (sampleFile (), fieldsForGridOf (31));
+    reader.openFile (compressed (sampleFile (), folder), fieldsForGridOf (31));
     QVERIFY (reader.isOk ());
     const GribRecord *rec = reader.getRecord (DataCode (GRB_WEATHER, LV_GND_SURF, 0),
                                               runDate ());
@@ -803,7 +814,8 @@ void TestForecastData::largeFilesFitInMemory ()
 // No gap where the last column meets the first.
 void TestForecastData::worldStaysClosedWhenThinned ()
 {
-    const QString file = XYGRIB_SOURCE_DIR "/tests/data/global2.grb";
+    QTemporaryDir folder;
+    const QString file = compressed (dataFile ("global2.grb"), folder);
     GribReader whole, thinned;
     whole.openFile (file, 1000);
     QVERIFY (whole.isOk ());

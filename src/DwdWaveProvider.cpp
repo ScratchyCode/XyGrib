@@ -152,10 +152,7 @@ bool DwdWaveProvider::estimateSize (const GribRequestParams& p,
         }
         size.download      += nbSteps * compressed;
         size.file          += nbSteps * plain;
-        size.memory        += nbSteps * grid.points () * qint64 (sizeof (float));
         size.croppedFile   += qint64 (nbSteps * plain * inArea);
-        size.croppedMemory += qint64 (nbSteps * grid.points ()
-                                        * inArea * sizeof (float));
     }
     return true;
 }

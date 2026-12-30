@@ -2,13 +2,17 @@
 
 Rispetto a tizbac/XyGrib b572320. In inglese, e con più dettagli: [CHANGELOG.md](CHANGELOG.md).
 
-Le novità di queste versioni sono di Pietro Squilla, salvo dove è scritto.
+## Versione 1.9.3
+- **Menu «Ensemble», «Confronto tra modelli»**: ECMWF, GFS e ICON-EU in un punto, una linea per modello più la media, per
+  pressione, temperatura a 850 hPa, geopotenziale a 500 hPa e precipitazioni.
+- **«Matrice di dispersione»**: la mappa di dove i modelli sono diversi, quale si stacca, quanto e da quando.
+- **File GRIB grandi**: un file di 7 GB si apre in pochi secondi, con tutto il dettaglio e al massimo 1 GB di mappe in memoria.
+- Se il file aperto viene spostato, cambiato o è rovinato, un avviso lo dice.
 
 ## Versione 1.9.2
 - **«Proiezione rotta» ora si chiama «Routing meteo»**. Il percorso lo scegli sempre tu.
 - Con poco vento e corrente forte la barca risultava ferma anche quando poteva avanzare.
 - La mappa non resta nera se si accende OpenGL dal menu (correzione di tizbac).
-- Il nome di chi cura questa versione nel programma, nei file nuovi e nelle pagine.
 - README: una parte per chi fa meteorologia, e quali modelli e traduzioni sono ancora da provare o completare.
 
 ## Versione 1.9.1

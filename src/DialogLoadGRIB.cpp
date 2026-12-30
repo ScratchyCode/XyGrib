@@ -885,9 +885,7 @@ static GribSizeEstimate guessSize (const GribRequestParams &p)
     const qint64 steps = p.days*24 / qMax (1, p.interval) + 1;
 
     double bytes = 0;
-    qint64 count = 0;
     const auto add = [&] (qint64 n, int bits, int more) {
-        count += n;
         bytes += double (n) * (header + more + bits*points/8);
     };
     if (waves) {
@@ -904,7 +902,6 @@ static GribSizeEstimate guessSize (const GribRequestParams &p)
     }
     GribSizeEstimate size;
     size.download = size.file = size.croppedFile = qint64 (bytes * packing);
-    size.memory = size.croppedMemory = count * points * qint64 (sizeof (float));
     return size;
 }
 
@@ -925,10 +922,7 @@ void DialogLoadGRIB::slotParameterUpdated ()
             s = guessSize (part);
         size.download      += s.download;
         size.file          += s.file;
-        size.memory        += s.memory;
         size.croppedFile   += s.croppedFile;
-        size.croppedMemory += s.croppedMemory;
-        size.adaptsToMemory = size.adaptsToMemory || s.adaptsToMemory;
     }
     updateSummary (size);
 
@@ -1041,16 +1035,6 @@ void DialogLoadGRIB::updateSummary (const GribSizeEstimate &size)
             text += ", " + tr("≃ %1 for the area alone")
                                 .arg (formatSize (size.croppedFile));
         lines << line (tr("Size:"), text);
-
-        // The reader makes the grid coarser beyond this.
-        const qint64 memory = cropWanted ? size.croppedMemory : size.memory;
-        if (memory > Util::memoryForData ())
-            notes << (size.adaptsToMemory
-                ? tr("Too much for the memory of this computer in full detail "
-                     "(%1 once open): the grid will be coarser.")
-                : tr("%1 of memory needed once open, a lot for this computer: "
-                     "select fewer data or days."))
-                        .arg (formatSize (memory));
     }
     else if (! models.isEmpty ())
         notes << tr("Select at least one of the data above.");

@@ -71,6 +71,8 @@ struct GribRequestParams
     // c CAPE, i CIN, r reflectivity. Pressure levels: "2" to "9" for 200 to
     // 925 hPa, "1000", "250", and "skewt" for a sounding. The other data have
     // a word each, see GribProvider::moreData().
+    // One field alone of a pressure level: "T850" its temperature, "Z500" its
+    // geopotential (see levelFields()), for the models compared in Ensemble.
     QStringList atmParams;
     // Wave parameters: "s" (significant height), "H"/"D"/"P" (swell
     // height/direction/period), "h"/"d"/"p" (wind wave height/direction/period).
@@ -83,6 +85,19 @@ struct GribRequestParams
     // answers of a server which can't do it.
     QDateTime from, to;
     bool cropToArea = false;
+
+    // Set when the models are compared, which must be of the same run at the
+    // same hours: this run, and only these hours of its forecast.
+    QDateTime exactRun;
+    QList<int> exactHours;
+
+    // The single fields among atmParams.
+    struct LevelField
+    {
+        bool isTemperature;             // or geopotential
+        int  hPa;
+    };
+    QList<LevelField> levelFields () const;
 
     // One request for each model, because they are on different servers: the
     // atmosphere, the waves and the currents, those that are asked for.
@@ -100,12 +115,9 @@ struct GribSizeEstimate
 {
     qint64 download = 0;            // bytes to transfer
     qint64 file     = 0;            // bytes of the GRIB file saved
-    qint64 memory   = 0;            // bytes once the file is open
     // The same for the file cropped to the area of the request, when the
     // server gives the whole domain.
-    qint64 croppedFile   = 0;
-    qint64 croppedMemory = 0;
-    bool   adaptsToMemory = false;  // the reader can take a coarser grid
+    qint64 croppedFile = 0;
 };
 
 //---------------------------------------------------------------------------
@@ -163,6 +175,8 @@ class GribProvider
         // The run a request gets: see ModelRuns::resolve().
         QDateTime run (const QString& model, const QString& cycle) const
         { return ModelRuns::resolve (runSchedule (model), model, cycle); }
+        QDateTime runOf (const GribRequestParams& p) const
+        { return p.exactRun.isValid () ? p.exactRun : run (p.modelOfPart (), p.cycle); }
 
         // Build the list of URLs for this request, one per forecast step.
         // Empty list means "this request cannot be served".
@@ -170,6 +184,10 @@ class GribProvider
 
         // Suggested file name for the saved GRIB: model, run and days.
         QString suggestedFileName (const GribRequestParams& p) const;
+
+        // Requests that its server accepts in a minute, 0 when there is no
+        // known limit.
+        virtual int requestsInAMinute () const {return 0;}
 
         // Can this provider subset the request to the requested area?
         // Providers serving native unstructured grids or global index files

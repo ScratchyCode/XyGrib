@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Settings.h"
 #include "DataQString.h"
 #include "MeteoTableWidget.h"
+#include "MapsLoading.h"
 
 //-------------------------------------------------------------------------------
 MeteoTableWidget::MeteoTableWidget 
@@ -118,6 +119,17 @@ void MeteoTableWidget::createTable()
     reader = plotter->getReader();
     if (!reader)
         return;
+    // Many maps, one value of each
+    createListVisibleGribData();
+    for (const MTGribData *gr : listVisibleData)
+        if (gr->dtc.levelType == LV_ISOBARIC)
+            visibleLevels.insert (gr->dtc.levelValue);
+    isLoaded = MapsLoading::loadPlace ([this] {
+        for (time_t date : reader->getListDates ())
+            DataPointInfo (reader, lon, lat, date, &visibleLevels);
+    }, nullptr);
+    if (! isLoaded)
+        return;
     
     int lig, col, colspan;
     QString dstr;
@@ -197,7 +209,7 @@ void MeteoTableWidget::createTable()
         col ++;
 
         // Grib data for this point and this date
-        pinfo = new DataPointInfo (reader, lon,lat, date);
+        pinfo = new DataPointInfo (reader, lon,lat, date, &visibleLevels);
         lspinfos.push_back (pinfo);
         lsdates.push_back (date);
     }
@@ -205,7 +217,6 @@ void MeteoTableWidget::createTable()
     // Contenus
     //-----------------------------------------------
     lig ++;
-    createListVisibleGribData();
     for (auto gr : listVisibleData) {
             int dataType   = gr->dtc.dataType;
         int levelType  = gr->dtc.levelType;

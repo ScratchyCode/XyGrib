@@ -1146,7 +1146,7 @@ void TestSailRoute::whatIsBetweenTwoTimes ()
     const auto between = [&] (int type, double first, double second, double share) {
         a->setValue (1, 1, first);
         b->setValue (1, 1, second);
-        GribRecord record (*b, false);
+        GribRecord record (*b);
         record.setDataType (zuchar (type));
         return record.interpolateInTime (*a, *b, share) ? double (record.getValue (1, 1)) : -1;
     };

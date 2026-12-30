@@ -354,6 +354,14 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                         tr("Move"), Util::pathIcon("down"));
     
     //======================================================================
+    menuEnsemble = new QMenu (tr ("Ensemble"));
+    //======================================================================
+        acEnsemble_Comparison = addActionCheck (menuEnsemble, tr ("Comparison of models"), "Ctrl+Shift+E",
+                                    tr ("The forecasts of ECMWF, GFS and ICON-EU at a point, a line for each one"));
+        acEnsemble_Dispersion = addActionCheck (menuEnsemble, tr ("Dispersion matrix"), "Ctrl+Shift+D",
+                                    tr ("Where, how much and from when the models differ over Europe"));
+
+    //======================================================================
     menuSeaState = new QMenu(tr("Sea"));
     //======================================================================
         // Waves
@@ -468,6 +476,7 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     addMenu (menuAltitude);
     addMenu (menuIsolines);
     addMenu (menuSeaState);
+    addMenu (menuEnsemble);
     addMenu (menuMap);
     addMenu (menuOptions);
     addMenu (menuHelp);

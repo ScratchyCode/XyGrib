@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "GribReader.h"
 #include "ForecastFields.h"
+#include "GribFile.h"
 #include "Util.h"
 #include "DataQString.h"
 #include "RouteWeather.h"
@@ -33,6 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //-------------------------------------------------------------------------------
 GribReader::GribReader()
+    : store (GribStore::ofThisThread ())
 {
     ok = false;
     hasAltitude = false;
@@ -340,7 +342,7 @@ int GribReader::seekgb_zu (
     *lgrib = 0;
     nread=mseek;
     ipos=iseek;
-    while (*lgrib==0 && nread==mseek) {
+    while (*lgrib==0 && nread==mseek && continueDownload) {
         zu_seek (lugb, ipos, SEEK_SET);
         nread = zu_read (lugb, cbuf, mseek);
         lim = nread-16;     // the bytes read below, up to the length
@@ -438,19 +440,18 @@ static bool iconCoordKind (const gribfield *gfld, int& kind)
     return false;
 }
 
-static bool iconFieldToGrid (const gribfield *gfld, const IconGrid& grid,
-                             std::vector<g2float>& out)
-{
-    const g2int *valid = (gfld->ibmap != 255) ? gfld->bmap : nullptr;
-    grid.resample (gfld->fld, valid, (int)gfld->ngrdpts, out);
-    return ! out.empty ();
-}
-
+// A field without values makes one without values.
 static gribfield * makeSyntheticIconField (const gribfield *src,
-                                           const IconGrid& grid,
-                                           std::vector<g2float>& resampled)
+                                           const IconGrid& grid)
 {
-    if (resampled.empty ())
+    std::vector<g2float> resampled;
+    if (src->fld) {
+        const g2int *valid = (src->ibmap != 255) ? src->bmap : nullptr;
+        grid.resample (src->fld, valid, (int)src->ngrdpts, resampled);
+        if (resampled.empty ())
+            return nullptr;
+    }
+    else if (src->ngrdpts != grid.cells ())
         return nullptr;
 
     gribfield *g = (gribfield *)calloc (1, sizeof (gribfield));
@@ -511,6 +512,8 @@ static gribfield * makeSyntheticIconField (const gribfield *src,
     g->unpacked = 1;
     g->expanded = 1;
     g->ibmap    = 255;               // GRIB_NOTDEF already marks missing cells
+    if (! src->fld)
+        return g;
     g->fld = (g2float *)calloc (g->ngrdpts ? g->ngrdpts : 1, sizeof (g2float));
     if (! g->fld) {
         g2_free (g);
@@ -580,141 +583,320 @@ static void thinRegularField (gribfield *gfld, double maxCells)
 }
 
 //---------------------------------------------------------------------------------
-bool GribReader::readGrib2Record(int id, g2int lgrib)
+// GRIB2 messages
+//---------------------------------------------------------------------------------
+namespace {
+
+struct FreeField {void operator() (gribfield *field) const {g2_free (field);}};
+using Field = std::unique_ptr<gribfield, FreeField>;
+
+// The field n of a message, from 1.
+Field getField (unsigned char *message, int n, bool withValues)
 {
-    bool eof = false;
-    unsigned char *cgrib;
-    g2int  listsec0[3],listsec1[13],numlocal,numfields;
-    int    unpack=1, ierr=0;
-    gribfield  *gfld;
-    g2int expand=1;
-    int idrec=0;
+    gribfield *field = nullptr;
+    const g2int error = g2_getfld (message, n, withValues, 1, &field);
+    Field result (field);
+    if (error || (withValues && field->fld == nullptr))
+        return {};
+    // a damaged message can have fewer values than points
+    const bool hasBitmap = withValues ? field->expanded && field->bmap != nullptr
+                                      : field->ibmap != 255;
+    if (field->ndpts < field->ngrdpts && ! hasBitmap)
+        return {};
+    return result;
+}
 
-    if (lgrib < 100)        // the sections alone are longer than this
-        return false;
-    cgrib = (unsigned char *) malloc (lgrib);
-    if (cgrib == nullptr)
-        return true;
-
-    if (zu_read(file, cgrib, lgrib) == lgrib)
-    {
-        numfields = 0;
-        numlocal = 0;
-        ierr = g2_info (cgrib,listsec0,listsec1,&numfields,&numlocal);
-        if (ierr == 0) {
-            // analyse values returned by g2_info
-            // added by david to handle discipling
-            int discipline = listsec0[0];
-
-            int idCenter = listsec1[0];
-            int refyear  = listsec1[5];
-            int refmonth = listsec1[6];
-            int refday   = listsec1[7];
-            int refhour  = listsec1[8];
-            int refminute= listsec1[9];
-            int refsecond= listsec1[10];
-            time_t refDate = DataRecordAbstract::UTC_mktime
-                                (refyear,refmonth,refday,refhour,refminute,refsecond);
-            // 				idModel
-            // 				idGrid
-            // extract fields
-            for (g2int n=0; n<numfields; n++) {
-                gfld = nullptr;
-                ierr = g2_getfld (cgrib, n+1, unpack, expand, &gfld);
-                if (ierr == 0) {
-                    idrec++;
-                    //DBG("LOAD FIELD idrec=%d/%d field=%ld/%ld numlocal=%ld",idrec,nbrecs, n+1,numfields, numlocal);
-                    gribfield *field = gfld;
-                    gribfield *synthetic = nullptr;
-                    // a damaged message can have fewer values than points
-                    const bool isWhole = gfld->fld != nullptr
-                            && (gfld->ndpts >= gfld->ngrdpts
-                                || (gfld->expanded && gfld->bmap != nullptr));
-                    bool skip = ! isWhole;
-                    std::vector<g2float> resampled;
-
-                    if (skip) {
-                        DBG ("Record %d: values missing", idrec);
-                    }
-                    else if (gfld->igdtnum == 101) {
-                        int coordKind = 0;
-                        if (iconCoordKind (gfld, coordKind)) {
-                            // CLAT / CLON: remember the geometry, no record.
-                            std::vector<float> coord ((size_t)gfld->ngrdpts);
-                            for (g2int k = 0; k < gfld->ngrdpts; k++)
-                                coord[(size_t)k] = gfld->fld[k];
-                            if (coordKind == 1)
-                                iconGrid.setLatitudes (coord);
-                            else
-                                iconGrid.setLongitudes (coord);
-                            skip = true;
-                        }
-                        else if (iconGrid.hasCoordinates ()
-                                 && iconGrid.buildTarget (maxCells)) {
-                            if (iconFieldToGrid (gfld, iconGrid, resampled)) {
-                                synthetic = makeSyntheticIconField (
-                                                gfld, iconGrid, resampled);
-                                if (synthetic)
-                                    field = synthetic;
-                                else
-                                    skip = true;
-                            }
-                            else {
-                                skip = true;
-                            }
-                        }
-                        else {
-                            // No CLAT/CLON seen (or the grid could not be
-                            // built), so the native field cannot be placed.
-                            skip = true;
-                        }
-                    }
-                    else {
-                        thinRegularField (gfld, maxCells);
-                    }
-
-                    if (! skip) {
-                        Grib2Record *rec = new Grib2Record (field, idrec, idCenter, refDate, discipline);
-                        if (rec->isOk() && checkAndStoreRecordInMap(rec)) {
-                            //DBG("storeRecordInMap %d", rec->getId());
-                            rec = nullptr; // release ownership
-                            ok = true;   // at least 1 record ok
-                        }
-                        else {
-                            delete rec;
-#if 0						
-                            Grib2RecordMarker mark = rec->getGrib2RecordMarker();
-                            if (!allUnknownRecords.contains(mark)) {
-                                allUnknownRecords << mark;
-                                mark.dbgRec();
-                            }
-#endif
-                        }
-                    }
-                    if (synthetic)
-                        g2_free (synthetic);
-                }
-                if (gfld)
-                    g2_free(gfld);
-            }
-        }
+// The record of a field, on a regular grid: with its values, if the field has them.
+std::unique_ptr<GribRecord> makeRecord (gribfield *field, int id, const IconGrid &iconGrid,
+                                        double maxCells)
+{
+    Field regular;
+    if (field->igdtnum == 101) {
+        // Without CLAT and CLON a native field cannot be placed.
+        if (! iconGrid.isReady ())
+            return {};
+        regular.reset (makeSyntheticIconField (field, iconGrid));
+        if (! regular)
+            return {};
     }
-    free(cgrib);
-    return eof;
+    else {
+        thinRegularField (field, maxCells);
+    }
+    const g2int *t = field->idsect;
+    const time_t refDate = DataRecordAbstract::UTC_mktime (t[5],t[6],t[7],t[8],t[9],t[10]);
+    std::unique_ptr<GribRecord> record (new Grib2Record (regular ? regular.get () : field,
+                                            id, int (t[0]), refDate, int (field->discipline)));
+    if (! record->isOk ())
+        return {};
+    return record;
+}
+
+} // namespace
+
+//---------------------------------------------------------------------------------
+// Reads here and there in the file, forwards: the headers are near one another, and very
+// far from the next ones.
+//---------------------------------------------------------------------------------
+class GribHeaderReader
+{
+    public:
+        explicit GribHeaderReader (ZUFILE *f) : file (f) {}
+        // nullptr: the file ends before.
+        const unsigned char *at (int64_t position, int64_t length)
+        {
+            if (position < start || position + length > start + int64_t (bytes.size ())) {
+                bytes.resize (std::max<int64_t> (length, 1024));
+                start = position;
+                const int read = zu_seek (file, position, SEEK_SET) == 0
+                                    ? zu_read (file, bytes.data (), bytes.size ()) : 0;
+                bytes.resize (std::max (0, read));
+                if (int64_t (bytes.size ()) < length)
+                    return nullptr;
+            }
+            return bytes.data () + (position - start);
+        }
+    private:
+        ZUFILE *file;
+        int64_t start = 0;
+        std::vector<unsigned char> bytes;
+};
+
+namespace {
+
+int64_t bigEndian (const unsigned char *bytes, int count)
+{
+    int64_t value = 0;
+    for (int k = 0; k < count; k++)
+        value = value << 8 | bytes [k];
+    return value;
+}
+
+// Length of the message that begins here, 0: it does not.
+int64_t messageLength (GribHeaderReader &header, int64_t position)
+{
+    const unsigned char *start = header.at (position, 16);
+    if (start == nullptr || memcmp (start, "GRIB", 4) != 0 || start [7] != 2)
+        return 0;
+    const int64_t length = bigEndian (start+8, 8);
+    if (length < 100 || length > INT32_MAX)
+        return 0;
+    const unsigned char *end = header.at (position + length - 4, 4);
+    return end != nullptr && memcmp (end, "7777", 4) == 0 ? length : 0;
+}
+
+// Calls use (field, n) for every field of a message, without reading the values: only the
+// sections that describe them.
+void forEachHeader (GribHeaderReader &header, int64_t position, int64_t length,
+                    const std::function<void (gribfield *, int)> &use)
+{
+    using Bytes = std::vector<unsigned char>;
+    const int64_t end = position + length - 4;
+    const unsigned char *start = header.at (position, 16);
+    if (start == nullptr)
+        return;
+    const Bytes indicator (start, start + 16);
+    Bytes sections [8];
+    int n = 0;
+    for (int64_t p = position + 16; p + 5 <= end; ) {
+        const unsigned char *s = header.at (p, 5);
+        if (s == nullptr)
+            return;
+        const int64_t size = bigEndian (s, 4);
+        const int number = s [4];
+        if (size < 5 || p + size > end || number < 1 || number > 7)
+            return;
+        if (number == 1 || (number >= 3 && number <= 5)) {
+            s = size <= 1000000 ? header.at (p, size) : nullptr;
+            if (s == nullptr)
+                return;
+            sections [number].assign (s, s + size);
+        }
+        else if (number == 6) {
+            s = size >= 6 ? header.at (p, 6) : nullptr;
+            if (s == nullptr)
+                return;
+            sections [6] = { 0, 0, 0, 6, 6, s [5] };    // which bitmap, not its points
+        }
+        if (number == 4) {
+            n ++;
+        }
+        else if (number == 7) {
+            // A message with nothing else
+            Bytes message = indicator;
+            for (int k : { 1, 3, 4, 5, 6 })
+                message.insert (message.end (), sections [k].begin (), sections [k].end ());
+            message.insert (message.end (), 4, '7');
+            for (int k = 0; k < 8; k++)
+                message [15 - k] = (message.size () >> 8*k) & 0xFF;
+            message.resize (std::max<size_t> (message.size (), 104));   // see g2_getfld
+            if (const Field field = getField (message.data (), 1, false))
+                use (field.get (), n);
+        }
+        p += size;
+    }
+}
+
+} // namespace
+
+//---------------------------------------------------------------------------------
+// CLAT and CLON: the geometry is remembered, they are not maps.
+//---------------------------------------------------------------------------------
+static bool readIconCoordinates (const gribfield *field, IconGrid &grid)
+{
+    int kind = 0;
+    if (! iconCoordKind (field, kind))
+        return false;
+    const std::vector<float> coordinates (field->fld, field->fld + field->ngrdpts);
+    if (kind == 1)
+        grid.setLatitudes (coordinates);
+    else
+        grid.setLongitudes (coordinates);
+    return true;
+}
+//---------------------------------------------------------------------------------
+void GribReader::storeGrib2Record (std::unique_ptr<GribRecord> record)
+{
+    if (record && checkAndStoreRecordInMap (record.get ())) {
+        record.release ();
+        ok = true;   // at least 1 record ok
+    }
+}
+//---------------------------------------------------------------------------------
+// With its values, that stay in memory.
+//---------------------------------------------------------------------------------
+void GribReader::readGrib2Record(g2int lgrib)
+{
+    g2int  listsec0[3],listsec1[13],numlocal=0,numfields=0;
+    if (lgrib < 100)        // the sections alone are longer than this
+        return;
+    std::vector<unsigned char> message (lgrib);
+    if (zu_read (file, message.data (), lgrib) != lgrib
+            || g2_info (message.data (), listsec0, listsec1, &numfields, &numlocal) != 0)
+        return;
+    IconGrid &iconGrid = gribFile->iconGrid;
+    for (int n = 1; n <= numfields; n++) {
+        const Field field = getField (message.data (), n, true);
+        if (! field || readIconCoordinates (field.get (), iconGrid))
+            continue;
+        if (field->igdtnum == 101 && iconGrid.hasCoordinates ())
+            iconGrid.buildTarget (maxCells);
+        storeGrib2Record (makeRecord (field.get (), n, iconGrid, maxCells));
+    }
+}
+//---------------------------------------------------------------------------------
+std::vector<std::unique_ptr<GribRecord>> GribReader::recordsOfMessage (
+                                                    std::vector<unsigned char> message)
+{
+    std::vector<std::unique_ptr<GribRecord>> records;
+    g2int  listsec0[3], listsec1[13], numlocal = 0, numfields = 0;
+    if (message.size () < 100
+            || g2_info (message.data (), listsec0, listsec1, &numfields, &numlocal) != 0)
+        return records;
+    const IconGrid none;
+    for (int n = 1; n <= numfields; n++)
+        if (const Field field = getField (message.data (), n, true))
+            if (std::unique_ptr<GribRecord> record = makeRecord (field.get (), n, none, 0))
+                records.push_back (std::move (record));
+    return records;
+}
+//---------------------------------------------------------------------------------
+// Only its place in the file: the values are read when somebody needs them.
+//---------------------------------------------------------------------------------
+void GribReader::indexGrib2Message (GribHeaderReader &header, int64_t position, int64_t length)
+{
+    IconGrid &iconGrid = gribFile->iconGrid;
+    forEachHeader (header, position, length, [&] (gribfield *field, int n) {
+        int kind = 0;
+        if (iconCoordKind (field, kind)) {
+            std::vector<unsigned char> message (length);
+            if (zu_seek (file, position, SEEK_SET) == 0
+                    && zu_read (file, message.data (), length) == length)
+                if (const Field whole = getField (message.data (), n, true))
+                    readIconCoordinates (whole.get (), iconGrid);
+            return;
+        }
+        if (field->igdtnum == 101 && iconGrid.hasCoordinates ())
+            iconGrid.buildTarget ();
+        std::unique_ptr<GribRecord> record = makeRecord (field, n, iconGrid, 0);
+        if (! record)
+            return;
+        const int ni = record->getNi (), nj = record->getNj ();
+        record->setValues (GribValues::onDemand ([=, file = gribFile] {
+            std::vector<unsigned char> message = file->read (position, length);
+            if (message.empty ())
+                return GribValues::Block ();
+            if (const Field whole = getField (message.data (), n, true)) {
+                const auto read = makeRecord (whole.get (), n, file->iconGrid, 0);
+                if (read && read->getNi () == ni && read->getNj () == nj)
+                    return read->getValues ()->get ();
+            }
+            file->report (GribFile::DAMAGED);
+            return GribValues::Block ();
+        }, ni, nj));
+        storeGrib2Record (std::move (record));
+    });
 }
 //---------------------------------------------------------------------------------
 void GribReader::readGribFileContent (int nbrecs)
+{
+    ok = false;
+    fileSize = zu_filesize(file);
+    if (file->type == ZU_COMPRESS_NONE)
+        indexFile ();
+    else
+        readCompressedFile (nbrecs);
+    if (! continueDownload)
+        ok = false;
+}
+//---------------------------------------------------------------------------------
+// The file stays on the disk, only the headers are read.
+//---------------------------------------------------------------------------------
+void GribReader::indexFile ()
+{
+    GribHeaderReader header (file);
+    int id = 0, percent = -1;
+    int64_t position = 0;
+    while (continueDownload) {
+        // Usually a message begins where the previous one ends.
+        int64_t length = messageLength (header, position);
+        int version = 2;
+        if (length == 0) {
+            g2int lskip = 0, lgrib = 0;
+            version = seekgb_zu (file, position, 64*1024, &lskip, &lgrib);
+            if (lgrib == 0)
+                break;    // end of the file or problem
+            position = lskip;
+            length = lgrib;
+        }
+        id ++;
+        if (version == 1) {
+            if (zu_seek (file, position, SEEK_SET))
+                break;
+            readGribRecord (id);
+        }
+        else {
+            indexGrib2Message (header, position, length);
+        }
+        position += length;
+        const int now = fileSize > 0 ? int (100.0*position/fileSize) : 0;
+        if (now != percent) {
+            percent = now;
+            emit valueChanged (percent);
+        }
+    }
+}
+//---------------------------------------------------------------------------------
+// To read one map of a compressed file means to read all that comes before it: the values
+// stay in memory, with a coarser grid when they are more than the computer can keep.
+//---------------------------------------------------------------------------------
+void GribReader::readCompressedFile (int nbrecs)
 {
     int id = 0;
     bool end;
     g2int lskip=0,lgrib=0,iseek=0;
 
-    ok = false;
-    // All the fields of the file stay in memory: with many of them the grid is
-    // made coarser rather than take more than the computer has.
     maxCells = nbrecs > 0
                     ? Util::memoryForData () / sizeof (data_t) / nbrecs : 0;
-    fileSize = zu_filesize(file);
     if (file->type == ZU_COMPRESS_BZIP) {
         do{
             if (id%4 == 1)
@@ -723,7 +905,7 @@ void GribReader::readGribFileContent (int nbrecs)
             end = readGribRecord(id);
         } while (continueDownload && !end);
     }
-    else do {
+    else while (continueDownload) {
         int version = seekgb_zu (file, iseek, 64*1024, &lskip, &lgrib);
         if (id%4 == 1)
             emit valueChanged ((int)(100.0*id/nbrecs));
@@ -735,17 +917,11 @@ void GribReader::readGribFileContent (int nbrecs)
             break;
 
         id ++;
-        if (version == 1) {
+        if (version == 1)
             readGribRecord(id);     // a damaged one does not hide the next ones
-            end = false;
-        }
-        else {
-            end = readGrib2Record(id, lgrib);
-        }
-    } while (continueDownload && !end);
-
-    if (! continueDownload)
-        ok = false;
+        else
+            readGrib2Record(lgrib);
+    }
 }
 
 //---------------------------------------------------------------------------------
@@ -844,14 +1020,7 @@ void  GribReader::mergeRecords (int type1, int type2, int result,
         GribRecord *rec = new GribRecord (*rec1);
         rec->setDuplicated (false);
         rec->setDataType (result);
-        for (int j=0; j<rec->getNj(); j++) {
-            for (int i=0; i<rec->getNi(); i++) {
-                const double v1 = rec1->getValue (i, j);
-                const double v2 = rec2->getValue (i, j);
-                rec->setValue (i, j, GribDataIsDef(v1) && GribDataIsDef(v2)
-                                        ? merge (v1, v2) : GRIB_NOTDEF);
-            }
-        }
+        rec->combine (*rec1, *rec2, merge);
         storeRecordInMap (rec);
     }
     removeRecords (dtc1);
@@ -926,7 +1095,7 @@ void  GribReader::copyFirstCumulativeRecord (DataCode dtc)
         rec = getFirstGribRecord (dtc);
         if (rec != nullptr)
         {
-            GribRecord *r2 = new GribRecord (*rec, false);
+            GribRecord *r2 = new GribRecord (*rec);
             r2->setRecordCurrentDate (dateref);    // 1er enregistrement factice
             storeRecordInMap (r2);
         }
@@ -968,7 +1137,7 @@ void  GribReader::fillMissingRecords (DataCode dtc)
         if (next->first == date || getRecord (dtc, date))
             continue;
         const GribRecord &after = *next->second;
-        std::unique_ptr<GribRecord> rec (new GribRecord (after, false));
+        std::unique_ptr<GribRecord> rec (new GribRecord (after));
         rec->setRecordCurrentDate (date);
         rec->setInterpolated (true);
         // What is about the hours before its time (rain, gusts) is right for this one too
@@ -1086,39 +1255,6 @@ void GribReader::removeInterpolateRecords ()
     }
 }
 //----------------------------------------------------------------------------
-static bool sameGrid (const GribRecord *a, const GribRecord *b)
-{
-    return a->getNi() == b->getNi() && a->getNj() == b->getNj()
-        && a->getXmin() == b->getXmin() && a->getXmax() == b->getXmax()
-        && a->getYmin() == b->getYmin() && a->getYmax() == b->getYmax();
-}
-//----------------------------------------------------------------------------
-// result = f (a, b) at every point. The two records may have different grids:
-// the result has the one of a.
-//----------------------------------------------------------------------------
-template <class F>
-static void combineRecords (const GribRecord *a, const GribRecord *b,
-                            GribRecord *result, F f)
-{
-    const bool same = sameGrid (a, b);
-    for (int j=0; j<a->getNj(); j++) {
-        for (int i=0; i<a->getNi(); i++) {
-            const double va = a->getValue (i, j);
-            double vb;
-            if (same) {
-                vb = b->getValue (i, j);
-            }
-            else {
-                double lon, lat;
-                a->getXY (i, j, &lon, &lat);
-                vb = b->getInterpolatedValue (lon, lat);
-            }
-            result->setValue (i, j, GribDataIsDef(va) && GribDataIsDef(vb)
-                                        ? f (va, vb) : GRIB_NOTDEF);
-        }
-    }
-}
-//----------------------------------------------------------------------------
 void GribReader::computeMissingData ()
 {
     emit newMessage (LongTaskMessage::LTASK_ANALYSE_DATA);
@@ -1152,9 +1288,9 @@ void GribReader::computeMissingData ()
             GribRecord *recTemp = getRecord (temp2m, date);
             if (recSource == nullptr || recTemp == nullptr)
                 continue;
-            GribRecord *recHumidRel = new GribRecord (*recSource);
+            GribRecord *recHumidRel = new GribRecord (*recTemp);
             recHumidRel->setDataType (GRB_HUMID_REL);
-            combineRecords (recTemp, recSource, recHumidRel,
+            recHumidRel->combine (*recTemp, *recSource,
                             fromSpecific ? Therm::relHumidFromSpecific
                                          : Therm::relHumidFromDewpoint);
             storeRecordInMap (recHumidRel);
@@ -1183,8 +1319,7 @@ void GribReader::computeMissingData ()
                     continue;
                 GribRecord *recDewpoint = new GribRecord (*recTemp);
                 recDewpoint->setDataType (GRB_DEWPOINT);
-                combineRecords (recTemp, recHumid, recDewpoint,
-                                DataRecordAbstract::dewpointHardy);
+                recDewpoint->combine (*recTemp, *recHumid, DataRecordAbstract::dewpointHardy);
                 storeRecordInMap (recDewpoint);
             }
         }
@@ -1217,7 +1352,7 @@ void GribReader::computeMissingData ()
             GribRecord *recThetaE = new GribRecord (*recTemp);
             recThetaE->setDuplicated (false);
             recThetaE->setDataType (GRB_PRV_THETA_E);
-            combineRecords (recTemp, recHumidRel, recThetaE,
+            recThetaE->combine (*recTemp, *recHumidRel,
                             [P] (double tempK, double humid) {
                                 return Therm::thetaEfromHR (tempK, P, humid);
                             });
@@ -1488,6 +1623,7 @@ void GribReader::openFilePriv (const QString& fname, int nbrecs)
         return;
     }
     
+    gribFile = std::make_shared<GribFile> (fname);
     emit newMessage (LongTaskMessage::LTASK_OPEN_FILE);
     if (nbrecs > 0) {
         emit newMessage (LongTaskMessage::LTASK_PREPARE_MAPS);
@@ -1534,8 +1670,55 @@ void GribReader::openFilePriv (const QString& fname, int nbrecs)
 // 	return nb;
 // }
 //-------------------------------------------------------------------------------
+// The way the user is going: backwards too.
+//-------------------------------------------------------------------------------
+void GribReader::loadAhead (time_t date, uint32_t moment)
+{
+    const auto now = setAllDates.find (date);
+    if (now == setAllDates.end ())
+        return;
+    std::vector<time_t> next;
+    const size_t steps = 3;
+    if (date >= dateDrawn) {
+        for (auto it = std::next (now); it != setAllDates.end () && next.size () < steps; ++it)
+            next.push_back (*it);
+    }
+    else {
+        for (auto it = now; it != setAllDates.begin () && next.size () < steps; )
+            next.push_back (*--it);
+    }
+    dateDrawn = date;
+
+    std::vector<DataCode> codes;
+    for (const auto &records : mapGribRecords) {
+        for (const auto &record : *records.second) {
+            if (record->getRecordCurrentDate () != date)
+                continue;
+            const auto sources = record->getSources ();
+            if (std::any_of (sources.begin (), sources.end (), [&] (const auto &source) {
+                                                return source->isUsedSince (moment);}))
+                codes.push_back (record->getDataCode ());
+            break;
+        }
+    }
+    std::vector<GribStore::Values> maps;
+    for (time_t t : next)
+        for (const DataCode &code : codes)
+            if (const GribRecord *record = getRecord (code, t))
+                for (const auto &source : record->getSources ())
+                    maps.push_back (source);
+    store->load (GribStore::AHEAD, maps);
+}
+//-------------------------------------------------------------------------------
 int GribReader::countGribRecords (ZUFILE *f)
 {
+    if (f->type == ZU_COMPRESS_NONE) {
+        // Not to be counted, see indexFile: is there one?
+        g2int lskip = 0, lgrib = 0;
+        seekgb_zu (f, 0, 64*1024, &lskip, &lgrib);
+        zu_rewind (f);
+        return lgrib > 0 ? 1 : 0;
+    }
     // count 'GRIB' patterns
     const double fsize = zu_filesize (f);
     double done = 0;
@@ -1633,20 +1816,9 @@ void GribReader::analyseRecords ()
                 GribRecord *recGust = new GribRecord (*recx);
                 // compatibility with NOAA : gust is given at the surface
                 recGust->setDataCode (DataCode(GRB_WIND_GUST,LV_GND_SURF,0));
-                for (int i=0; i<recx->getNi(); i++)
-                {
-                    for (int j=0; j<recx->getNj(); j++)
-                    {
-                        double vx = recx->getValue(i,j);
-                        double vy = recy->getValue(i,j);
-                        if (GribDataIsDef(vx) && GribDataIsDef(vy)) {
-                            //DBG("%d %d : %g %g : %g", i,j, vx,vy, sqrt(vx*vx+vy*vy));
-                            recGust->setValue (i, j, sqrt(vx*vx+vy*vy));
-                        }
-                        else
-                            recGust->setValue(i, j, GRIB_NOTDEF);
-                    }
-                }
+                recGust->combine (*recx, *recy, [] (double vx, double vy) {
+                    return sqrt(vx*vx+vy*vy);
+                });
                 storeRecordInMap (recGust);
                 //recGust->print("recGust");
             }

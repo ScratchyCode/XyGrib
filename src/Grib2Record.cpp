@@ -21,6 +21,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QTimeZone>
 
 //----------------------------------------
+static bool isScanKnown (int scanFlags)
+{
+    switch (scanFlags) {
+        case 0: case 128: case 64: case 192: case 32: case 160: case 96: case 224: case 80:
+            return true;
+    }
+    return false;
+}
+//----------------------------------------
 // david added discipline
 Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate, int dscpl)
 {
@@ -128,9 +137,10 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
     Nj = gfld->igdtmpl[8];
     // A damaged message can declare a grid other than the one of its values.
     hasBMS = (gfld->ibmap == 0 || gfld->ibmap == 254);
-    const g2int nbValues = hasBMS && gfld->expanded ? gfld->ngrdpts : gfld->ndpts;
+    const bool hasValues = gfld->fld != nullptr;
+    const g2int nbValues = hasBMS && (gfld->expanded || ! hasValues) ? gfld->ngrdpts : gfld->ndpts;
     if (Ni<=1 || Nj<=1 || (int64_t) Ni*Nj > nbValues
-            || gfld->fld == nullptr || (hasBMS && gfld->bmap == nullptr)) {
+            || (hasValues && hasBMS && gfld->bmap == nullptr) || ! isScanKnown (scanFlags)) {
         DBG ("Record %d: Ni=%d Nj=%d",id,Ni,Nj);
         ok = false;
         return;
@@ -258,12 +268,14 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
     //----------------------------------------
     // Data
     //----------------------------------------
-    size_t size = (size_t) Ni*Nj;
-    auto ptr = new data_t[size];
-    this->data = std::shared_ptr<data_t>(ptr, std::default_delete<data_t[]>());
+    data_t *data = nullptr;
+    if (hasValues) {
+        data = new data_t [(size_t) Ni*Nj];
+        values = GribValues::fixed (GribValues::Block (data), Ni, Nj);
+    }
 
     // Read data in the order given by isAdjacentI
-    for (int j=0; j<Nj; j++) {
+    for (int j=0; hasValues && j<Nj; j++) {
         for (int i=0; i<Ni; i++) {
             int indgfld;
             switch(scanFlags){
@@ -278,16 +290,14 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
                 case 80:  /* 0101 0000 */ indgfld = ( j % 2 == 0 ?
                                                 j*Ni +i :
                                                 j*Ni +(Ni -i -1) );            break;
-                default:
-                    ok = false;
-                    return;
+                default:  /* see isScanKnown */ return;
             }
             int ind = j*Ni +i;
             if (!hasBMS || gfld->bmap[indgfld]) {
-                data.get()[ind] = gfld->fld[indgfld];
+                data[ind] = gfld->fld[indgfld];
             }
             else {
-                data.get()[ind] = GRIB_NOTDEF;
+                data[ind] = GRIB_NOTDEF;
             }
         }
     }
@@ -433,7 +443,7 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
         int periodcode = gfld->ipdtmpl[7];    
         int periodoffset = gfld->ipdtmpl[8];
         if (unit_of_time_range(periodcode))
-            this->curDate = this->refDate + unit_of_time_range(periodcode)*periodoffset;
+            this->curDate = this->refDate + (time_t) unit_of_time_range(periodcode)*periodoffset;
         else {
             DBG("Can't determine forecast date");
             ok = false;
@@ -499,7 +509,7 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
             dataType = GRB_PRESSURE_MSL;     // ECMWF local MSL pressure
         }
         if (dataType != GRB_TYPE_NOT_DEFINED && unitScale != 1.0
-                && gfld->ibmap == 255) {
+                && gfld->ibmap == 255 && gfld->fld != nullptr) {
             for (g2int k = 0; k < gfld->ndpts; k++)
                 gfld->fld[k] = (g2float) (gfld->fld[k] * unitScale);
         }
@@ -587,7 +597,8 @@ bool Grib2Record::decodeIconField (gribfield *gfld)
         dataType   = f.dataType;
         levelType  = f.levelType;
         levelValue = f.levelValue;
-        const g2int size = gfld->expanded ? gfld->ngrdpts : gfld->ndpts;
+        const g2int size = gfld->fld == nullptr ? 0
+                                : gfld->expanded ? gfld->ngrdpts : gfld->ndpts;
         for (g2int k = 0; k < size; k++) {
             g2float &v = gfld->fld[k];
             if (! GribDataIsDef (v))

@@ -60,6 +60,7 @@ class Grib2Record : public GribRecord
     public:
         Grib2Record () = default;
         // changed by david for discipline
+        // A field without values makes a record with the header alone: setValues () gives them.
         Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate, int dscpl);
         ~Grib2Record () = default;
         

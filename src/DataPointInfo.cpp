@@ -33,7 +33,8 @@ static float polar_dir(float vx, float vy)
 }
 
 DataPointInfo::DataPointInfo (GriddedReader *reader,
-                    double x, double y, time_t  date )
+                    double x, double y, time_t  date,
+                    const std::set<int> *levels )
 {
     this->x = x;
     this->y = y;
@@ -219,51 +220,35 @@ DataPointInfo::DataPointInfo (GriddedReader *reader,
     //-------------------------------------------------------------
     // Data in altitude
     //-----------------------------------------
-    if (reader && reader->hasAltitudeData())
+    hasAltitudeData = reader && reader->hasAltitudeData();
+    for (int i=0; i<GEOPOTsize; i++)
     {
-        double RH, T;
-        int P, i;
-        for (i=0; i<GEOPOTsize; i++)
-        {
-            P = GEOPOThgt(i);
-            T = reader->getDateInterpolatedValue (DataCode(GRB_TEMP,LV_ISOBARIC,P), x,y,date);
-            RH = reader->getDateInterpolatedValue (DataCode(GRB_HUMID_REL,LV_ISOBARIC,P), x,y,date);
-            hThetae [i] = Therm::thetaEfromHR (T, P, RH);
-            hTemp [i] = T;
-            hGeopot [i] = reader->getDateInterpolatedValue (DataCode(GRB_GEOPOT_HGT,LV_ISOBARIC,P), x,y,date);
-            hHumidRel [i]  = reader->getDateInterpolatedValue (DataCode(GRB_HUMID_REL,LV_ISOBARIC,P), x,y,date);
-            hHumidSpec [i] = reader->getDateInterpolatedValue (DataCode(GRB_HUMID_SPEC,LV_ISOBARIC,P), x,y,date);
-
-            hVx [i] = reader->getDateInterpolatedValue (DataCode(GRB_WIND_VX,LV_ISOBARIC,P), x,y,date);
-            hVy [i] = reader->getDateInterpolatedValue (DataCode(GRB_WIND_VY,LV_ISOBARIC,P), x,y,date);
-            if (GribDataIsDef(hVx[i]) && GribDataIsDef(hVy[i])) {
-                hWindSpeed[i] = std::sqrt (hVx[i]*hVx[i] + hVy[i]*hVy[i]);
-                hWindDir[i]   = -std::atan2 (-hVx[i], hVy[i]) *180.0/M_PI + 180;
-                if (hWindDir[i] < 0)    hWindDir[i] += 360.0;
-                if (hWindDir[i] >= 360) hWindDir[i] -= 360.0;
-            }
-            else {
-                hWindSpeed[i] = GRIB_NOTDEF;
-                hWindDir[i] = GRIB_NOTDEF;
-            }
+        const int P = GEOPOThgt(i);
+        const bool isWanted = hasAltitudeData && (levels == nullptr || levels->count (P));
+        const auto read = [&] (int type) {
+            return isWanted ? reader->getDateInterpolatedValue (DataCode(type,LV_ISOBARIC,P), x,y,date)
+                            : GRIB_NOTDEF;
+        };
+        const double T = read (GRB_TEMP);
+        const double RH = read (GRB_HUMID_REL);
+        hThetae [i] = isWanted ? Therm::thetaEfromHR (T, P, RH) : GRIB_NOTDEF;
+        hTemp [i] = T;
+        hGeopot [i] = read (GRB_GEOPOT_HGT);
+        hHumidRel [i]  = RH;
+        hHumidSpec [i] = read (GRB_HUMID_SPEC);
+        hVx [i] = read (GRB_WIND_VX);
+        hVy [i] = read (GRB_WIND_VY);
+        if (GribDataIsDef(hVx[i]) && GribDataIsDef(hVy[i])) {
+            hWindSpeed[i] = std::sqrt (hVx[i]*hVx[i] + hVy[i]*hVy[i]);
+            hWindDir[i]   = -std::atan2 (-hVx[i], hVy[i]) *180.0/M_PI + 180;
+            if (hWindDir[i] < 0)    hWindDir[i] += 360.0;
+            if (hWindDir[i] >= 360) hWindDir[i] -= 360.0;
         }
-        hasAltitudeData = true;
-    }
-    else {
-        hasAltitudeData = false;
-        for (int i=0; i<GEOPOTsize; i++) {
-            hThetae [i] = GRIB_NOTDEF;
-            hTemp [i] = GRIB_NOTDEF;
-            hGeopot [i] = GRIB_NOTDEF;
-            hHumidRel [i]  = GRIB_NOTDEF;
-            hHumidSpec [i] = GRIB_NOTDEF;
-            hVx [i] = GRIB_NOTDEF;
-            hVy [i] = GRIB_NOTDEF;
+        else {
             hWindSpeed[i] = GRIB_NOTDEF;
             hWindDir[i] = GRIB_NOTDEF;
         }
     }
-    
 }
 //------------------------------------------------------------------
 float DataPointInfo::getDataValue (const DataCode &dtc) const

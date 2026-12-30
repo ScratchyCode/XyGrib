@@ -28,6 +28,43 @@ GriddedRecord::GriddedRecord ()
     entireWorldInLongitude = false;
 }
 
+//------------------------------------------------------------
+bool GriddedRecord::findInGrid (double lon, double lat, double *i, double *j,
+                                bool *isBeyondLast) const
+{
+    if (isBeyondLast)
+        *isBeyondLast = false;
+    if (!isOk() || getDeltaX()==0 || getDeltaY()==0) {
+        return false;
+    }
+    if (!isYInMap(lat)) {
+        return false;
+    } 
+    if (!isXInMap(lon)) {
+        if (! entireWorldInLongitude) {
+            lon += 360.0;               // tour du monde à droite ?
+            if (!isXInMap(lon)) {
+                lon -= 2*360.0;              // tour du monde à gauche ?
+                if (!isXInMap(lon)) {
+                    return false;
+                }
+            }
+        }
+        else {
+            while (lon< 0)
+                lon += 360;
+            if (lon > xmax && isBeyondLast) {
+                *isBeyondLast = true;
+            }
+        }
+    }
+    else if (lon < xmin) {
+        lon += 360.;
+    }
+    lonLat2XY (lon, lat, i, j);
+    return true;
+}
+
 //=====================================================================
 // Interpolation using a regular rectangular grid
 //=====================================================================
@@ -43,35 +80,9 @@ data_t  GriddedRecord::getInterpolatedValueUsingRegularGrid (
     int i0, j0, i1, j1;
     bool zero = false;
 
-    if (!isOk() || getDeltaX()==0 || getDeltaY()==0) {
+    if (! findInGrid (lon, lat, &pi, &pj, &zero)) {
         return GRIB_NOTDEF;
     }
-    if (!isYInMap(lat)) {
-        return GRIB_NOTDEF;
-    } 
-    if (!isXInMap(lon)) {
-        if (! entireWorldInLongitude) {
-            lon += 360.0;               // tour du monde à droite ?
-            if (!isXInMap(lon)) {
-                lon -= 2*360.0;              // tour du monde à gauche ?
-                if (!isXInMap(lon)) {
-                    return GRIB_NOTDEF;
-                }
-            }
-        }
-        else {
-            while (lon< 0)
-                lon += 360;
-            if (lon > xmax) {
-                zero = true;
-            }
-        }
-    }
-    else if (lon < xmin) {
-        lon += 360.;
-    }
-
-    lonLat2XY(lon, lat, &pi, &pj);
     i0 = (int) floor(pi);  // point 00
     i1 = zero?0:i0+1;
     

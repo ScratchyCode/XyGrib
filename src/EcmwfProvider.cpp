@@ -76,7 +76,9 @@ QString EcmwfProvider::fileOfRun (const QString& /*model*/, const QDateTime& run
 //---------------------------------------------------------------------------
 QList<int> EcmwfProvider::forecastHours (const GribRequestParams& p) const
 {
-    const QDateTime start = run (p.model, p.cycle);
+    const QDateTime start = runOf (p);
+    if (! p.exactHours.isEmpty ())
+        return p.exactHours;
     const int runEnd = lastForecastHour (p.model, start);
     const int step = (p.interval > 0) ? p.interval : 3;
     // the first and the last hour wanted, counted from the start of the run
@@ -126,6 +128,9 @@ QList<EcmwfProvider::Field> EcmwfProvider::fieldsFor (const GribRequestParams& p
     if (a.contains ("c"))      add ("mucape","sfc");
     // currents at the surface of the sea
     if (a.contains ("current")) { add ("sve", "sfc"); add ("svn", "sfc"); }
+
+    for (const GribRequestParams::LevelField& field : p.levelFields ())
+        add (field.isTemperature ? "t" : "z", "pl", QString::number (field.hPa));
 
     // Isobaric levels: the dialog letters 2..9 mean 200..925 hPa.
     // skew-T ("skewt") forces the full level set, like the other providers.
@@ -178,15 +183,11 @@ bool EcmwfProvider::estimateSize (const GribRequestParams& p,
     size = GribSizeEstimate ();
     for (const Field& f : fieldsFor (p)) {
         size.download      += nbSteps * qint64 (bytesPerPoint (f) * grid.points ());
-        size.memory        += nbSteps * grid.points () * qint64 (sizeof (float));
         size.croppedFile   += nbSteps * qint64 (bytesPerPoint (f) * pointsInArea);
-        size.croppedMemory += nbSteps * pointsInArea * qint64 (sizeof (float));
     }
     size.file = size.download;
-    if (p.cropToArea) {
-        size.file   = size.croppedFile;
-        size.memory = size.croppedMemory;
-    }
+    if (p.cropToArea)
+        size.file = size.croppedFile;
     return true;
 }
 
@@ -207,7 +208,7 @@ QStringList EcmwfProvider::buildIndexUrls (const GribRequestParams& p) const
     if (fieldsFor (p).isEmpty ())
         return urls;
 
-    const QString files = filesOfRun (run (p.model, p.cycle));
+    const QString files = filesOfRun (runOf (p));
     for (int h : forecastHours (p))
         urls << files + QString::number (h) + "h-oper-fc.index";
     return urls;

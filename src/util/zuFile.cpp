@@ -16,7 +16,32 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+// (before any other header: positions of 64 bits on every Unix)
+#ifndef _FILE_OFFSET_BITS
+#define _FILE_OFFSET_BITS 64
+#endif
+
 #include "zuFile.h"
+
+//----------------------------------------------------
+// GRIB files can be longer than the 2 GB of a long of 32 bits.
+//----------------------------------------------------
+static int seekInFile (FILE *f, int64_t offset, int whence)
+{
+#ifdef _WIN32
+    return _fseeki64 (f, offset, whence);
+#else
+    return fseeko (f, (off_t) offset, whence);
+#endif
+}
+static int64_t positionInFile (FILE *f)
+{
+#ifdef _WIN32
+    return _ftelli64 (f);
+#else
+    return ftello (f);
+#endif
+}
 
 //----------------------------------------------------
 int    zu_can_read_file(const char *fname)
@@ -173,33 +198,33 @@ int zu_close(ZUFILE *f)
 
 
 //----------------------------------------------------
-long   zu_tell(ZUFILE *f)
+int64_t zu_tell(ZUFILE *f)
 {
     return f->pos;
 }
 
 //----------------------------------------------------
-long   zu_filesize(ZUFILE *f)
+int64_t zu_filesize(ZUFILE *f)
 {
     return zu_filesize_name (f->fname);
 }
 
 //----------------------------------------------------
-long   zu_filesize_name (const char* filename)
+int64_t zu_filesize_name (const char* filename)
 {
-    long res = 0;
+    int64_t res = 0;
     FILE *ftmp = fopen(filename, "rb");
     if (ftmp)
     {
-        fseek(ftmp, 0, SEEK_END);
-        res = ftell(ftmp);        
+        seekInFile (ftmp, 0, SEEK_END);
+        res = positionInFile (ftmp);        
         fclose(ftmp);
     }
     return res;
 }
 
 //----------------------------------------------------
-int zu_seek(ZUFILE *f, long offset, int whence)
+int zu_seek(ZUFILE *f, int64_t offset, int whence)
 {
     int res = 0;
     int bzerror=BZ_OK;
@@ -209,20 +234,15 @@ int zu_seek(ZUFILE *f, long offset, int whence)
     
     switch(f->type) {         //SEEK_SET, SEEK_CUR
         case ZU_COMPRESS_NONE :
-            res = fseek((FILE*)(f->zfile), offset, whence);
-            f->pos = ftell((FILE*)(f->zfile));
+            res = seekInFile ((FILE*)(f->zfile), offset, whence);
+            f->pos = positionInFile ((FILE*)(f->zfile));
             break;
         case ZU_COMPRESS_GZIP :
-            if (whence == SEEK_SET) {
-                res = gzseek((gzFile)(f->zfile), offset, whence);
-            }
-            else {     // !!! BUG with SEEK_CUR in ZLIB !!!
-                int p1 = gztell((gzFile)(f->zfile));
-                res = gzseek((gzFile)(f->zfile), p1+offset, SEEK_SET);
-            }
-            f->pos = gztell((gzFile)(f->zfile));
-            if (res >= 0)
-                res = 0;
+            // (SEEK_CUR has a bug in ZLIB)
+            if (whence != SEEK_SET)
+                offset += gztell ((gzFile)(f->zfile));
+            res = gzseek ((gzFile)(f->zfile), offset, SEEK_SET) >= 0 ? 0 : -1;
+            f->pos = gztell ((gzFile)(f->zfile));
             break;
         case ZU_COMPRESS_BZIP :
             if (whence==SEEK_SET  &&  offset >= f->pos) {
@@ -251,12 +271,12 @@ int zu_seek(ZUFILE *f, long offset, int whence)
 }
 
 //-----------------------------------------------------------------
-int  zu_bzSeekForward(ZUFILE *f, unsigned long nbytes_)
+int  zu_bzSeekForward(ZUFILE *f, int64_t nbytes_)
 // for internal use
 {
-    unsigned long nbytes = nbytes_;
+    int64_t nbytes = nbytes_;
     char buf[ZU_BUFREADSIZE];
-    unsigned long nbread = 0;
+    int64_t nbread = 0;
     int nb;
     int bzerror=BZ_OK;
     while (bzerror==BZ_OK  &&  nbytes>=ZU_BUFREADSIZE) {

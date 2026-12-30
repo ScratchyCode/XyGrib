@@ -29,12 +29,14 @@ Lecture mise en mémoire d'un fichier GRIB
 #include "RegularGridded.h"
 #include "GribRecord.h"
 #include "Grib2Record.h"
-#include "IconGrid.h"
 #include "LongTaskMessage.h"
 #include "zuFile.h"
 extern "C" {
     #include <grib2.h>
 }
+
+class GribFile;
+class GribHeaderReader;
 
 //===============================================================
 class GribReader : public RegularGridReader, public LongTaskMessage
@@ -44,6 +46,11 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         ~GribReader ();
         
         void  openFile (const QString &fname, int nbrecs);
+
+        // The fields of one GRIB2 message, as they are written in it: nothing is
+        // calculated from the others, a precipitation is the total of its period.
+        static std::vector<std::unique_ptr<GribRecord>> recordsOfMessage (
+                                                    std::vector<unsigned char> message);
         
         virtual FileDataType getReaderFileDataType () 
                     {return DATATYPE_GRIB;};
@@ -98,7 +105,13 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         void   interpolateMissingRecords ();
         void   removeInterpolateRecords ();
 
+        // 0: it is not a GRIB file. (The number is for the compressed ones: 1 for the others)
         int countGribRecords (ZUFILE *f);
+
+        void loadAhead (time_t date, uint32_t moment) override;
+
+        // The file that the maps are read from while they are shown: it tells the problems.
+        const GribFile *getFile () const {return gribFile.get ();}
 
     protected:
         ZUFILE *file{};
@@ -122,8 +135,11 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         bool storeRecordInMap (GribRecord *rec);
         void readGribFileContent (int nbrecs);
         bool readGribRecord(int id);
-        //bool readGrib2Record(int id);
-        bool readGrib2Record(int id, g2int lgrib);
+        void readGrib2Record(g2int lgrib);
+        void storeGrib2Record (std::unique_ptr<GribRecord> record);
+        void readCompressedFile (int nbrecs);
+        void indexFile ();
+        void indexGrib2Message (GribHeaderReader &header, int64_t position, int64_t length);
 
         std::vector<std::shared_ptr<GribRecord>> * getListOfGribRecords (DataCode dtc);
         int	   dewpointDataStatus;
@@ -131,9 +147,12 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         bool   ambiguousHeader;
 
         // DWD ICON native-grid support: CLAT/CLON are captured as they are
-        // read and every template-101 field is resampled onto a regular grid.
-        IconGrid iconGrid;
-        double   maxCells = 0;  // of a grid, so that the whole file fits in memory
+        // read and every template-101 field is resampled onto a regular grid,
+        // that is in the GribFile.
+        std::shared_ptr<GribFile>  gribFile;
+        std::shared_ptr<GribStore> store;       // the maps in memory
+        time_t   dateDrawn = 0;
+        double   maxCells = 0;  // of a grid, so that a compressed file fits in memory
         
         std::map <uint64_t, std::vector<std::shared_ptr<GribRecord>>* >  mapGribRecords;
 

@@ -56,9 +56,14 @@ class ColorScaleWidget : public QDockWidget
         ColorScaleWidget (QWidget *parent=NULL);
                     
         void setColorScale (DataColors *datacolors, const DataCode &dtc);
+        // The map shows something else, with its own legend
+        void setOff (bool off);
         
     private:
         ColorScaleGraph *graph;
+        DataColors *lastColors = nullptr;
+        DataCode lastCode;
+        bool isOff = false;
 };
 
 

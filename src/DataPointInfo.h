@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef GRIBPOINTINFO_H
 #define GRIBPOINTINFO_H
 
+#include <set>
 #include <vector>
 
 #include "GriddedReader.h"
@@ -26,7 +27,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 class DataPointInfo
 {
     public :
-        DataPointInfo (GriddedReader *reader, double x, double y, time_t date);
+        // levels: the pressures (hPa) whose data are needed, all of them if there are none.
+        // The others are not read from the file.
+        DataPointInfo (GriddedReader *reader, double x, double y, time_t date,
+                       const std::set<int> *levels = nullptr);
 
         bool isOk ()     const {return reader!=NULL;}
         

@@ -30,6 +30,8 @@ extern "C" {
 #include <stdlib.h>
 #include <ctype.h>
 
+#include <stdint.h>
+
 #include <zlib.h>
 #undef LP
 #include <bzlib.h>
@@ -47,7 +49,7 @@ typedef struct
     int   type;
     int   ok;
     char  *fname;
-    long  pos;
+    int64_t pos;            // (a long has only 32 bits on Windows)
 
     void *zfile;   // exact file type depends of compress type
 
@@ -62,14 +64,14 @@ int    zu_can_read_file (const char *fname);
 
 int    zu_read (ZUFILE *f, void *buf, long len);
 
-long   zu_tell (ZUFILE *f);
+int64_t zu_tell (ZUFILE *f);
 
-int    zu_seek (ZUFILE *f, long offset, int whence);        // TODO: whence=SEEK_END
+int    zu_seek (ZUFILE *f, int64_t offset, int whence);        // TODO: whence=SEEK_END
 
 void   zu_rewind (ZUFILE *f);
 
-long   zu_filesize (ZUFILE *f);
-long   zu_filesize_name (const char *filename);
+int64_t zu_filesize (ZUFILE *f);
+int64_t zu_filesize_name (const char *filename);
 
 bool zu_isBZIP (const char *fname);
 bool zu_isGZIP (const char *fname);
@@ -78,7 +80,7 @@ bool zu_isGZIP (const char *fname);
 char * zu_fgets (char *s, int size, ZUFILE *file);
 
 // for internal use :
-int zu_bzSeekForward (ZUFILE *f, unsigned long nbytes);
+int zu_bzSeekForward (ZUFILE *f, int64_t nbytes);
 
 #ifdef __cplusplus
 }

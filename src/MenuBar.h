@@ -120,6 +120,7 @@ public:
         QAction *acView_ThetaEColors;
         
     QMenu   *menuSeaState;
+    QMenu   *menuEnsemble;
     QMenu   *menuWavesArrows;
         QAction *acView_WaterTempColors;
         QAction *acView_SigWaveHeight;
@@ -152,6 +153,8 @@ public:
     QAction *acView_ThinWindArrows;
 
     QAction *acView_CurrentArrow;
+    QAction *acEnsemble_Comparison;
+    QAction *acEnsemble_Dispersion;
     QAction *acSea_Route;
     QAction *acSea_Logbook;
     QAction *acSea_Depths;

@@ -77,7 +77,7 @@ class ImageWriter : public QObject
         void saveSettings (ImageWriterDialog &dial, const QString& filename);
         QImage * createImage (
                     time_t date, ImageWriterDialog &dial, 
-                    int Winit, int Hinit);
+                    int Winit, int Hinit, bool asShown = false);
         QString createAnimImageFilename (const QString& prefix, int n);
 };
 

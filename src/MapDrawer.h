@@ -47,6 +47,9 @@ friend class Terrain;	// TODO (or not) getters setters
 
         // Seabed and seamarks, drawn when they are switched on. Not owned.
         void setDepthLayer (class DepthLayer *layer) {depthLayer = layer;}
+        // Its map, when there is one, takes the place of the data in draw_GSHHS (). It is not
+        // for the copies of this object, that draw the data (animations, tables).
+        void setEnsembleLayer (const class EnsembleLayer *layer) {ensembleLayer = layer;}
 
         void draw_GSHHS_and_GriddedData (
                 QPainter &pntGlobal,
@@ -106,6 +109,7 @@ friend class Terrain;	// TODO (or not) getters setters
         
         std::shared_ptr<GshhsReader> gshhsReader;
         class DepthLayer *depthLayer = nullptr;
+        const class EnsembleLayer *ensembleLayer = nullptr;
         
         std::shared_ptr<GisReader> gisReader;
         

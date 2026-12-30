@@ -230,6 +230,13 @@ QStringList NoaaNomadsProvider::atmVarsAndLevels (const GribRequestParams& p)
         }
     }
 
+    // (every variable comes on every level asked: with two of these, two more
+    // fields, that are small after the crop of the server)
+    for (const GribRequestParams::LevelField& field : p.levelFields ()) {
+        out << (field.isTemperature ? "&var_TMP=on" : "&var_HGT=on");
+        levs << QString ("&lev_%1_mb=on").arg (field.hPa);
+    }
+
     out << levs;
     return out;
 }
@@ -268,10 +275,13 @@ QStringList NoaaNomadsProvider::buildUrls (const GribRequestParams& p) const
         return urls;
 
     const QString model = atmosphere ? p.model : p.waveModel;
-    const QDateTime runTime = run (model, p.cycle);
+    const QDateTime runTime = runOf (p);
     const int maxHour = qMin (p.days * 24, lastForecastHour (model, runTime));
     const int step    = (p.interval > 0) ? p.interval : 3;
-    for (int h = 0; h <= maxHour; h += step)
+    QList<int> hours  = p.exactHours;
+    for (int h = 0; h <= maxHour && p.exactHours.isEmpty (); h += step)
+        hours << h;
+    for (int h : hours)
         urls << (atmosphere ? buildStepUrl (p, runTime, h)
                             : buildWaveStepUrl (p, runTime, h));
     return urls;

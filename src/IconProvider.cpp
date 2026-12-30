@@ -154,6 +154,9 @@ QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams&
         if (a.contains ("sun"))     { add ("ASWDIR_S", 0); add ("ASWDIFD_S", 0); }
     }
 
+    for (const GribRequestParams::LevelField& field : p.levelFields ())
+        add (field.isTemperature ? "T" : "FI", field.hPa * 100);
+
     static const struct { const char* code; int pa; } levels[] = {
         { "2", 20000 }, { "3", 30000 }, { "4", 40000 }, { "5", 50000 },
         { "6", 60000 }, { "7", 70000 }, { "8", 85000 }, { "9", 92500 },
@@ -205,8 +208,9 @@ QList<IconProvider::ParamSpec> IconProvider::paramsFor (const GribRequestParams&
 //---------------------------------------------------------------------------
 QList<int> IconProvider::forecastHours (const GribRequestParams& p) const
 {
-    const int maxHour = qMin (p.days * 24,
-                    lastForecastHour (p.model, run (p.model, p.cycle)));
+    if (! p.exactHours.isEmpty ())
+        return p.exactHours;
+    const int maxHour = qMin (p.days * 24, lastForecastHour (p.model, runOf (p)));
     const int step = (p.interval > 0) ? p.interval : 3;
     const int lastHourly = (p.model == "ICON-D2") ? maxHour : 78;
 
@@ -257,7 +261,6 @@ bool IconProvider::estimateSize (const GribRequestParams& p,
                                  GribSizeEstimate& size) const
 {
     size = GribSizeEstimate ();
-    size.adaptsToMemory = true;
     const ModelGrid grid = modelGrid (p.model);
     const qint64 pointsInArea = grid.drawn.pointsIn (p.area ());
     const QList<ParamSpec> params = paramsFor (p);
@@ -265,10 +268,8 @@ bool IconProvider::estimateSize (const GribRequestParams& p,
         for (const ParamSpec& s : params) {
             if (existsAt (p.model, s.name, h)) {
                 size.download += qint64 (bytesPerCell (s.name) * grid.cells);
-                size.memory   += grid.drawn.points () * sizeof (float);
                 // on the regular grid, with about as many bytes for a point
-                size.croppedFile   += qint64 (bytesPerCell (s.name) * pointsInArea);
-                size.croppedMemory += pointsInArea * sizeof (float);
+                size.croppedFile += qint64 (bytesPerCell (s.name) * pointsInArea);
             }
         }
     }
@@ -287,7 +288,7 @@ QStringList IconProvider::buildUrls (const GribRequestParams& p) const
     if (params.isEmpty ())
         return urls;
 
-    const QDateTime runTime = run (p.model, p.cycle);
+    const QDateTime runTime = runOf (p);
     const QString base = filesOfModel (modelDir (p.model));
 
     // The coordinate fields describe the native grid for every step, so one

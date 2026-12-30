@@ -99,6 +99,19 @@ QList<GribRequestParams> GribRequestParams::parts () const
 }
 
 //---------------------------------------------------------------------------
+QList<GribRequestParams::LevelField> GribRequestParams::levelFields () const
+{
+    QList<LevelField> fields;
+    for (const QString& word : atmParams) {
+        bool isNumber = false;
+        const int hPa = QStringView (word).mid (1).toInt (&isNumber);
+        if (isNumber && hPa > 0 && (word.at (0) == 'T' || word.at (0) == 'Z'))
+            fields << LevelField { word.at (0) == 'T', hPa };
+    }
+    return fields;
+}
+
+//---------------------------------------------------------------------------
 QString GribProvider::suggestedFileName (const GribRequestParams& p) const
 {
     const QString model = models ().contains (p.model) ? p.model : p.waveModel;

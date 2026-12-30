@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <vector>
 
 #include "GriddedPlotter.h"
+#include "GribValues.h"
 #include "ForecastFields.h"
 #include "DataQString.h"
 
@@ -503,6 +504,8 @@ void GriddedPlotter::collectCoveredZone (const Projection *proj,
 //--------------------------------------------------------------------------
 static void forAllRows (int rows, const std::function<void (int first, int last)> &draw)
 {
+    // (no map is taken away while the others read it)
+    const GribStore::KeepAll keepAll;
     const int parts = rows < 64 ? 1 : std::clamp (QThread::idealThreadCount (), 1, 8);
     QSemaphore done;
     for (int k = 1; k < parts; k++) {

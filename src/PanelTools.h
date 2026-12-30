@@ -51,6 +51,8 @@ QHBoxLayout *row (std::initializer_list<QWidget *> widgets);
 QFormLayout *formLayout (QWidget *parent);
 QLabel      *wrappedLabel (const QString &text = QString ());
 QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets);
+// The same, over the results of a panel: it is as high as its contents, if there is room.
+QScrollArea *controlsArea (std::initializer_list<QWidget *> widgets);
 
 // Results as a scheme that can be read at a glance: "label  value", in sections with a
 // title. No italics, and nothing said twice.

@@ -106,22 +106,24 @@ ImageWriter::~ImageWriter ()
 
 //-------------------------------------------------
 QImage * ImageWriter::createImage (
-            time_t date, ImageWriterDialog &dial, int Winit, int Hinit)
+            time_t date, ImageWriterDialog &dial, int Winit, int Hinit, bool asShown)
 {
     QPixmap *pixmap = nullptr;
     QImage *image = nullptr;
     int W = dial.getW ();
     int H = dial.getH ();
     
-    bool showDateCursor = dial.getShowDateCursor ();
-    bool showColorScale = dial.getShowColorScale ();
+    // (the dispersion of the models has its own legend, and is not at the time of the file)
+    asShown = asShown && terre->dispersionMap ();
+    bool showDateCursor = dial.getShowDateCursor () && ! asShown;
+    bool showColorScale = dial.getShowColorScale () && ! asShown;
     
     int HDateChooser = showDateCursor ? 16 : 0;
     int WColorScale = showColorScale ? 32 : 0;
     
     if (dial.getResizeAfter() && (W!=Winit || H!=Hinit) )
     {
-        QPixmap *pixmap2 =  terre->createPixmap (date, Winit, Hinit);
+        QPixmap *pixmap2 =  terre->createPixmap (date, Winit, Hinit, asShown);
         if (pixmap2) {
             pixmap = new QPixmap (pixmap2->scaled (
                                     W-WColorScale, H-HDateChooser,
@@ -131,7 +133,7 @@ QImage * ImageWriter::createImage (
         }
     }
     else {
-        pixmap =  terre->createPixmap (date, W-WColorScale, H-HDateChooser);
+        pixmap =  terre->createPixmap (date, W-WColorScale, H-HDateChooser, asShown);
     }
     
     if (pixmap) {
@@ -183,7 +185,7 @@ void ImageWriter::saveImage (time_t date)
 
     if (dial.isAccepted()) 
     {
-        QImage *image = createImage (date, dial, Winit,Hinit);
+        QImage *image = createImage (date, dial, Winit,Hinit, true);
         if (image) 
         {
             if (! image->isNull())

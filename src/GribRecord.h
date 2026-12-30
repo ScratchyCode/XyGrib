@@ -23,9 +23,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 #include <stdint.h>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <vector>
 
 #include "zuFile.h"
+#include "GribValues.h"
 #include "RegularGridded.h"
 
 #define DEBUG_INFO    false
@@ -42,13 +45,27 @@ class GribRecord : public RegularGridRecord
     public:
         GribRecord () = default;
         GribRecord (ZUFILE* file, int id_);
-        GribRecord (const GribRecord &rec, bool copy = true);
+        // The same values: they are in memory once.
+        GribRecord (const GribRecord &rec);
         ~GribRecord ();
 
         void   addAllData(double k);
         void   multiplyAllData(double k);
-        void   substract(const GribRecord &rec, bool positive=true);
+        void   substract(const GribRecord &rec);
         void   average(const GribRecord &rec);
+
+        // Its values, see GribValues: read or calculated when somebody asks for them.
+        const std::shared_ptr<GribValues> &getValues () const   {return values;}
+        void   setValues (std::shared_ptr<GribValues> newValues) {values = std::move (newValues);}
+        // The ones it takes its values from: more than one between two times.
+        std::vector<std::shared_ptr<GribValues>> getSources () const;
+        // The values become f (value of a, value of b) at every point, when they are needed.
+        // The grid is the one of a, b can have another.
+        void   combine (const GribRecord &a, const GribRecord &b,
+                        std::function<double (double, double)> f);
+        // See GribValues::keepAround.
+        void   keepAround (double lon, double lat) const override;
+        bool   isKeptAround (double lon, double lat) const override;
 
         bool  isOk ()  const override {return ok;}
         bool  isDataKnown ()  const {return knownData;}
@@ -122,7 +139,7 @@ class GribRecord : public RegularGridRecord
                                     i = ((i % Ni) + Ni) % Ni;
                                 if (! ok || i < 0 || i >= Ni || j < 0 || j >= Nj)
                                     return GRIB_NOTDEF;
-                                return between ? valueBetween (j*Ni+i) : data.get()[j*Ni+i];
+                                return between ? valueBetween (j*Ni+i) : values->at (j*Ni+i);
                             }
 
         // This record, a copy of the one after, becomes the one at a time between the two:
@@ -144,9 +161,9 @@ class GribRecord : public RegularGridRecord
          
         data_t getValueOnRegularGrid ( int i, int j ) const override;
 
-        void setValue (int i, int j, double v)
-                { if (i>=0 && i<Ni && j>=0 && j<Nj)
-                    data.get()[j*Ni+i] = v; }
+
+        // (for this record, and for the copies made after)
+        void setValue (int i, int j, double v);
 
         // La valeur est-elle définie (grille à trous) ?
         inline bool   hasValue (int i, int j) const;
@@ -167,12 +184,13 @@ class GribRecord : public RegularGridRecord
         struct Between
         {
             enum Kind {NUMBER, ANGLE, WIND_EAST, WIND_NORTH} kind;
-            std::shared_ptr<data_t> before, after, otherBefore, otherAfter;
+            std::shared_ptr<GribValues> before, after, otherBefore, otherAfter;
             double share;
         };
         std::shared_ptr<const Between> between{};
         data_t  valueBetween (int index) const;
         bool    hasGridOf (const GribRecord &rec) const;
+        template <class F> void changeAllData (F change);
         void    geopotentialToHeight ();
         std::shared_ptr<GridType> grid{};
         int    id{0};      // unique identifiant
@@ -189,11 +207,12 @@ class GribRecord : public RegularGridRecord
         //---------------------------------------------
         // SECTION 0: THE INDICATOR SECTION (IS)
         //---------------------------------------------
-        zuint  fileOffset0{0};
-        zuint  seekStart{0}, totalSize{0};
+        int64_t fileOffset0{0};
+        int64_t seekStart{0};
+        zuint  totalSize{0};
         zuchar editionNumber{0};
         // SECTION 1: THE PRODUCT DEFINITION SECTION (PDS)
-        zuint  fileOffset1{0};
+        int64_t fileOffset1{0};
         zuint  sectionSize1{0};
         zuchar tableVersion{0};
         zuchar data1[28] {};
@@ -214,7 +233,7 @@ class GribRecord : public RegularGridRecord
         time_t curDate{0};   // Current date
         double  decimalFactorD{1};
         // SECTION 2: THE GRID DESCRIPTION SECTION (GDS)
-        zuint  fileOffset2{0};
+        int64_t fileOffset2{0};
         zuint  sectionSize2{0};
         zuchar NV{0}, PV{0};
         zuchar gridType{0};
@@ -228,11 +247,11 @@ class GribRecord : public RegularGridRecord
         bool  isScanJpositive{false};
         bool  isAdjacentI{false};
         // SECTION 3: BIT MAP SECTION (BMS)
-        zuint  fileOffset3{0};
+        int64_t fileOffset3{0};
         zuint  sectionSize3{0};
         zuchar *BMSbits{};
         // SECTION 4: BINARY DATA SECTION (BDS)
-        zuint  fileOffset4{0};
+        int64_t fileOffset4{0};
         zuint  sectionSize4{0};
         zuchar unusedBitsEndBDS{0};
         bool  isGridData{false};          // not spherical harmonics
@@ -243,7 +262,7 @@ class GribRecord : public RegularGridRecord
         double scaleFactorEpow2{1};
         double refValue{0};
         zuint  nbBitsInPack{0};
-        std::shared_ptr<data_t> data;
+        std::shared_ptr<GribValues> values;
         // SECTION 5: END SECTION (ES)
 
         //---------------------------------------------
@@ -303,7 +322,7 @@ inline bool   GribRecord::hasValue (int i, int j) const
         return false;
     }
     if (boolBMStab == nullptr) {
-        return data.get()[j*Ni+i] != GRIB_NOTDEF;
+        return values->at (j*Ni+i) != GRIB_NOTDEF;
     }
     return boolBMStab [j*Ni+i];
 }

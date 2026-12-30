@@ -26,7 +26,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QtMath>
 
 #include "MapDrawer.h"
+#include "MapsLoading.h"
 #include "DepthLayer.h"
+#include "EnsembleLayer.h"
 #include "LonLatGrid.h"
 #include "MapStyle.h"
 #include "Font.h"
@@ -358,8 +360,11 @@ void MapDrawer::draw_GSHHS (
         //===================================================
         QPainter pnt (imgAll);
         pnt.setRenderHint (QPainter::Antialiasing, true);
+        const DispersionMap *dispersion = ensembleLayer ? ensembleLayer->map () : nullptr;
+        if (dispersion != nullptr)
+            dispersion->draw (pnt, proj);
         if (depthLayer != nullptr)
-            depthLayer->draw (pnt, proj, false);
+            depthLayer->draw (pnt, proj, dispersion != nullptr);
         draw_Map_Foreground (pnt, proj);
     }
     // Recopie l'image complète
@@ -379,6 +384,7 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 {
     if (mustRedraw  ||  !isEarthMapValid)
     {
+        const MapsLoading::Drawing drawing (plotter);
         //===================================================
         // Dessin du fond de carte
         //===================================================

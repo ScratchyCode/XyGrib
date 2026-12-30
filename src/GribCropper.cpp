@@ -131,6 +131,7 @@ bool findMessage (QFile& file, qint64& pos, qint64& length)
 GribCropper::GribCropper (const GeoArea& area)
 {
     this->area = area;
+    nativeGrid.setArea (area);
 }
 
 //-------------------------------------------------------------------------------

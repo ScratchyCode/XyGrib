@@ -74,6 +74,17 @@ class GriddedRecord : public DataRecordAbstract
                                 double px, double py,
                                 bool interpolateValues) const;
                         
+        /** Position of a point in the grid, in cells. False: outside.
+        *   isBeyondLast: after the last column of a grid that goes around the world.
+        */
+        bool   findInGrid (double lon, double lat, double *i, double *j,
+                           bool *isBeyondLast = nullptr) const;
+        /** For those who need this record only near some points: the values around them
+        *   stay in memory, the rest of the map is not needed. See GribValues.
+        */
+        virtual void keepAround (double /*lon*/, double /*lat*/) const {}
+        virtual bool isKeptAround (double /*lon*/, double /*lat*/) const {return true;}
+
         virtual int     getNi () const = 0;
         virtual int     getNj () const = 0;
         virtual double  getDeltaX () const = 0;

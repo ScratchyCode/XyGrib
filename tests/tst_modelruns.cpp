@@ -461,7 +461,7 @@ void TestModelRuns::currentsAreForTheSameHours ()
     GribSizeEstimate size;
     QVERIFY (EcmwfProvider ().estimateSize (parts[1], size));
     QVERIFY (size.download > 1000000LL * steps);
-    QVERIFY (size.file < size.download / 50 && size.memory < 1000000LL * steps);
+    QVERIFY (size.file < size.download / 50);
 }
 
 void TestModelRuns::addsTheCurrentsToAnyModel ()

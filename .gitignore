@@ -13,3 +13,4 @@ data/config
 .DS_Store
 *.autosave
 Thumbs.db
+__pycache__

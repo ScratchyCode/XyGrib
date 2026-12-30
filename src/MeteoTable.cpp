@@ -39,6 +39,8 @@ QWidget *MeteoTableDialog::createDataTable ()
     meteoTableWidget = new MeteoTableWidget (plotter, lon,lat, locationName, this);
     assert (meteoTableWidget);
     meteoTableWidget->setObjectName("mtw");
+    if (! meteoTableWidget->isComplete ())
+        return nullptr;
 
     //-------------------------------------
     // scrollarea containing data area
@@ -136,6 +138,8 @@ MeteoTableDialog::MeteoTableDialog (
     // Data table
     //======================================================================
     dataTable = createDataTable ();
+    if (! dataTable)            // stopped by the user
+        return;
     
     //======================================================================
     
@@ -225,7 +229,10 @@ void MeteoTableDialog::slotOptionsChanged()
     int index = mainLayout->indexOf (dataTable);
     mainLayout->removeWidget (dataTable);
     dataTable = createDataTable ();
-    mainLayout->insertWidget (index, dataTable);
+    if (dataTable)
+        mainLayout->insertWidget (index, dataTable);
+    else
+        reject ();
 }
 
 //-----------------------------------------

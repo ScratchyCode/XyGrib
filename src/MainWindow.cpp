@@ -49,15 +49,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "AngleConverterDialog.h"
 #include "DialogDownloadMaps.h"
 #include "DepthLayer.h"
+#include "DispersionPanel.h"
+#include "EnsemblePanel.h"
 #include "LogbookPanel.h"
 #include "RoutePanel.h"
 #include "RouteWeather.h"
+#include "MapsLoading.h"
 #include "DataQString.h"
 //#include "CurveDrawer.h"
 
 //-------------------------------------------------
 // Of the places of the panels saved in the settings: see the constructor.
-static const int WINDOW_STATE_VERSION = 2;
+static const int WINDOW_STATE_VERSION = 3;
 
 // Settings of the isolines on the pressure levels, like showIsotherms_925hpa.
 static QString levelSetting (const char *name, int index)
@@ -455,6 +458,14 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
             this,  SLOT(slotMouseClicked(QMouseEvent *)));
     connect(terre, SIGNAL(mouseMoved(QMouseEvent *)),
             this,  SLOT(slotMouseMoved(QMouseEvent *)));
+    // The box under the mouse, when the maps it lacked have been read: some together
+    timerBoard.setSingleShot (true);
+    timerBoard.setInterval (100);
+    connect (gribStore.get (), &GribStore::signalLoaded, &timerBoard, [this] {
+        if (! timerBoard.isActive ())
+            timerBoard.start ();
+    });
+    connect (&timerBoard, &QTimer::timeout, this, &MainWindow::updateBoardPanel);
     connect(terre, SIGNAL(mouseLeave(QEvent *)),
             this,  SLOT(slotMouseLeaveTerre(QEvent *)));
     //-----------------------------------------------------------
@@ -473,10 +484,9 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect (routePanel->toggleViewAction (), &QAction::toggled,
              mb->acSea_Route, &QAction::setChecked);
     connect (routePanel, &RoutePanel::routeChanged, terre, &Terrain::updateOverlay);
-    // (the next click on the map is for one panel only)
     connect (routePanel, &RoutePanel::pickingPoint, terre, [this] (bool on) {
         if (on)
-            logbookPanel->stopPicking ();
+            stopPickingBut (routePanel);
         terre->setPickingPoint (on); });
     connect (terre, &Terrain::pointPicked, routePanel, &RoutePanel::pointPicked);
     connect (terre, &Terrain::meteoDataClosing, routePanel, [this] {
@@ -490,21 +500,69 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect (mb->acSea_Logbook, &QAction::triggered, logbookPanel, &QWidget::setVisible);
     connect (logbookPanel->toggleViewAction (), &QAction::toggled,
              mb->acSea_Logbook, &QAction::setChecked);
-    // (they are one over the other: the one asked for comes to the front)
-    for (QAction *action : {mb->acSea_Route, mb->acSea_Logbook})
-        connect (action, &QAction::triggered, this, [this, action] (bool on) {
-            if (on)
-                (action == menuBar->acSea_Route ? static_cast<QDockWidget *> (routePanel)
-                                                : logbookPanel)->raise (); });
     connect (logbookPanel, &LogbookPanel::logbookChanged, terre, &Terrain::updateOverlay);
     connect (logbookPanel, &LogbookPanel::pickingPoint, terre, [this] (bool on) {
         if (on)
-            routePanel->stopPicking ();
+            stopPickingBut (logbookPanel);
         terre->setPickingPoint (on); });
     connect (terre, &Terrain::pointPicked, logbookPanel, &LogbookPanel::pointPicked);
     connect (logbookPanel, &LogbookPanel::routeAsked, routePanel, [this] {
         routePanel->show ();
         routePanel->raise (); });
+    //-----------------------------------------------------------
+    // Comparison of models
+    //-----------------------------------------------------------
+    terre->setEnsembleLayer (&ensembleLayer);
+    connect (mb->acEnsemble_Comparison, &QAction::triggered, ensemblePanel, &QWidget::setVisible);
+    connect (ensemblePanel->toggleViewAction (), &QAction::toggled,
+             mb->acEnsemble_Comparison, &QAction::setChecked);
+    connect (ensemblePanel, &EnsemblePanel::pickingPoint, terre, [this] (bool on) {
+        if (on)
+            stopPickingBut (ensemblePanel);
+        terre->setPickingPoint (on); });
+    connect (terre, &Terrain::pointPicked, ensemblePanel, &EnsemblePanel::pointPicked);
+    connect (ensemblePanel, &EnsemblePanel::pointChanged, terre, [this] {
+        ensembleLayer.setPoint (ensemblePanel->markedPoint ());
+        terre->updateOverlay (); });
+    //-----------------------------------------------------------
+    // Dispersion of the models
+    //-----------------------------------------------------------
+    connect (mb->acEnsemble_Dispersion, &QAction::triggered, dispersionPanel, &QWidget::setVisible);
+    connect (dispersionPanel->toggleViewAction (), &QAction::toggled,
+             mb->acEnsemble_Dispersion, &QAction::setChecked);
+    connect (dispersionPanel, &DispersionPanel::mapChanged, terre, [this] {
+        if (! ensembleLayer.map () && ! dispersionPanel->map ())
+            return;
+        ensembleLayer.setMap (dispersionPanel->map ());
+        colorScaleWidget->setOff (ensembleLayer.map ());
+        terre->slotMustRedraw (); });
+    connect (dispersionPanel, &DispersionPanel::areaOfTheMapAsked, terre, [this] {
+        dispersionPanel->setArea ({ proj->getXmin (), proj->getYmin (),
+                                    proj->getXmax (), proj->getYmax () }); });
+    connect (dispersionPanel, &DispersionPanel::selectedAreaAsked, terre, [this] {
+        double x0, y0, x1, y1;
+        if (terre->getSelectedRectangle (&x0, &y0, &x1, &y1))
+            dispersionPanel->setArea ({ x0, std::min (y0, y1), x1, std::max (y0, y1) });
+        else
+            QMessageBox::information (this, tr ("Dispersion matrix"),
+                    tr ("Select a rectangle on the map first, with the left button of the mouse.")); });
+    // From a point of its map to the lines of the models there
+    connect (terre, &Terrain::placeClicked, ensemblePanel, [this] (double lon, double lat) {
+        if (! ensembleLayer.map () || ! ensembleLayer.map ()->contains (std::remainder (lon, 360), lat))
+            return;
+        ensemblePanel->showPoint (lon, lat);
+        ensemblePanel->showTime (dispersionPanel->time ());
+        ensemblePanel->show ();
+        ensemblePanel->raise (); });
+    // The panels are one over the other: the one asked for comes to the front
+    const std::vector<std::pair<QAction *, QDockWidget *>> panels {
+        { mb->acSea_Route, routePanel }, { mb->acSea_Logbook, logbookPanel },
+        { mb->acEnsemble_Comparison, ensemblePanel },
+        { mb->acEnsemble_Dispersion, dispersionPanel } };
+    for (const auto &[action, panel] : panels)
+        connect (action, &QAction::triggered, panel, [panel = panel] (bool on) {
+            if (on)
+                panel->raise (); });
     //-----------------------------------------------------------
     // Seabed
     //-----------------------------------------------------------
@@ -612,6 +670,15 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     this->addDockWidget (Qt::RightDockWidgetArea, logbookPanel);
     this->tabifyDockWidget (routePanel, logbookPanel);
     logbookPanel->hide ();
+    ensembleDownload = new EnsembleDownload (networkManager, this);
+    ensemblePanel = new EnsemblePanel (ensembleDownload, this);
+    this->addDockWidget (Qt::RightDockWidgetArea, ensemblePanel);
+    this->tabifyDockWidget (logbookPanel, ensemblePanel);
+    ensemblePanel->hide ();
+    dispersionPanel = new DispersionPanel (ensembleDownload, Dispersion::Climate::ofTheProgram (), this);
+    this->addDockWidget (Qt::RightDockWidgetArea, dispersionPanel);
+    this->tabifyDockWidget (ensemblePanel, dispersionPanel);
+    dispersionPanel->hide ();
 
     const QString tilesDir = QStandardPaths::writableLocation (QStandardPaths::CacheLocation)
                                 + "/tiles";
@@ -655,19 +722,31 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
         move (QGuiApplication::primaryScreen ()->availableGeometry ().center () - rect ().center ());
     const QByteArray state = Util::getSetting("mainWindowState", QByteArray()).toByteArray();
     if (! restoreState (state, WINDOW_STATE_VERSION)) {
-        // saved before there was the logbook, or the route panel too: at the left of
-        // the colours
-        if (! restoreState (state, 1) && restoreState (state)
-                && dockWidgetArea (colorScaleWidget) == Qt::RightDockWidgetArea
-                && ! colorScaleWidget->isFloating ())
-            splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
+        // saved before there were the panels of the menu Ensemble, or the logbook, or the
+        // route panel too: at the left of the colours
+        const bool hasLogbook = restoreState (state, 2);
+        if (! hasLogbook) {
+            if (! restoreState (state, 1) && restoreState (state)
+                    && dockWidgetArea (colorScaleWidget) == Qt::RightDockWidgetArea
+                    && ! colorScaleWidget->isFloating ())
+                splitDockWidget (routePanel, colorScaleWidget, Qt::Horizontal);
+            if (! routePanel->isFloating ())
+                tabifyDockWidget (routePanel, logbookPanel);
+            logbookPanel->hide ();
+        }
         if (! routePanel->isFloating ())
-            tabifyDockWidget (routePanel, logbookPanel);
-        logbookPanel->hide ();
+            for (QDockWidget *panel : { static_cast<QDockWidget *> (ensemblePanel),
+                                        static_cast<QDockWidget *> (dispersionPanel) })
+                tabifyDockWidget (routePanel, panel);
+        ensemblePanel->hide ();
+        dispersionPanel->hide ();
     }
 }
 //-----------------------------------------------
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+    ensembleDownload->stopAll ();   // before the network goes, with the answers it waits for
+}
 //-----------------------------------------------
 // Here, not in the destructor: when the program ends nothing deletes the window.
 //-----------------------------------------------
@@ -805,10 +884,22 @@ void MainWindow::slotMap_Projection(QAction *act)
     terre->setProjection(proj);
 }
 //-------------------------------------------------
+void MainWindow::stopPickingBut (const QWidget *panel)
+{
+    if (panel != routePanel)
+        routePanel->stopPicking ();
+    if (panel != logbookPanel)
+        logbookPanel->stopPicking ();
+    if (panel != ensemblePanel)
+        ensemblePanel->stopPicking ();
+}
+//-------------------------------------------------
 void MainWindow::slotTimeZoneChanged()
 {
     routePanel->updateTimeZone ();
     logbookPanel->updateTimeZone ();
+    ensemblePanel->updateTimeZone ();
+    dispersionPanel->updateTimeZone ();
     if (terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk())
     {
         menuBar->updateListeDates(
@@ -1111,6 +1202,10 @@ void MainWindow::slotDownloadMaps ()
 
 void MainWindow::openMeteoDataFile (const QString& fileName)
 {
+    if (MapsLoading::isLoadingPlace ()) {       // a download can end at any moment
+        QTimer::singleShot (300, this, [this, fileName] {openMeteoDataFile (fileName);});
+        return;
+    }
     QCursor oldcursor = cursor();
     setCursor(Qt::WaitCursor);
     FileDataType meteoFileType = DATATYPE_NONE;
@@ -1128,6 +1223,8 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
     GriddedPlotter *plotter = terre->getGriddedPlotter();
     if (plotter!=nullptr && plotter->isReaderOk())
     {
+        if (ensembleLayer.map ())               // who opens a file wants to see it
+            dispersionPanel->showFile ();
         disableMenubarItems();
         setMenubarItems();
         //------------------------------------------------
@@ -1143,8 +1240,13 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
             menuBar->acView_InterpolateMissingRecords->setEnabled (true);
             menuBar->acView_DuplicateMissingWaveRecords->setEnabled (true);
             
-            // Malformed grib file ?
+            // The maps are read from the file while they are shown.
             GriddedReader *reader = plotter->getReader();
+            if (const GribReader *grib = dynamic_cast<const GribReader *> (reader))
+                connect (grib->getFile (), &GribFile::signalProblem,
+                         this, &MainWindow::slotGribFileProblem, Qt::QueuedConnection);
+
+            // Malformed grib file ?
             if (reader->hasAmbiguousHeader()) {
                 QMessageBox::warning (this,
                 tr("Warning"),
@@ -1191,6 +1293,20 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
         menuBar->updateListeDates({} , 0);
     }
     setCursor(oldcursor);
+}
+//-------------------------------------------------------
+void MainWindow::slotGribFileProblem (int problem)
+{
+    const QString why =
+          problem == GribFile::MISSING ? tr("The file is not there any more: it has been moved or deleted, "
+                                            "or its disk is not connected.")
+        : problem == GribFile::CHANGED ? tr("The file has changed since it was opened.")
+                                       : tr("Some of its data are damaged and are not shown.");
+    QString text = tr("File :") + " " + gribFileName + "\n\n" + why;
+    if (problem != GribFile::DAMAGED)
+        text += " " + tr("XyGrib reads the maps from the file when it needs them: "
+                         "what is not in memory cannot be shown. Open the file again.");
+    QMessageBox::warning (this, tr("Warning"), text);
 }
 //-------------------------------------------------------
 void MainWindow::slotUseJetStreamColorMap (bool b) 
@@ -2063,7 +2179,12 @@ void MainWindow::showRouteToolTip (QMouseEvent *e)
 {
     if (terre->isDraggingMap () || terre->isDraggingHandle ())
         return;
-    const QString text = routePanel->textUnderMouse (proj, e->position ());
+    QString text = routePanel->textUnderMouse (proj, e->position ());
+    if (text.isEmpty () && ensembleLayer.map ()) {
+        double lon = 0, lat = 0;
+        proj->screen2map (e->position ().toPoint ().x (), e->position ().toPoint ().y (), &lon, &lat);
+        text = ensembleLayer.map ()->textAt (lon, lat);
+    }
     if (! text.isEmpty ())
         QToolTip::showText (e->globalPosition ().toPoint () + QPoint (12, 12), text, terre,
                             QRect (), 60000);
@@ -2081,9 +2202,21 @@ void MainWindow::updateBoardPanel ()
         terre->getLastMousePosition (&x, &y);
         proj->screen2map(x, y, &xx, &yy);
         if (plotter != nullptr) {
-            DataPointInfo  pf (plotter->getReader(),
-                                xx, yy, plotter->getCurrentDate() );
-            boardPanel->showDataPointInfo (pf, plotter->getWindAltitude());
+            // The mouse does not wait for the maps: what is missing comes later.
+            std::vector<GribStore::Values> missing;
+            {
+                const GribStore::OnlyReady ready;
+                std::set<int> levels;
+                if (plotter->getWindAltitude().levelType == LV_ISOBARIC)
+                    levels.insert (plotter->getWindAltitude().levelValue);
+                const DataPointInfo  pf (plotter->getReader(),
+                                    xx, yy, plotter->getCurrentDate(),
+                                    boardPanel->isAltitudeVisible() ? nullptr : &levels );
+                boardPanel->showDataPointInfo (pf, plotter->getWindAltitude());
+                for (const auto &map : ready.missing)
+                    missing.push_back (map.values);
+            }
+            gribStore->load (GribStore::WANTED, missing);
         }
         else {
             boardPanel->showPosition (xx, yy);

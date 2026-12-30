@@ -42,6 +42,8 @@ class NoaaNomadsProvider : public GribProvider
 
         QString name () const override;
         QStringList models () const override;
+        // More than 120 and the address is blocked for a while.
+        int requestsInAMinute () const override {return 100;}
         RunSchedule runSchedule (const QString& model) const override;
         int lastForecastHour (const QString& model,
                               const QDateTime& run) const override;

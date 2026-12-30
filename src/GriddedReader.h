@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <iostream>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 #include <set>
 #include <map>
@@ -41,7 +42,7 @@ class GriddedReader : public DataReaderAbstract
         bool  isOk ()   {return ok;}
 
         //virtual void openFile (const std::string fname) = 0;
-        long  getFileSize ()          {return fileSize;}
+        int64_t getFileSize ()          {return fileSize;}
         QString getFileName ()    {return fileName;}
 
         /// Give the englobing rectangle of all data.
@@ -84,13 +85,17 @@ class GriddedReader : public DataReaderAbstract
         virtual std::set<Altitude> getAllAltitudes (int dataType) const;
         virtual bool hasWaveDataType (int dataType) const;
         
+        /// After a drawing for this date that began at this moment (see GribValues):
+        /// the same maps for the next dates are loaded, somebody could ask for them.
+        virtual void loadAhead (time_t /*date*/, uint32_t /*moment*/) {}
+
         // To signal malformed grib files 
         virtual bool hasAmbiguousHeader () {return false;}
         
     protected:
         bool   ok{false};
         QString fileName;
-        long    fileSize{0};
+        int64_t fileSize{0};
         double xmin{0},xmax{0}, ymin{0},ymax{0};
 
         std::set<time_t>   setAllDates;

@@ -66,6 +66,8 @@ class FakeNetwork : public QNetworkAccessManager
         QStringList headersAsked;
         int statusOfMissing = 404;
         int cuts = 0;       // how many of the next files are incomplete
+        QStringList silent;         // parts of the addresses whose server does not answer
+        bool honoursRanges = false; // only the bytes asked, or else the whole file
 
     protected:
         QNetworkReply * createRequest (Operation operation,
@@ -82,12 +84,21 @@ class FakeNetwork : public QNetworkAccessManager
                 return new FakeReply (request, statusOfMissing, "", this);
             }
             asked << url;
+            for (const QString &part : silent)
+                if (url.contains (part))
+                    return new FakeReply (request, 200, "", this, true);
             for (const auto &file : files)
                 if (url.contains (file.first)) {
                     if (cuts > 0) {
                         cuts --;
                         return new FakeReply (request, 200, file.second.chopped (1000),
                                               this, true);
+                    }
+                    const QList<QByteArray> range = request.rawHeader ("Range").mid (6).split ('-');
+                    if (honoursRanges && range.size () == 2) {
+                        const qint64 begin = range [0].toLongLong ();
+                        return new FakeReply (request, 206, file.second.mid (begin,
+                                                range [1].toLongLong () - begin + 1), this);
                     }
                     return new FakeReply (request, 200, file.second, this);
                 }

@@ -1,5 +1,6 @@
 
 #include "SkewT.h"
+#include "MapsLoading.h"
 
 #include <QRegularExpression>
 
@@ -160,6 +161,21 @@ void SkewT::initFromGriddedReader (GriddedReader *reader, double lon, double lat
     double rh, temp, dewp;
     allAlts <<1000<<975<<950<<925<<900<<875<<850<<825<<800
                 <<775<<750<<725<<700<<650<<600<<550<<500<<400<<300<<250<<200<<150<<100;
+
+    MapsLoading::loadPlace ([&] {
+        const auto read = [&] (int type, int levelType, int level) {
+            const GriddedRecord *record = reader->getRecord (DataCode(type,levelType,level), date);
+            if (record)
+                record->getInterpolatedValue (lon, lat);
+        };
+        for (int alt : allAlts)
+            for (int type : { GRB_TEMP, GRB_HUMID_REL, GRB_WIND_VX, GRB_WIND_VY })
+                read (type, LV_ISOBARIC, alt);
+        for (int type : { GRB_CAPE, GRB_CIN, GRB_PRESSURE })
+            read (type, LV_GND_SURF, 0);
+        for (int type : { GRB_TEMP, GRB_DEWPOINT })
+            read (type, LV_ABOV_GND, 2);
+    }, nullptr);
 
     foreach (int alt, allAlts) {
         GriddedRecord *rect = reader->getRecord (DataCode(GRB_TEMP,LV_ISOBARIC,alt), date);

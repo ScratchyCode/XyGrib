@@ -744,19 +744,11 @@ GribRecord::GribRecord (ZUFILE* file, int id_)
 //-------------------------------------------------------------------------------
 // Constructeur de recopie
 //-------------------------------------------------------------------------------
-GribRecord::GribRecord (const GribRecord &rec, bool copy)
+GribRecord::GribRecord (const GribRecord &rec)
+    : RegularGridRecord ()
 {
     *this = rec;
     setDuplicated (true);
-    if (rec.data != nullptr && copy) {
-        int size = rec.Ni*rec.Nj;
-        auto ptr = new data_t[size];
-        for (int i=0; i<size; i++) {
-            ptr[i] = rec.data.get()[i];
-        }
-        this->data = std::shared_ptr<data_t>(ptr, std::default_delete<data_t[]>());
-    }
-
     // recopie les champs de bits
     if (rec.BMSbits != nullptr) {
         int size = rec.sectionSize3-6;
@@ -772,7 +764,6 @@ GribRecord::GribRecord (const GribRecord &rec, bool copy)
         for (int i=0; i<size; i++)
             this->boolBMStab[i] = rec.boolBMStab[i];
     }
-    checkOrientation ();
 }
 //--------------------------------------------------------------------------
 GribRecord::~GribRecord()
@@ -783,7 +774,7 @@ GribRecord::~GribRecord()
 //------------------------------------------------------------------------------
 void  GribRecord::checkOrientation ()
 {
-    if (!ok || !data || ymin==ymax
+    if (!ok || !values || ymin==ymax
         || Ni<=1 || Nj<=1
     ) {
         ok = false;
@@ -829,14 +820,15 @@ void GribRecord::reverseData (char orientation) // orientation = 'H' or 'V'
     int i, j, i1, j1, i2, j2;
     data_t v;
     bool b;
+    data_t *data = values->fixedData ();
     if (orientation == 'H') 
     {
         for (j=0; j<Nj; j++) {
             for (i1=0,i2=Ni-1;  i1<i2;  i1++,i2--) // Reverse line j
             {
-                v = data.get() [j*Ni+i1];
-                data.get() [j*Ni+i1] = data.get() [j*Ni+i2];
-                data.get() [j*Ni+i2] = v;
+                v = data [j*Ni+i1];
+                data [j*Ni+i1] = data [j*Ni+i2];
+                data [j*Ni+i2] = v;
                 if (boolBMStab) {
                     b = boolBMStab [j*Ni+i1];
                     boolBMStab [j*Ni+i1] = boolBMStab [j*Ni+i2];
@@ -850,9 +842,9 @@ void GribRecord::reverseData (char orientation) // orientation = 'H' or 'V'
         for (i=0; i<Ni; i++) {
             for (j1=0,j2=Nj-1;  j1<j2;  j1++,j2--) // Reverse row i
             {
-                v = data.get() [j1*Ni+i];
-                data.get() [j1*Ni+i] = data.get() [j2*Ni+i];
-                data.get() [j2*Ni+i] = v;
+                v = data [j1*Ni+i];
+                data [j1*Ni+i] = data [j2*Ni+i];
+                data [j2*Ni+i] = v;
                 if (boolBMStab) {
                     b = boolBMStab [j1*Ni+i];
                     boolBMStab [j1*Ni+i] = boolBMStab [j2*Ni+i];
@@ -883,32 +875,53 @@ uint64_t GribRecord::makeKey(int dataType,int levelType,int levelValue)
 }
 
 //-------------------------------------------------------------------------------
+// The values that come from the file on demand change on demand too.
+//-------------------------------------------------------------------------------
 void  GribRecord::addAllData(double val)
 {
-    data_t k = val;
-    for (int j=0; j<Nj; j++) {
-        for (int i=0; i<Ni; i++)
-        {
-            if (hasValue(i,j)) {
-                data.get()[j*Ni+i] += k;
-            }
-        }
-    }
+    const data_t k = val;
+    changeAllData ([k] (data_t v) {return v + k;});
 }
 //-------------------------------------------------------------------------------
 void  GribRecord::multiplyAllData(double val)
 {
-    data_t k = val;
-    for (int j=0; j<Nj; j++) {
-        for (int i=0; i<Ni; i++)
-        {
-            if (hasValue(i,j)) {
-                data.get()[j*Ni+i] *= k;
-            }
-        }
+    const data_t k = val;
+    changeAllData ([k] (data_t v) {return v * k;});
+}
+//-------------------------------------------------------------------------------
+template <class F>
+void  GribRecord::changeAllData (F change)
+{
+    if (! values)               // only the header is known: see Grib2Record
+        return;
+    const int size = Ni*Nj;
+    if (data_t *data = values->fixedData ()) {
+        for (int i=0; i<size; i++)
+            if (boolBMStab ? boolBMStab [i] : data [i] != GRIB_NOTDEF)
+                data [i] = change (data [i]);
+        return;
     }
+    values = values->changedBy ([size, change] (data_t *data) {
+        for (int i=0; i<size; i++)
+            if (data [i] != GRIB_NOTDEF)
+                data [i] = change (data [i]);
+        return true;
+    });
 }
 
+//-------------------------------------------------------------------------------
+void GribRecord::setValue (int i, int j, double v)
+{
+    if (i<0 || i>=Ni || j<0 || j>=Nj)
+        return;
+    if (! values->isFixed ()) {
+        const GribValues::Block own = values->copy ();
+        if (! own)
+            return;
+        values = GribValues::fixed (own, Ni, Nj);
+    }
+    values->fixedData () [j*Ni+i] = v;
+}
 //-------------------------------------------------------------------------------
 void GribRecord::average(const GribRecord &rec)
 {
@@ -922,10 +935,10 @@ void GribRecord::average(const GribRecord &rec)
     // rec  : 0-11
     // compute average 11-12
 
-    if (rec.data == nullptr || !rec.isOk())
+    if (rec.values == nullptr || !rec.isOk())
         return;
 
-    if (data == nullptr || !isOk())
+    if (values == nullptr || !isOk())
         return;
 
     if (Ni != rec.Ni || Nj != rec.Nj)
@@ -940,49 +953,101 @@ void GribRecord::average(const GribRecord &rec)
     if (d2 <= d1)
         return;
 
-    zuint size = Ni *Nj;
+    const int size = Ni *Nj;
     double diff = d2 -d1;
-    for (zuint i=0; i<size; i++) {
-        if (! GribDataIsDef(rec.data.get()[i]))
-           continue;
-        if (! GribDataIsDef(data.get()[i]))
-           continue;
-
-        data.get()[i] = (data.get()[i]*d2 -rec.data.get()[i]*d1)/diff;
-    }
+    const auto change = [=, other = rec.values] (data_t *data) {
+        const GribValues::Block before = other->get ();
+        if (! before)
+            return false;
+        for (int i=0; i<size; i++) {
+            if (GribDataIsDef (before [i]) && GribDataIsDef (data [i]))
+                data [i] = (data [i]*d2 -before [i]*d1)/diff;
+        }
+        return true;
+    };
+    if (values->isFixed ())
+        change (values->fixedData ());
+    else
+        values = values->changedBy (change);
 }
 
 //-------------------------------------------------------------------------------
-void GribRecord::substract(const GribRecord &rec, bool pos)
+void GribRecord::substract(const GribRecord &rec)
 {
     // for now only substract records of same size
-    if (rec.data == nullptr || !rec.isOk())
+    if (rec.values == nullptr || !rec.isOk())
         return;
 
-    if (data == nullptr || !isOk())
+    if (values == nullptr || !isOk())
         return;
 
     if (Ni != rec.Ni || Nj != rec.Nj)
         return;
 
-    zuint size = Ni *Nj;
-    for (zuint i=0; i<size; i++) {
-        if (rec.data.get()[i] == GRIB_NOTDEF)
-           continue;
-        if (! GribDataIsDef(data.get()[i])) {
-            data.get()[i] = -rec.data.get()[i];
-            // XXX BMSbits
-            if (boolBMStab) {
-                boolBMStab [i] = true;
+    const int size = Ni *Nj;
+    // (GRIB1 has a table of the points with a value)
+    const auto change = [size, other = rec.values] (data_t *data, bool *isPresent) {
+        const GribValues::Block before = other->get ();
+        if (! before)
+            return false;
+        for (int i=0; i<size; i++) {
+            if (before [i] == GRIB_NOTDEF)
+                continue;
+            if (! GribDataIsDef(data [i])) {
+                data [i] = -before [i];
+                if (isPresent)
+                    isPresent [i] = true;
             }
+            else
+                data [i] -= before [i];
+            if (data [i] < 0.)
+                data [i] = 0.;
         }
-        else
-            data.get()[i] -= rec.data.get()[i];
-        if (pos && data.get()[i] < 0.) {
-            // clamp data ...
-            data.get()[i] = 0.;
+        return true;
+    };
+    if (values->isFixed ())
+        change (values->fixedData (), boolBMStab);
+    else
+        values = values->changedBy ([change] (data_t *data) {return change (data, nullptr);});
+}
+//-------------------------------------------------------------------------------
+void GribRecord::combine (const GribRecord &a, const GribRecord &b,
+                          std::function<double (double, double)> f)
+{
+    // A record with the grid of b, for its values at other points
+    std::shared_ptr<GribRecord> other;
+    if (! a.hasGridOf (b))
+        other = std::make_shared<GribRecord> (b);
+    const auto make = [=, grid = a.grid, ni = a.Ni, nj = a.Nj,
+                       first = a.values, second = b.values, f = std::move (f)] {
+        const GribValues::Block va = first->get (), vb = second->get ();
+        if (! va || ! vb)
+            return GribValues::Block ();
+        GribRecord there;
+        if (other) {
+            there = *other;
+            there.BMSbits = nullptr;            // (they are of the other one)
+            there.boolBMStab = nullptr;
+            there.values = GribValues::fixed (vb, other->Ni, other->Nj);
         }
-    }
+        const size_t size = size_t (ni) * nj;
+        GribValues::Block result (new data_t [size]);
+        for (size_t k = 0; k < size; k++) {
+            const double x = va [k];
+            double y;
+            if (! other) {
+                y = vb [k];
+            }
+            else {
+                double lon, lat;
+                grid->XY2LonLat (int (k % ni), int (k / ni), lon, lat);
+                y = there.getInterpolatedValue (lon, lat);
+            }
+            result [k] = GribDataIsDef (x) && GribDataIsDef (y) ? f (x, y) : GRIB_NOTDEF;
+        }
+        return result;
+    };
+    values = GribValues::onDemand (make, a.Ni, a.Nj);
 }
 
 //==============================================================
@@ -1245,7 +1310,7 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
         ok = false;
         return ok;
     }
-    data = std::shared_ptr<data_t>(ptr, std::default_delete<data_t[]>());
+    values = GribValues::fixed (GribValues::Block (ptr), Ni, Nj);
 
     zuint  startbit  = 0;
     int  datasize = sectionSize4-11;
@@ -1282,11 +1347,11 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
                 }
                 if (isPresent (i,j)) {
                     x = readPackedBits(buf, startbit, nbBitsInPack);
-                    data.get()[ind] = (refValue + x*scaleFactorEpow2)/decimalFactorD;
+                    ptr[ind] = (refValue + x*scaleFactorEpow2)/decimalFactorD;
                     startbit += nbBitsInPack;
                 }
                 else {
-                    data.get()[ind] = GRIB_NOTDEF;
+                    ptr[ind] = GRIB_NOTDEF;
                 }
             }
         }
@@ -1303,10 +1368,10 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
                 if (isPresent (i,j)) {
                     x = readPackedBits(buf, startbit, nbBitsInPack);
                     startbit += nbBitsInPack;
-                    data.get()[ind] = (refValue + x*scaleFactorEpow2)/decimalFactorD;
+                    ptr[ind] = (refValue + x*scaleFactorEpow2)/decimalFactorD;
                 }
                 else {
-                    data.get()[ind] = GRIB_NOTDEF;
+                    ptr[ind] = GRIB_NOTDEF;
                 }
             }
         }
@@ -1535,7 +1600,7 @@ data_t GribRecord::getValueOnRegularGrid (int i, int j ) const
 //--------------------------------------------------------------------------
 bool GribRecord::hasGridOf (const GribRecord &rec) const
 {
-    return Ni == rec.Ni && Nj == rec.Nj && data && rec.data
+    return Ni == rec.Ni && Nj == rec.Nj && values && rec.values
         && xmin == rec.xmin && xmax == rec.xmax && ymin == rec.ymin && ymax == rec.ymax;
 }
 bool GribRecord::interpolateInTime (const GribRecord &before, const GribRecord &after, double share)
@@ -1546,7 +1611,7 @@ bool GribRecord::interpolateInTime (const GribRecord &before, const GribRecord &
                     GRB_WAV_SWL_DIR, GRB_WAV_PRIM_DIR, GRB_WAV_SCDY_DIR, GRB_WAV_MAX_DIR };
     between = std::make_shared<const Between> (Between {
                     angles.count (dataType) ? Between::ANGLE : Between::NUMBER,
-                    before.data, after.data, nullptr, nullptr, share });
+                    before.values, after.values, nullptr, nullptr, share });
     return true;
 }
 bool GribRecord::interpolateWind (bool isEast, const GribRecord &before, const GribRecord &after,
@@ -1558,14 +1623,49 @@ bool GribRecord::interpolateWind (bool isEast, const GribRecord &before, const G
         return false;
     between = std::make_shared<const Between> (Between {
                     isEast ? Between::WIND_EAST : Between::WIND_NORTH,
-                    before.data, after.data, otherBefore.data, otherAfter.data, share });
+                    before.values, after.values, otherBefore.values, otherAfter.values, share });
+    return true;
+}
+//--------------------------------------------------------------------------
+std::vector<std::shared_ptr<GribValues>> GribRecord::getSources () const
+{
+    std::vector<std::shared_ptr<GribValues>> sources;
+    if (between) {
+        for (const auto &source : { between->before, between->after,
+                                    between->otherBefore, between->otherAfter })
+            if (source)
+                sources.push_back (source);
+    }
+    else if (values)
+        sources.push_back (values);
+    return sources;
+}
+//--------------------------------------------------------------------------
+void GribRecord::keepAround (double lon, double lat) const
+{
+    double i, j;
+    if (findInGrid (lon, lat, &i, &j))
+        for (const auto &source : getSources ())
+            source->keepAround (int (floor (i)), int (floor (j)));
+}
+bool GribRecord::isKeptAround (double lon, double lat) const
+{
+    double x, y;
+    if (! findInGrid (lon, lat, &x, &y))
+        return true;
+    const int i = int (floor (x)), j = int (floor (y));
+    if (! between)
+        return values->isKeptAround (i, j);
+    for (const auto &source : getSources ())
+        if (! source->isKeptAround (i, j))
+            return false;
     return true;
 }
 //--------------------------------------------------------------------------
 data_t GribRecord::valueBetween (int index) const
 {
-    const double a = between->before.get () [index];
-    const double b = between->after.get () [index];
+    const double a = between->before->at (index);
+    const double b = between->after->at (index);
     const double k = between->share;
     if (! GribDataIsDef (a) || ! GribDataIsDef (b))
         return GRIB_NOTDEF;
@@ -1575,8 +1675,8 @@ data_t GribRecord::valueBetween (int index) const
         const double turn = std::remainder (b - a, 360);        // the short way
         return std::fmod (a + k*turn + 360, 360);
     }
-    const double c = between->otherBefore.get () [index];
-    const double d = between->otherAfter.get () [index];
+    const double c = between->otherBefore->at (index);
+    const double d = between->otherAfter->at (index);
     if (! GribDataIsDef (c) || ! GribDataIsDef (d))
         return GRIB_NOTDEF;
     using SailRoute::Flow;

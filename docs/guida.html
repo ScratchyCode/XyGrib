@@ -21,6 +21,7 @@
   <ul class="indice">
     <li><a href="#avvio">Il primo avvio</a></li>
     <li><a href="#previsioni">Scaricare le previsioni</a></li>
+    <li><a href="#confronto">Confrontare i modelli</a></li>
     <li><a href="#rotta">Il routing meteo</a></li>
     <li><a href="#risultato">Leggere il risultato</a></li>
     <li><a href="#terra">Terra e secche</a></li>
@@ -61,12 +62,50 @@
     <tr><td>Onde nei mari europei</td><td>EWAM</td><td>3 giorni</td></tr>
     <tr><td>Onde in oceano</td><td>WW3</td><td>8 giorni</td></tr>
   </table></div>
-  <p>Confronta sempre almeno due modelli. Se dicono cose diverse la previsione è incerta: preparati al più severo dei
-  due. «Disponibilità» mostra quali corse sono pronte e quando arriva la prossima.</p>
+  <p><a href="#confronto">Confronta sempre almeno due modelli</a>. Se dicono cose diverse la previsione è incerta:
+  preparati al più severo. «Disponibilità» mostra quali corse sono pronte e quando arriva la prossima.</p>
   <h3 id="ore">Ogni ora o ogni 3 ore?</h3>
   <p>In mare aperto <strong>bastano i dati ogni 3 ore</strong>, e il file pesa un terzo: il programma calcola il vento tra
   un orario e l'altro. In 3 giorni di navigazione l'arrivo cambia in media di 18 minuti. Ogni ora conviene
   sotto costa e nelle uscite brevi, dove contano brezze e temporali: un colpo di vento più corto di 3 ore può mancare.</p>
+</section>
+
+<section id="confronto">
+  <h2>Confrontare i modelli</h2>
+  <p>Il menu «Ensemble» mostra la concordanza tra ECMWF, GFS e ICON-EU: scarica da solo i dati che servono, della stessa
+  corsa per tutti. Il file che hai aperto non cambia.</p>
+  <p><strong>Modelli concordi possono comunque sbagliare insieme.</strong></p>
+  <h3>In un punto: «Confronto tra modelli»</h3>
+  <ol>
+    <li>Premi «Scegli su mappa» e indica il punto.</li>
+    <li>Scegli che cosa confrontare e per quanti giorni: sotto c'è quanto pesa il download. Per 5 giorni in Europa sono
+    circa 260 MB, meglio in porto.</li>
+    <li>Premi «Genera». I dati restano finché non chiudi il programma.</li>
+  </ol>
+  <p>Ogni grafico ha una linea per modello, e una nera più spessa per la media. Dove le linee si aprono, da quell'ora la
+  previsione è incerta. Con il mouse sul grafico leggi i valori.</p>
+  <p>ICON-EU copre l'Europa e finisce dopo 5 giorni: da lì i modelli sono due, e il grafico lo scrive.</p>
+  <figure>
+    <img loading="lazy" src="immagini/confronto-modelli.jpg" width="1100" height="903" alt="Mappa della dispersione con un punto a est delle Baleari e, nel pannello, le linee dei tre modelli per la pressione e la temperatura a 850 hPa">
+    <figcaption>A est delle Baleari i tre modelli vanno insieme per quattro giorni. Poi GFS prevede una bassa pressione che
+    gli altri non hanno: 1003 hPa contro 1015 e 1018.</figcaption>
+  </figure>
+  <h3 id="dispersione">Su tutta l'Europa: «Matrice di dispersione»</h3>
+  <dl>
+    <dt>Dove: la mappa</dt><dd>Più il blu è scuro, più i modelli sono diversi. 0 vuol dire uguali, 1 diversi come due giorni a
+    caso di questa stagione. Le linee sono la media. Un clic su un punto apre le sue linee.</dd>
+    <dt>Quale: un modello solo</dt><dd>Invece della dispersione, un modello meno la media: rosso dove è più alto, blu
+    dove è più basso. La tabella in fondo dice quale modello si stacca dagli altri.</dd>
+    <dt>Quanto e da quando: il chi²</dt><dd>Un numero solo per tutta l'area, con la stessa scala, e la sua curva nel tempo. Misura la
+    concordanza: non è una probabilità.</dd>
+    <dt>Grigio</dt><dd>Punti esclusi, perché il terreno è troppo alto: più di 1000 m per la pressione, più di 1500 m per la temperatura
+    a 850 hPa.</dd>
+  </dl>
+  <figure>
+    <img loading="lazy" src="immagini/matrice-dispersione.jpg" width="1100" height="903" alt="Mappa della dispersione della pressione, blu scuro tra Baleari e Sardegna, e nel pannello la curva del chi² che cresce dal quarto giorno">
+    <figcaption>La stessa previsione su tutta l'Europa: i modelli si separano tra le Baleari e la Sardegna, e il chi² cresce dal
+    quarto giorno.</figcaption>
+  </figure>
 </section>
 
 <section id="rotta">
@@ -256,8 +295,10 @@
   <dl>
     <dt>Windows dice «PC protetto da Windows»</dt><dd>Il file non ha una firma digitale. Se lo hai scaricato da
     questa pagina, premi «Ulteriori informazioni» e poi «Esegui comunque».</dd>
-    <dt>Il download è lento, o il computer rallenta</dt><dd>Scegli meno dati, meno giorni o un orario ogni 3 ore. Con i file grandi
-    attiva «Dopo il download, ritaglia su quest'area in un nuovo file».</dd>
+    <dt>Il download è lento, o il computer rallenta</dt><dd>Scegli meno dati, meno giorni o un orario ogni 3 ore. Per
+    tenere solo la tua zona c'è «Dopo il download, ritaglia su quest'area in un nuovo file».</dd>
+    <dt>Il file è molto grande</dt><dd>Si apre subito e con tutto il dettaglio, se non è compresso (.gz, .bz2): lascialo dov'è
+    finché è aperto, perché il programma legge ogni mappa quando serve.</dd>
     <dt>Un avviso dice che mancano dei dati</dt><dd>Il server non aveva tutte le ore chieste. Riprova più tardi, o scegli un'altra
     corsa con «Disponibilità».</dd>
     <dt>Un modello chiede una chiave</dt><dd>Arome e Arpege sono di Météo-France (scaricamento non ancora provato con una chiave vera), che dà una chiave gratuita a chi si
@@ -280,11 +321,12 @@
 </main>
 <footer>
   <p>XyGrib è software libero con <a href="https://github.com/ScratchyCode/XyGrib/blob/master/LICENSE">licenza GNU GPL v3</a>,
-  senza alcuna garanzia. Questa versione è curata da ScratchyCode e deriva da
+  senza alcuna garanzia. Questa versione è sviluppata da Pietro Squilla e deriva da
   <a href="https://github.com/tizbac/XyGrib">XyGrib di tizbac</a>, da
   <a href="https://github.com/opengribs/XyGrib">XyGrib di OpenGribs</a> e da zyGrib di Jacques Zaninetti.</p>
   <p>Dati: DWD, ECMWF, NOAA, Météo-France, ItaliaMeteo e Arpae, EMODnet Bathymetry, GEBCO Compilation Group (2026) GEBCO 2026 Grid
   (<a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa">doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa</a>), OpenSeaMap.
+  Variabilità naturale: ERA5 1991-2020, Copernicus Climate Change Service, dalla copia di WeatherBench 2.
   Questi enti non hanno partecipato al programma e non ne rispondono.</p>
 </footer>
 </body>

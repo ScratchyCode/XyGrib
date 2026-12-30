@@ -113,11 +113,26 @@ class PanelArea : public QScrollArea
             setMinimumWidth (widget ()->minimumSizeHint ().width ()
                              + verticalScrollBar ()->sizeHint ().width ());
         }
+        bool isWhole = false;               // see controlsArea ()
+        QSize sizeHint () const override
+        {
+            QSize size = QScrollArea::sizeHint ();
+            if (isWhole && widget ())
+                size.setHeight (widget ()->hasHeightForWidth ()
+                                    ? widget ()->heightForWidth (viewport ()->width ())
+                                    : widget ()->sizeHint ().height ());
+            return size;
+        }
     protected:
         bool eventFilter (QObject *object, QEvent *event) override
         {
-            if (object == widget () && event->type () == QEvent::FontChange)
+            // What is hidden takes its new font only when it is shown
+            if (object == widget () && (event->type () == QEvent::FontChange
+                                        || event->type () == QEvent::Show))
                 QTimer::singleShot (0, this, [this] {showWholeWidth ();});
+            if (isWhole && object == widget () && (event->type () == QEvent::LayoutRequest
+                                                   || event->type () == QEvent::Resize))
+                updateGeometry ();
             return QScrollArea::eventFilter (object, event);
         }
 };
@@ -137,6 +152,13 @@ QScrollArea *scrollArea (std::initializer_list<QWidget *> widgets)
     area->setWidget (contents);
     contents->setAutoFillBackground (false);        // that of the panel
     area->showWholeWidth ();
+    return area;
+}
+QScrollArea *controlsArea (std::initializer_list<QWidget *> widgets)
+{
+    auto *area = static_cast<PanelArea *> (scrollArea (widgets));
+    area->isWhole = true;
+    area->setSizePolicy (QSizePolicy::Preferred, QSizePolicy::Maximum);
     return area;
 }
 

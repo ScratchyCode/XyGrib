@@ -58,6 +58,8 @@ class BoardPanel : public QDockWidget
     public:
         BoardPanel(QWidget *parent);
         
+        // Does it show the data of every pressure level?
+        bool isAltitudeVisible () const {return cellAltitude->isVisible ();}
         void showDataPointInfo (const DataPointInfo &pf, const Altitude &windAlt);
         void showPosition (double x, double y);
         void clearPosition ();
