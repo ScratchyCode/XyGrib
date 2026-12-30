@@ -1,4 +1,4 @@
-# Maintainer: ScratchyCode <ScratchyCode@users.noreply.github.com>
+# Maintainer: Pietro Squilla <ScratchyCode@users.noreply.github.com>
 #
 # Arch Linux package for XyGrib.
 #
@@ -6,7 +6,7 @@
 # checkout instead, drop a matching xygrib-<pkgver>.tar.gz (git archive with
 # prefix xygrib-<pkgver>/) next to this file and run: makepkg -si
 pkgname=xygrib
-pkgver=1.9.1
+pkgver=1.9.2
 pkgrel=1
 pkgdesc="Meteorological GRIB file viewer and forecaster - Qt6 with direct downloads from NOAA, DWD, ECMWF and Météo-France"
 arch=('x86_64')

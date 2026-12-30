@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guida a XyGrib per chi va a vela</title>
-<meta name="description" content="Scaricare le previsioni, scegliere il modello, proiettare la rotta e tarare la stima sulla propria barca.">
+<meta name="description" content="Scaricare le previsioni, scegliere il modello, il routing meteo e tarare la stima sulla propria barca.">
 <meta property="og:title" content="Guida a XyGrib per chi va a vela">
 <meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-tirreno.jpg">
 <link rel="icon" href="immagini/icona.png">
@@ -16,12 +16,12 @@
 <section class="inizio">
   <p class="nome"><a href="./">XyGrib</a></p>
   <h1>Guida per chi va a vela</h1>
-  <p>Dal primo avvio alla rotta proiettata sul vento previsto. Le parole tra virgolette sono quelle
+  <p>Dal primo avvio al routing meteo. Le parole tra virgolette sono quelle
   che leggi nel programma.</p>
   <ul class="indice">
     <li><a href="#avvio">Il primo avvio</a></li>
     <li><a href="#previsioni">Scaricare le previsioni</a></li>
-    <li><a href="#rotta">Proiettare la rotta</a></li>
+    <li><a href="#rotta">Il routing meteo</a></li>
     <li><a href="#risultato">Leggere il risultato</a></li>
     <li><a href="#terra">Terra e secche</a></li>
     <li><a href="#maltempo">Girare attorno al maltempo</a></li>
@@ -70,9 +70,10 @@
 </section>
 
 <section id="rotta">
-  <h2>Proiettare la rotta</h2>
+  <h2>Il routing meteo</h2>
+  <p>XyGrib non cerca il percorso migliore: lo scegli tu, e vedi il meteo lungo la strada.</p>
   <ol>
-    <li>Apri «Mare», «Proiezione rotta». A destra compare il pannello.</li>
+    <li>Apri «Mare», «Routing meteo». A destra compare il pannello.</li>
     <li>In «Dati barca» scrivi la lunghezza e scegli la carena. Per una barca da crociera carica, «Crociera».</li>
     <li>In «Tipo» scegli «Da A a B». «Prua e durata» serve per la navigazione stimata.</li>
     <li>Premi «Scegli su mappa» accanto a «Partenza», clicca la partenza e poi l'arrivo.</li>
@@ -259,7 +260,7 @@
     attiva «Dopo il download, ritaglia su quest'area in un nuovo file».</dd>
     <dt>Un avviso dice che mancano dei dati</dt><dd>Il server non aveva tutte le ore chieste. Riprova più tardi, o scegli un'altra
     corsa con «Disponibilità».</dd>
-    <dt>Un modello chiede una chiave</dt><dd>Arome e Arpege sono di Météo-France, che dà una chiave gratuita a chi si
+    <dt>Un modello chiede una chiave</dt><dd>Arome e Arpege sono di Météo-France (scaricamento non ancora provato con una chiave vera), che dà una chiave gratuita a chi si
     registra. Si scrive in «Chiavi API...» nella finestra di download.</dd>
     <dt>La mappa ha coste approssimative</dt><dd>Mancano le mappe ad alta risoluzione: «Opzioni», «Mappe ad alta
     risoluzione».</dd>

@@ -1,6 +1,6 @@
 /**********************************************************************
 XyGrib: meteorological GRIB file viewer
-Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+Copyright (C) 2026 - Pietro Squilla - https://github.com/ScratchyCode/XyGrib
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -219,8 +219,9 @@ double BoatModel::progress (double twa, double tws, bool *zigzag) const
     double v = speed (twa, tws);
     if (zigzag)
         *zigzag = false;
-    // Equal legs at the best angle on both sides: along the heading they give
-    // v(best).cos(best)/cos(twa).
+    // Legs at the best angle on both sides, as long as it takes to stay on the
+    // heading: along it they give v(best).cos(best)/cos(twa). They are equal only
+    // with the wind right ahead or right astern.
     if (twa < 60 || twa > 120) {
         const double best = twa < 60 ? bestUpwindAngle (tws) : bestDownwindAngle (tws);
         const bool between = twa < 60 ? twa < best : twa > best;
@@ -424,6 +425,7 @@ class Calculation
         double   courseAt (const Position &p, double miles) const;
         Point    look (const Position &p, double time, double course) const;
         void     setSpeeds (Point &p, double heading) const;
+        void     searchHeading (Point &p, double course, double along, double across) const;
         void     follow ();
         Point    at (double value, bool hours) const;
         void     choosePoints ();
@@ -507,6 +509,43 @@ void Calculation::setSpeeds (Point &p, double heading) const
 }
 
 //---------------------------------------------------------------------------
+// The heading that keeps the boat on the line with the best speed, looked for all
+// around: with little wind and a strong current it can be far from the course, where
+// the sails give enough speed to make up for the current. along and across are the
+// current. Without such a heading the point does not change.
+//---------------------------------------------------------------------------
+void Calculation::searchHeading (Point &p, double course, double along, double across) const
+{
+    Point tried = p;
+    // How fast it leaves the line, to the right, with a heading of course + angle
+    const auto leaving = [&] (double angle) {
+        setSpeeds (tried, course + angle);
+        return tried.speed * std::sin (rad (angle)) + across;
+    };
+    const double step = 5;
+    double before = leaving (-180);
+    for (double angle = -180; angle < 180; angle += step) {
+        const double after = leaving (angle + step);
+        if ((before > 0) != (after > 0)) {
+            double a = angle, b = angle + step;
+            for (int i = 0; i < 20; i++) {
+                const double middle = (a + b) / 2;
+                ((leaving (middle) > 0) == (before > 0) ? a : b) = middle;
+            }
+            // (the engine that starts is a jump, not a heading that stays on the line)
+            if (std::fabs (leaving (b)) < 0.01) {
+                const double made = tried.speed * std::cos (rad (b)) + along;
+                if (made > p.speedOverGround) {
+                    p = tried;
+                    p.speedOverGround = made;
+                }
+            }
+        }
+        before = after;
+    }
+}
+
+//---------------------------------------------------------------------------
 // The boat at a place. By heading the current carries it away; to the
 // destination the heading is corrected to stay on the line.
 //---------------------------------------------------------------------------
@@ -539,7 +578,7 @@ Point Calculation::look (const Position &position, double time, double course) c
         const double across = east*std::cos (rad (course)) - north*std::sin (rad (course));
         double correction = 0;
         p.speedOverGround = p.speed + along;
-        if (across != 0) {
+        if (std::fabs (across) > 1e-6) {        // (rounding is not a current)
             // (twice: the speed can depend on the heading)
             for (int i = 0; i < 2; i++) {
                 const double s = p.speed > 0 ? -across / p.speed : 1;
@@ -551,6 +590,9 @@ Point Calculation::look (const Position &position, double time, double course) c
                 setSpeeds (p, course + deg (correction));
                 p.speedOverGround = p.speed * std::cos (correction) + along;
             }
+            if (p.speedOverGround < 0.05 && p.wind.known
+                    && plan.propulsion != Plan::CONSTANT_SPEED)
+                searchHeading (p, course, along, across);
         }
         p.course = course;
     }

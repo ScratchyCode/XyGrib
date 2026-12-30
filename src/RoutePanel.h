@@ -1,6 +1,6 @@
 /**********************************************************************
 XyGrib: meteorological GRIB file viewer
-Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+Copyright (C) 2026 - Pietro Squilla - https://github.com/ScratchyCode/XyGrib
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -47,7 +47,7 @@ class GriddedPlotter;
 namespace PanelTools {class PickButton; class Sheet;}
 
 //---------------------------------------------------------------------------
-// "Route projection", in the menu Sea: the boat, the route, the results. Every
+// "Weather routing", in the menu Sea: the boat, the route, the results. Every
 // change is calculated at once (SailRoute) and drawn on the map (RouteLayer).
 // The wind is that of the file open, whatever its model.
 //---------------------------------------------------------------------------

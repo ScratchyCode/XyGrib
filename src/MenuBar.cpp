@@ -382,7 +382,7 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                                     tr("Current arrows on Grib grid"), "", "");
         // Route and seabed
         menuSeaState->addSeparator();
-        acSea_Route = addActionCheck (menuSeaState, tr("Route projection"), "Ctrl+R",
+        acSea_Route = addActionCheck (menuSeaState, tr("Weather routing"), "Ctrl+R",
                                     tr("Route in time over the forecast wind: waypoints, wind angles, estimated speeds"));
         acSea_Logbook = addActionCheck (menuSeaState, tr("Logbook"), "Ctrl+L",
                                     tr("Fixes noted on board: drift, real current, leeway, what to steer"));

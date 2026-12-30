@@ -936,6 +936,48 @@ void TestSailRoute::currentTooStrong ()
 }
 
 //---------------------------------------------------------------------------
+// With little wind the sails make up for the current only with a heading far from the
+// course: the boat must not be still when such a heading exists.
+//---------------------------------------------------------------------------
+void TestSailRoute::strongCurrentAndLittleWind ()
+{
+    Plan plan = destinationPlan ({5, 40}, {5, 40.1}, 5);
+    plan.path = Plan::RHUMB_LINE;
+    plan.propulsion = Plan::SAIL;
+    const RoughBoat ten (8.5, HULL_FAST);
+    const Route known = compute (plan, ten, wind (10, 4), steady (Flow::blowingFrom (60, 2)));
+    QCOMPARE (known.end, Route::COMPLETE);
+    QVERIFY (close (known.track.front ().speedOverGround, 0.8, 0.1));
+
+    plan.to = {5, 40.001};
+    for (int windFrom = 0; windFrom < 360; windFrom += 30) {
+        for (double strength : {2.0, 4.0, 6.0, 12.0}) {
+            for (int currentFrom = 0; currentFrom < 360; currentFrom += 30) {
+                const Flow blowing = Flow::blowingFrom (windFrom, strength);
+                const Flow current = Flow::blowingFrom (currentFrom, 2);
+                const Route route = compute (plan, boat, steady (blowing), steady (current));
+                const Point &p = route.track.front ();
+                // the best of all the headings that stay on the line
+                const Flow onWater = windOverWater (blowing, current);
+                double best = 0;
+                for (double heading = 0; heading < 360; heading += 0.5) {
+                    const double twa = std::fabs (std::remainder (onWater.from () - heading, 360));
+                    const double speed = boat.progress (twa, onWater.speed ());
+                    const double angle = heading * M_PI/180;
+                    if (std::fabs (speed * std::sin (angle) + current.east) < 0.02)
+                        best = std::max (best, speed * std::cos (angle) + current.north);
+                }
+                if (best > 0.1)
+                    QVERIFY (p.speedOverGround > 0.05);
+                if (p.speedOverGround > 0.05)       // it does stay on the line
+                    QVERIFY (std::fabs (p.speed * std::sin (p.heading * M_PI/180)
+                                        + current.east) < 0.35);
+            }
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
 // A front: the wind turns between two times, and does not drop.
 //---------------------------------------------------------------------------
 void TestSailRoute::windBetweenTwoTimes ()

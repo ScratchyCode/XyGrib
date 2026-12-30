@@ -1,6 +1,6 @@
 /**********************************************************************
 XyGrib: meteorological GRIB file viewer
-Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+Copyright (C) 2026 - Pietro Squilla - https://github.com/ScratchyCode/XyGrib
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -244,7 +244,7 @@ QGroupBox *LogbookPanel::createDestinationBox ()
     sbToLon = new AngleSpinBox (AngleSpinBox::LONGITUDE);
     btPickTo = new PickButton;
     btOfRoute = new QPushButton (tr ("That of the route"));
-    btOfRoute->setToolTip (tr ("The destination written in \"Route projection\", from A to B, or the "
+    btOfRoute->setToolTip (tr ("The destination written in \"Weather routing\", from A to B, or the "
                                   "first of its waypoints that is still ahead of the last fix"));
     form->addRow (row ({btPickTo, btOfRoute}));
     form->addRow (row ({sbToLat, sbToLon}));
@@ -295,7 +295,7 @@ QGroupBox *LogbookPanel::createResultBox ()
     lbResult = wrappedLabel ();
     lbResult->setObjectName ("result");
     lay->addWidget (lbResult);
-    btRoute = new QPushButton (tr ("Route projection from the last fix"));
+    btRoute = new QPushButton (tr ("Weather routing from the last fix"));
     btRoute->setToolTip (tr ("Calculates the route again, with the wind of the forecast, from the "
                              "last fix and its time"));
     lay->addWidget (btRoute);
@@ -877,7 +877,7 @@ void LogbookPanel::addPassage (Sheet &sheet, QStringList &notes, size_t index) c
     if (e.legs > 0) {
         sheet.row (tr ("Efficiency of the boat"), Sheet::bold (number (100*e.share, 0) + " %"));
         notes << tr ("The efficiency is that between beam and broad reach, measured in %1. "
-                     "\"Route projection\" uses %2 %.")
+                     "\"Weather routing\" uses %2 %.")
                     .arg (durationText (e.hours)).arg (routePanel->efficiency ());
     }
 }

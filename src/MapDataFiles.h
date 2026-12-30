@@ -1,5 +1,6 @@
 /**********************************************************************
 XyGrib: meteorological GRIB file viewer
+Copyright (C) 2026 - Pietro Squilla - https://github.com/ScratchyCode/XyGrib
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

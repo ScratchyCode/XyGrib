@@ -458,7 +458,7 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(terre, SIGNAL(mouseLeave(QEvent *)),
             this,  SLOT(slotMouseLeaveTerre(QEvent *)));
     //-----------------------------------------------------------
-    // Route projection
+    // Weather routing
     //-----------------------------------------------------------
     terre->setRouteLayer (routePanel->routeLayer ());
     terre->setHandles (routePanel);
@@ -1634,7 +1634,7 @@ void MainWindow::slotGroupLinesThetaE (QAction *ac)
 //-------------------------------------------------
 void MainWindow::slotHelp_Help()
 {
-    // The manual of the wiki is in English, and older than the route projection.
+    // The manual of the wiki is in English, and older than the weather routing.
     const bool italian = Util::getSetting ("appLanguage", "").toString () == "it";
     QDesktopServices::openUrl (QUrl (italian
             ? "https://scratchycode.github.io/XyGrib/guida.html"
@@ -1650,7 +1650,9 @@ void MainWindow::slotHelp_APropos()
             tr("Version : ")+Version::getVersion()
                     +"      "+Version::getDate()
             +"\n"+ tr("Licence : GNU GPL v3")
+            +"\n\n"+ tr("This version is by %1").arg ("Pietro Squilla")
             +"\n"+ "https://github.com/ScratchyCode/XyGrib"
+            +"\n\n"+ tr("From XyGrib by tizbac and OpenGribs, and zyGrib by Jacques Zaninetti")
         );
 }
 //-------------------------------------------------

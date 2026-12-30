@@ -2,6 +2,15 @@
 
 Rispetto a tizbac/XyGrib b572320. In inglese, e con più dettagli: [CHANGELOG.md](CHANGELOG.md).
 
+Le novità di queste versioni sono di Pietro Squilla, salvo dove è scritto.
+
+## Versione 1.9.2
+- **«Proiezione rotta» ora si chiama «Routing meteo»**. Il percorso lo scegli sempre tu.
+- Con poco vento e corrente forte la barca risultava ferma anche quando poteva avanzare.
+- La mappa non resta nera se si accende OpenGL dal menu (correzione di tizbac).
+- Il nome di chi cura questa versione nel programma, nei file nuovi e nelle pagine.
+- README: una parte per chi fa meteorologia, e quali modelli e traduzioni sono ancora da provare o completare.
+
 ## Versione 1.9.1
 - **Unità da vela già pronte** al primo avvio: vento e corrente in nodi, distanze in miglia nautiche, coordinate in gradi
   e minuti con i decimali, altezze geopotenziali in decametri. Chi ha già scelto le sue le ritrova.

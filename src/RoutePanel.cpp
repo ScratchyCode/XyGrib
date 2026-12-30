@@ -1,6 +1,6 @@
 /**********************************************************************
 XyGrib: meteorological GRIB file viewer
-Copyright (C) 2008-2012 - Jacques Zaninetti - http://www.zygrib.org
+Copyright (C) 2026 - Pietro Squilla - https://github.com/ScratchyCode/XyGrib
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -117,7 +117,7 @@ void connectSwitch (QCheckBox *box, QAction *action)
 
 //===========================================================================
 RoutePanel::RoutePanel (QWidget *parent)
-    : QDockWidget (tr ("Route projection"), parent)
+    : QDockWidget (tr ("Weather routing"), parent)
 {
     setObjectName ("routePanel");
     setAllowedAreas (Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
@@ -1086,6 +1086,9 @@ void RoutePanel::updateSummary ()
         lbSummary->setText (! hasFrom ? tr ("Choose the departure on the map.")
             : mode () == Plan::TO_DESTINATION && ! hasTo ? tr ("Choose the destination on the map.")
             : tr ("Departure and destination are the same place."));
+        if (mode () == Plan::TO_DESTINATION)
+            lbSummary->setText (lbSummary->text () + "<br><br>"
+                + tr ("XyGrib does not look for the best route: you choose it, and see the weather along it."));
         return;
     }
     const bool hasWind = plotter && plotter->isReaderOk ()

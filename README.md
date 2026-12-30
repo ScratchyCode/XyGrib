@@ -3,9 +3,9 @@
 **Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
 preparare la navigazione a vela con un approccio "venimo facenno".
 
-**Versione 1.9.1 del 30 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge la rotta
-proiettata sul vento previsto, le correnti marine, i fondali, l'avviso se la rotta tocca terra, il logbook e la
-guida in italiano.
+**Versione 1.9.2 del 30 dicembre 2026**, curata da **Pietro Squilla** ([novità](MODIFICHE.md)). Rispetto agli altri
+XyGrib aggiunge il routing meteo, le correnti marine, i fondali, l'avviso se la rotta tocca terra, il logbook e la
+guida in italiano. Non navighi? C'è una parte [per chi fa meteorologia](#per-chi-fa-meteorologia).
 
 **[Presentazione](https://scratchycode.github.io/XyGrib/)** ·
 **[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
@@ -41,8 +41,10 @@ Per controllare i file scaricati ci sono le
 ## Cosa fa
 
 - Scarica le previsioni direttamente dai servizi meteo: ICON-EU, ICON-2I per l'Italia, ECMWF, GFS e
-  i modelli delle onde. Arome e Arpege con una chiave gratuita di Météo-France.
-- Proietta la rotta sul vento previsto: orari, andature, velocità, ore di motore o di bonaccia.
+  i modelli delle onde. Arome e Arpege chiedono una chiave gratuita di Météo-France, e non sono ancora stati provati
+  con una chiave vera.
+- **Routing meteo**: la tua rotta sul vento previsto, con orari, andature, velocità, ore di motore o di bonaccia. Il
+  percorso lo scegli tu: il programma non cerca il migliore.
 - Lascia spostare la rotta sulla mappa per girare attorno al maltempo.
 - Avvisa se la rotta tocca terra o passa sulle secche.
 - Tiene conto delle correnti marine e mostra fondali, isobate e segnalamenti.
@@ -50,6 +52,20 @@ Per controllare i file scaricati ci sono le
 - Funziona senza rete con quello che hai già scaricato.
 
 La [guida](https://scratchycode.github.io/XyGrib/guida.html) spiega come si usa, passo per passo.
+
+## Per chi fa meteorologia
+
+La nautica si può ignorare: XyGrib è anche un visualizzatore di modelli. I dati pubblici arrivano dai server dei centri
+meteo, **senza abbonamento e senza intermediari**.
+
+- **Modelli:** ICON globale, ICON-EU, ICON-D2, ICON-2I, ECMWF e GFS. «Disponibilità» dice quali corse sono complete.
+- **In quota:** vento, temperatura, umidità e geopotenziale sui livelli di pressione, theta-e e diagramma SkewT-LogP in
+  ogni punto.
+- **Temporali:** CAPE e CIN; con ICON-2I anche shear, elicità, supercelle e fulmini.
+- **File tuoi:** apre anche i GRIB 1 e 2 scaricati altrove.
+
+I limiti sono quelli dei dati pubblici e del programma: scarica le grandezze più usate e non tutte, ECMWF è a 0,25°, e con un file
+molto grande la griglia si allarga per stare in memoria.
 
 ## Prima di fidarti
 
@@ -69,8 +85,9 @@ Il confronto con una navigazione vera è l'aiuto più utile: c'è un
 
 ## Origine e licenza
 
-Licenza GNU GPL v3, senza alcuna garanzia. Deriva da [XyGrib di tizbac](https://github.com/tizbac/XyGrib),
+Licenza GNU GPL v3, senza alcuna garanzia. Questa versione è curata da Pietro Squilla. Deriva da [XyGrib di tizbac](https://github.com/tizbac/XyGrib),
 da [XyGrib di OpenGribs](https://github.com/opengribs/XyGrib) e da zyGrib 8.0.1 di Jacques Zaninetti.
 
 *In English: a free weather GRIB viewer for sailors, with direct downloads from the weather services,
-sea currents, depths and a route projection over the forecast wind. Available in 14 languages.*
+sea currents, depths and weather routing along the route you choose. By Pietro Squilla. The new parts are in Italian and
+English; the rest is translated, more or less completely, into 12 more languages.*

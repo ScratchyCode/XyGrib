@@ -1415,7 +1415,7 @@ La griglia è di circa 25 km: buona al largo, troppo larga per gli stretti e sot
     </message>
     <message>
         <source>Where they are more than %1 hours apart the projection of the route does not use the wind, and its line is grey.</source>
-        <translation>Dove sono distanti più di %1 ore la proiezione della rotta non usa il vento, e la linea è grigia.</translation>
+        <translation>Dove sono distanti più di %1 ore il routing non usa il vento, e la linea è grigia.</translation>
     </message>
     <message>
         <source>The wind of the file goes from %1 to %2.</source>
@@ -2562,8 +2562,8 @@ Riprovare o interrompere il download?</translation>
         <translation>Risultato</translation>
     </message>
     <message>
-        <source>Route projection from the last fix</source>
-        <translation>Proietta la rotta dall&apos;ultimo punto</translation>
+        <source>Weather routing from the last fix</source>
+        <translation>Routing meteo dall&apos;ultimo punto</translation>
     </message>
     <message>
         <source>Calculates the route again, with the wind of the forecast, from the last fix and its time</source>
@@ -2716,8 +2716,8 @@ Il programma lo tiene in %1</translation>
         <translation>alcune righe non si leggono, e non si può farne una copia</translation>
     </message>
     <message>
-        <source>The destination written in &quot;Route projection&quot;, from A to B, or the first of its waypoints that is still ahead of the last fix</source>
-        <translation>La destinazione scritta in «Proiezione rotta», da A a B, oppure il primo dei suoi waypoint ancora davanti all&apos;ultimo punto nave</translation>
+        <source>The destination written in &quot;Weather routing&quot;, from A to B, or the first of its waypoints that is still ahead of the last fix</source>
+        <translation>La destinazione scritta in «Routing meteo», da A a B, oppure il primo dei suoi waypoint ancora davanti all&apos;ultimo punto nave</translation>
     </message>
     <message>
         <source>To know</source>
@@ -2908,8 +2908,8 @@ Il programma lo tiene in %1</translation>
         <translation>Resa della barca</translation>
     </message>
     <message>
-        <source>The efficiency is that between beam and broad reach, measured in %1. &quot;Route projection&quot; uses %2 %.</source>
-        <translation>La resa è quella tra traverso e lasco, misurata in %1. «Proiezione rotta» usa %2 %.</translation>
+        <source>The efficiency is that between beam and broad reach, measured in %1. &quot;Weather routing&quot; uses %2 %.</source>
+        <translation>La resa è quella tra traverso e lasco, misurata in %1. «Routing meteo» usa %2 %.</translation>
     </message>
 </context>
 <context>
@@ -3110,6 +3110,14 @@ Il programma lo tiene in %1</translation>
     <message>
         <source>XyGrib : GRIB files visualization</source>
         <translation>XyGrib : visualizzazione di file GRIB</translation>
+    </message>
+    <message>
+        <source>This version is by %1</source>
+        <translation>Versione curata da %1</translation>
+    </message>
+    <message>
+        <source>From XyGrib by tizbac and OpenGribs, and zyGrib by Jacques Zaninetti</source>
+        <translation>Deriva da XyGrib di tizbac e di OpenGribs, e da zyGrib di Jacques Zaninetti</translation>
     </message>
     <message>
         <source>Available data :</source>
@@ -4078,8 +4086,8 @@ Il programma lo tiene in %1</translation>
         <translation>Altri dati</translation>
     </message>
     <message>
-        <source>Route projection</source>
-        <translation>Proiezione rotta</translation>
+        <source>Weather routing</source>
+        <translation>Routing meteo</translation>
     </message>
     <message>
         <source>Route in time over the forecast wind: waypoints, wind angles, estimated speeds</source>
@@ -4594,8 +4602,8 @@ Procedere ?</translation>
         <translation>poppa piena, instabile</translation>
     </message>
     <message>
-        <source>Route projection</source>
-        <translation>Proiezione rotta</translation>
+        <source>Weather routing</source>
+        <translation>Routing meteo</translation>
     </message>
     <message>
         <source>Boat data</source>
@@ -4800,6 +4808,10 @@ Procedere ?</translation>
     <message>
         <source>Departure and destination are the same place.</source>
         <translation>Partenza e destinazione sono lo stesso punto.</translation>
+    </message>
+    <message>
+        <source>XyGrib does not look for the best route: you choose it, and see the weather along it.</source>
+        <translation>XyGrib non cerca il percorso migliore: lo scegli tu, e vedi il meteo lungo la strada.</translation>
     </message>
     <message>
         <source>The file has no current for %1 of the route.</source>

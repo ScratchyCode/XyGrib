@@ -708,7 +708,7 @@ void TestLogbook::routeStartsFromTheLastFix ()
     const Fix b = sailed (a, 2, 45, 5, Flow ());
     Panels p ({ a, b });
     connect (p.logbook, &LogbookPanel::routeAsked, p.route, &QWidget::show);
-    buttonWith<QPushButton> (p.logbook, "Route projection from the last fix")->click ();
+    buttonWith<QPushButton> (p.logbook, "Weather routing from the last fix")->click ();
     QTRY_VERIFY (! p.route->currentRoute ().empty ());
     const auto &first = p.route->currentRoute ().track.front ();
     QCOMPARE (first.time, b.time);

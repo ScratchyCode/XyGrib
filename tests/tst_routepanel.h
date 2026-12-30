@@ -7,7 +7,7 @@
 
 class GribPlot;
 
-// The panel "Route projection", what it draws on the map, and the seabed.
+// The panel "Weather routing", what it draws on the map, and the seabed.
 class TestRoutePanel : public QObject
 {
     Q_OBJECT

@@ -2,6 +2,15 @@
 
 In Italian, and shorter: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.9.2, by Pietro Squilla
+- "Route projection" is now "Weather routing" (in Italian "Routing meteo"). The panel says that the route is chosen
+  by the user: the program does not look for the best one.
+- Route: with little wind and a strong current the boat was still even when a heading far from the course made it
+  go on. When the usual correction fails, all the headings are tried.
+- OpenGL switched on from the menu Options no longer leaves the map black (29b6320 of tizbac/XyGrib).
+- The window About tells who is behind this version and where it comes from; copyright of the new files.
+- README: a part for meteorologists; Arome and Arpege were never tried with a real key; which languages have the new parts.
+
 Changes in version 1.9.1
 - The units of a new installation are those of who sails: knots, nautical miles, degrees and decimal minutes,
   geopotential heights in decameters. Who has already chosen keeps the choice.

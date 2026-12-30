@@ -46,6 +46,7 @@ class TestSailRoute : public QObject
         void headingAgainstTheCurrent ();
         void sailsWithTheWindOverTheWater ();
         void currentTooStrong ();
+        void strongCurrentAndLittleWind ();
 
         void windBetweenTwoTimes ();
         void readsTheWindOfTheFile ();

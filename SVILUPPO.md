@@ -93,8 +93,8 @@ No output = connections resolved. (rc=124 is just the timeout killing the GUI.)
   viewer's data model. `GribRecord` maps (center, model, grid) IDs to display names
   (see `DataDefines.h` `DATA_CENTER_MODEL`, `DataQString.cpp`).
 - `src/SailRoute.*`, `src/RouteWeather.*`, `src/RouteLayer.*`, `src/RoutePanel.*` — the
-  route projection; `src/DepthLayer.*`, `src/TileCache.*` — the seabed. See "Route
-  projection" and "Seabed" below.
+  weather routing; `src/DepthLayer.*`, `src/TileCache.*` — the seabed. See "Weather
+  routing" and "Seabed" below.
 - `src/g2clib-1.6.0/` — bundled GRIB2 decoding. `aecunpack.c` and `aecpack.c` add CCSDS
   (template 5.42) via system libaec.
 - `src/util/`, `src/map/`, `src/GUI/` — helpers, map/projection, generated UI dialogs.
@@ -380,7 +380,7 @@ independently, GFS + EWAM fetches NOMADS atmosphere + DWD waves. A part with
 no provider (e.g. ECMWF atmosphere today) aborts the request with a clear
 error naming the missing piece.
 
-## Route projection
+## Weather routing
 
 Five pieces, so that each can change alone:
 
