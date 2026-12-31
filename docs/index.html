@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XyGrib: vento, correnti e rotta sulla stessa mappa</title>
-<meta name="description" content="Programma gratuito e open source per preparare la navigazione a vela: previsioni del vento, correnti marine, fondali e routing meteo.">
+<meta name="description" content="Programma gratuito e open source per la meteorologia e la navigazione a vela: modelli meteo a confronto, dati in quota, correnti marine, fondali e routing meteo.">
 <meta name="author" content="Pietro Squilla">
 <meta property="og:title" content="XyGrib: vento, correnti e rotta sulla stessa mappa">
-<meta property="og:description" content="Programma gratuito e open source per preparare la navigazione a vela.">
+<meta property="og:description" content="Programma gratuito e open source per la meteorologia e la navigazione a vela.">
 <meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-tirreno.jpg">
 <link rel="icon" href="immagini/icona.png">
 <link rel="stylesheet" href="stile.css">
@@ -30,15 +30,15 @@
 <section class="inizio">
   <p class="nome">XyGrib</p>
   <h1>Vento, correnti e rotta sulla stessa mappa</h1>
-  <p>Un programma gratuito per preparare la navigazione a vela. Scarichi le previsioni
-  direttamente dai servizi meteo, disegni la rotta e vedi che vento troverai lungo la strada.</p>
+  <p>Un programma gratuito nato per la meteorologia, che aiuta a preparare la navigazione a vela. Scarichi le previsioni
+  direttamente dai servizi meteo, confronti i modelli, disegni la rotta e vedi che vento troverai lungo la strada.</p>
   <div class="azioni">
     <a class="bottone" href="https://github.com/ScratchyCode/XyGrib/releases/latest/download/XyGrib-Windows.exe">Scarica per Windows</a>
     <a href="#linux">Installa su Ubuntu</a>
     <a href="guida.html">Guida</a>
     <a href="https://github.com/ScratchyCode/XyGrib">Codice sorgente</a>
   </div>
-  <p class="nota"><strong id="versione">Versione 1.9.3 del 30 dicembre 2026</strong>
+  <p class="nota"><strong id="versione">Versione 1.9.4 del 31 dicembre 2026</strong>
   (<a href="https://github.com/ScratchyCode/XyGrib/blob/master/MODIFICHE.md">novità</a>).
   Windows 10 e 11 a 64 bit: un solo file, niente da installare.</p>
   <p class="nota">Rispetto agli altri XyGrib aggiunge il routing meteo, il confronto tra modelli, le correnti marine, i
@@ -54,6 +54,7 @@
 <section>
   <h2>Cosa puoi fare</h2>
   <div class="cose">
+    <div><h3>Per chi fa meteorologia</h3><p>Livelli in quota, SkewT-LogP, CAPE e campi per i temporali, direttamente dai centri meteo e senza abbonamento. Apre anche file GRIB di molti GB. <a href="guida.html#meteorologia">Come si usa</a>.</p></div>
     <div><h3>Routing meteo</h3><p>La tua rotta sul vento previsto, a sola vela, a vela e motore o a velocità costante. Per ogni punto: orario, vento, andatura e velocità stimata con la lunghezza, la carena e la resa della tua barca.</p></div>
     <div><h3>Girare attorno al maltempo</h3><p>Trascini la rotta sulla mappa e vedi il meteo di quando ci arrivi, con le miglia, le ore, il vento e l'onda a confronto con la rotta diretta.</p></div>
     <div><h3>Scegliere tra molti modelli</h3><p>ICON-EU, ICON-2I per l'Italia, ECMWF, GFS, Arome e Arpege (con una chiave gratuita, ancora da provare) e i modelli delle onde. Vedi prima quali corse sono pronte.</p></div>
@@ -62,7 +63,6 @@
     <div><h3>Vedere i fondali</h3><p>Profondità, isobate dai 5 metri in giù e segnalamenti, da accendere sopra o sotto il meteo. Se la rotta passa sulle secche, un avviso.</p></div>
     <div><h3>Tenere il logbook</h3><p>Salvi i punti nave e leggi lo spostamento reale, confrontato con la corrente prevista, e la prora da tenere per arrivare.</p></div>
     <div><h3>Navigare senza rete</h3><p>Quello che hai scaricato in porto resta sul computer e si consulta al largo. Con poca rete c'è un file leggero, meno di 1 MB per una settimana.</p></div>
-    <div><h3>Fare solo meteorologia</h3><p>Livelli in quota, SkewT-LogP, CAPE e campi per i temporali, direttamente dai centri meteo e senza abbonamento. <a href="https://github.com/ScratchyCode/XyGrib#per-chi-fa-meteorologia">Per chi non naviga</a>.</p></div>
   </div>
   <figure>
     <img loading="lazy" src="immagini/rotta-atlantico.jpg" width="1100" height="903" alt="Rotta da Gran Canaria a Santa Lucia, nelle Antille, con le piogge di un fronte e la sua bassa pressione a ovest">

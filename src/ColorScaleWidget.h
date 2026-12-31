@@ -39,7 +39,7 @@ class ColorScaleGraph : public QWidget
         void setColorScale (DataColors *datacolors, const DataCode &dtc);
 
     private:
-        void  paintEvent (QPaintEvent *);
+        void  paintEvent (QPaintEvent *) override;
         QString formatValue (double v);
 
         ColorScale *sc;

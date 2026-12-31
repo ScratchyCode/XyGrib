@@ -155,7 +155,6 @@ class Sounding
         QList <SoundingPointWind> allSoundsWind;
             
         bool   levelsAreValid;
-        ConvBase clvl_base{LV1000};
         
         TPoint LCL, CCL, LFC, EL;
         

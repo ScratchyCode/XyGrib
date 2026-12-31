@@ -31,7 +31,8 @@ Projection::Projection (int w, int h, double cx, double cy, double scale)
     init(w, h, cx, cy, scale);
 }
 //---------------------------------------------------------------------------
-Projection::Projection (const Projection &model) 
+Projection::Projection (const Projection &model)
+    : QObject ()
 {
     init(model.getW(),model.getH(),model.getCX(),model.getCY(), model.getScale());
 }
@@ -233,6 +234,14 @@ void Projection::resizeFromTopLeft (int w, int h)
 }
 
 //-------------------------------------------------------------------------------
+int Projection::toPixel (double v)
+{
+    const double farAway = 1 << 29;
+    if (std::isnan (v))
+        return int (-farAway);
+    return (int) std::floor (qBound (-farAway, v, farAway) + 0.5);
+}
+//---------------------------------------------------------------------------
 bool Projection::map2screen_glob (double lon, double lat, int *pi, int *pj) const
 {
     if (isPointVisible(lon, lat)) {
@@ -277,8 +286,8 @@ Projection_ZYGRIB::Projection_ZYGRIB (const Projection_ZYGRIB &model)
 void Projection_ZYGRIB::map2screen (double x, double y, int *i, int *j) const
 {
     double scaley = scale*dscale;
-    *i =  W/2 + (int) (scale * (x-CX) + 0.5);
-    *j =  H/2 - (int) (scaley * (y-CY) + 0.5);
+    *i =  W/2 + toPixel (scale * (x-CX));
+    *j =  H/2 - toPixel (scaley * (y-CY));
 //printf("Projection_ZYGRIB::map2screen: x= %g   %d\n", x, *i);
 }
 

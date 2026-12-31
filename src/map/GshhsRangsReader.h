@@ -53,8 +53,8 @@ class GshhsRangsPolygon
             }
    
         std::vector <GshhsRangsPoint *> lsPoints;
-        int interior;
-        int dataType;
+        int interior{};
+        int dataType{};
 /*            Interior =  0 inside is ocean
                         1 inside is land
                         2 inside is lake on land

@@ -38,8 +38,9 @@ g2int simunpack(unsigned char *cpack,g2int *idrstmpl,g2int ndpts,g2float *fld)
 //$$$//
 {
 
-      g2int  *ifld;
-      g2int  j,nbits,itype;
+      enum { STEP = 1024 };
+      g2int  ifld[STEP];
+      g2int  j,n,first,nbits;
       g2float ref,bscale,dscale;
 
       
@@ -47,22 +48,19 @@ g2int simunpack(unsigned char *cpack,g2int *idrstmpl,g2int ndpts,g2float *fld)
       bscale = int_power(2.0,idrstmpl[1]);
       dscale = int_power(10.0,-idrstmpl[2]);
       nbits = idrstmpl[3];
-      itype = idrstmpl[4];
 
-      ifld=(g2int *)calloc(ndpts,sizeof(g2int));
-      if ( ifld == 0 ) {
-         fprintf(stderr,"Could not allocate space in simunpack.\n  Data field NOT upacked.\n");
-         return(1);
-      }
-      
 //
 //  if nbits equals 0, we have a constant field where the reference value
 //  is the data value at each gridpoint
 //
       if (nbits != 0) {
-         gbits(cpack,ifld,0,nbits,0,ndpts);
-         for (j=0;j<ndpts;j++) {
-           fld[j]=(((g2float)ifld[j]*bscale)+ref)*dscale;
+         // (a few values at a time: they take twice the memory of the field)
+         for (first=0;first<ndpts;first+=STEP) {
+           n = ndpts-first < STEP ? ndpts-first : STEP;
+           gbits(cpack,ifld,first*nbits,nbits,0,n);
+           for (j=0;j<n;j++) {
+             fld[first+j]=(((g2float)ifld[j]*bscale)+ref)*dscale;
+           }
          }
       }
       else {
@@ -71,6 +69,5 @@ g2int simunpack(unsigned char *cpack,g2int *idrstmpl,g2int ndpts,g2float *fld)
          }
       }
 
-      free(ifld);
       return(0);
 }

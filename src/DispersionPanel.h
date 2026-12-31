@@ -75,17 +75,17 @@ class DispersionPanel : public QDockWidget
         const Dispersion::Climate &climate;
         LastTask          curves, field;            // the calculations of all the times, of one
         std::vector<QCheckBox *> quantities;
-        QSpinBox         *sbDays;
-        QLabel           *lbArea, *lbDays;
+        QSpinBox         *sbDays{};
+        QLabel           *lbArea{}, *lbDays{};
         EnsembleDownloadBox *box;
 
         QWidget          *results;
-        QComboBox        *cbQuantity, *cbColors;
-        QCheckBox        *cbShow;
-        QSlider          *slTime;
-        QToolButton      *btBefore, *btAfter;
-        QLabel           *lbTime, *lbNumber, *lbModels, *lbNotes;
-        TimeChart        *chart;
+        QComboBox        *cbQuantity{}, *cbColors{};
+        QCheckBox        *cbShow{};
+        QSlider          *slTime{};
+        QToolButton      *btBefore{}, *btAfter{};
+        QLabel           *lbTime{}, *lbNumber{}, *lbModels{}, *lbNotes{};
+        TimeChart        *chart{};
         bool settingValues = false;
 
         // What the results are about

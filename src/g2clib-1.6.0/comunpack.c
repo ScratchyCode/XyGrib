@@ -47,8 +47,9 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
 {
 
       g2int   nbitsd=0,isign;
-      g2int  j,iofst,ival1,ival2,minsd,itemp,l,k,n,non=0;
-      g2int  *ifld,*ifldmiss=0;
+      g2int  j,iofst,ival1=0,ival2=0,minsd=0,itemp,l,k,n,non=0;
+      g2int  *ifld;
+      char   *ifldmiss=0;
       g2int  *gref,*gwidth,*glen;
       g2int  itype,ngroups,nbitsgref,nbitsgwidth,nbitsglen;
       g2int  msng1,msng2;
@@ -80,18 +81,16 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
       // Every group has at least one point, and nothing takes more than 32 bits.
       if (ngroups < 0 || ngroups > ndpts || nbitsgref > 32 || nbitsgwidth > 32
              || nbitsglen > 32 || nbitsd > 32
-             || (idrsnum == 3 && ndpts < idrstmpl[16])) return(1);
+             || (idrsnum == 3 && ndpts < idrstmpl[16])
+             || ngroups*(nbitsgref+nbitsgwidth+nbitsglen) > 8*lensec) return(1);
 
       iofst=0;
-      ifld=(g2int *)calloc(ndpts,sizeof(g2int));
-      //printf("ALLOC ifld: %d %x\n",(int)ndpts,ifld);
       gref=(g2int *)calloc(ngroups,sizeof(g2int));
       //printf("ALLOC gref: %d %x\n",(int)ngroups,gref);
       gwidth=(g2int *)calloc(ngroups,sizeof(g2int));
       //printf("ALLOC gwidth: %d %x\n",(int)ngroups,gwidth);
-      if( ifld == NULL || gref == NULL || gwidth == NULL )
+      if( gref == NULL || gwidth == NULL )
       {
-          free(ifld);
           free(gref);
           free(gwidth);
           return -1;
@@ -190,7 +189,6 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
 //
       glen=(g2int *)calloc(ngroups,sizeof(g2int));
       if (glen == NULL) {
-        free(ifld);
         free(gwidth);
         free(gref);
         return(1);
@@ -224,8 +222,10 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
         totBit += (gwidth[j]*glen[j]);
         totLen += glen[j];
       }
-      if (totLen != ndpts || totBit / 8. > lensec) {
-        free(ifld);
+      ifld=NULL;
+      if (totLen == ndpts && totBit / 8. <= lensec)
+        ifld=(g2int *)calloc(ndpts,sizeof(g2int));
+      if (ifld == NULL) {
         free(gwidth);
         free(glen);
         free(gref);
@@ -253,7 +253,7 @@ int comunpack(unsigned char *cpack,g2int lensec,g2int idrsnum,g2int *idrstmpl,g2
       }
       else if ( idrstmpl[6]==1 || idrstmpl[6]==2 ) {
          // missing values included
-         ifldmiss=(g2int *)malloc(ndpts*sizeof(g2int));
+         ifldmiss=(char *)malloc(ndpts);
          if (ifldmiss == NULL) {
            free(ifld);
            free(gwidth);

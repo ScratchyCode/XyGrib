@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 #include <QObject>
@@ -74,10 +75,11 @@ class GribValues : public std::enable_shared_from_this<GribValues>
         bool  isLost () const       {return lost;}
         double bytes () const       {return double (ni) * nj * sizeof (data_t);}
 
-        // Keeps the values around a point, whatever happens to the others: for those who ask
-        // for a few points of many maps. From any thread. The area grows with the points asked.
-        void  keepAround (int i, int j);
-        void  keepAround (int index)        {keepAround (index % ni, index / ni);}
+        // Keeps the values around a point when the map is forgotten: for those who ask for a
+        // few points of many maps. From any thread. Around: how many points on each side, and
+        // more when the next ones are near, as those of a route.
+        void  keepAround (int i, int j, int margin = 40);
+        void  keepAround (int index)        {keepAround (index % ni, index / ni, 10);}
         bool  isKeptAround (int i, int j) const;        // or the whole map is in memory
 
         // Moments of use, to know the maps that a drawing needed: see GribReader::loadAhead.
@@ -88,13 +90,18 @@ class GribValues : public std::enable_shared_from_this<GribValues>
         friend class GribStore;
         GribValues (Block block, Maker make, int ni, int nj);
         void   forget ();
+        void   forgetWindows ();
+        double bytesOfWindows () const;             // mutex locked
         data_t valueNotReady (int index) const;
 
         struct Window
         {
-            int i0, j0, ni, nj;         // i0+ni can go beyond the last column: it wraps
+            int i0 = 0, j0 = 0;
+            int ni = 0, nj = 0;         // i0+ni can go beyond the last column: it wraps
             std::vector<data_t> values;
         };
+        // Of one window and of one map: 256 kB, the places of the last requests
+        static constexpr int MAX_VALUES = 65536, MAX_WINDOWS = 8;
         // Position in the window, -1: outside.
         static int  placeIn (const Window &window, int i, int j, int columns);
         bool  isKept (int i, int j) const;
@@ -111,12 +118,15 @@ class GribValues : public std::enable_shared_from_this<GribValues>
         bool isStep = false;                        // made for changedBy: its copy is not kept
         mutable std::mutex mutex;                   // for what follows
         Block block;
-        std::unique_ptr<const Window> window;
+        std::vector<Window> windows;                // the last used is the last
+        mutable std::atomic<uint32_t> windowsUsed {0};
 };
 
 //---------------------------------------------------------------------------
 // The maps in memory of the readers of one thread, within a limit: beyond it the ones that
 // nobody has used for the longest time are forgotten. Only that thread forgets them.
+// The values around the places asked (GribValues::keepAround) are within the same limit, and
+// never more than a quarter of it.
 //---------------------------------------------------------------------------
 class GribStore : public QObject
 {
@@ -174,6 +184,8 @@ class GribStore : public QObject
         GribStore ();
         void added (GribValues *values);        // from any thread
         void removed (GribValues *values);
+        void windowsChanged (GribValues *values, double bytesNow);  // from any thread
+        void forgetWindows (const GribValues *except);              // from any thread
         void forgetOldest ();                   // from the thread of the store
         void startTasks ();                     // mutex locked
         void runTasks ();
@@ -186,6 +198,8 @@ class GribStore : public QObject
         mutable std::mutex mutex;               // for what follows
         double bytes = 0;
         std::vector<GribValues *> inMemory;     // the ones that can be forgotten
+        double windowBytes = 0;
+        std::unordered_map<GribValues *, double> withWindows;
         std::vector<std::weak_ptr<GribValues>> queue [2];   // the last is the first to load
         int  running = 0;
         QThreadPool pool;                       // (last: it waits for the tasks)

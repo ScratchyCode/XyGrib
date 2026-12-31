@@ -51,7 +51,7 @@ pdstemplates.c
 pngunpack.c
 rdieee.c
 #reduce.c
-seekgb.c
+#seekgb.c
 #simpack.c
 simunpack.c
 #specpack.c

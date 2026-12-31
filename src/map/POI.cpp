@@ -59,7 +59,6 @@ POI::POI (const QString& seralizedPOI_oldFormat)//
     this->labelTextColor = Qt::black;
     this->labelBgColor = Qt::white;
     this->labelBgColor.setAlpha(200);
-    widgetFocus = nullptr;
 }
 
 //-------------------------------------------------------------------------------
@@ -79,7 +78,6 @@ POI::POI(uint code, const QString &name, double lon, double lat,
     createWidget  (ownerSlotsPOI);
     setDisplayParams (Qt::red, Font::getFont(FONT_POILabel), Qt::black,Qt::white);
     adjustGeometry();
-    widgetFocus = nullptr;
 }
 
 //-------------------------------------------------------------------------------
@@ -90,7 +88,6 @@ POI::POI (uint codeFromOldSettings)
     code = codeFromOldSettings;
     this->parent = nullptr;
     readSettings (codeFromOldSettings, true);
-    widgetFocus = nullptr;
 }
 
 //-------------------------------------------------------------------------------
@@ -106,7 +103,6 @@ POI::POI (uint code,
     setProjection (proj);
     createWidget  (ownerSlotsPOI);
     adjustGeometry();
-    widgetFocus = nullptr;
 }
 //-------------------------------------------------------------------------------
 void POI::setDisplayParams (const QColor& markColor,
@@ -289,41 +285,17 @@ void  POI::paintEvent(QPaintEvent *)
 }
 
 //=========================================================================
-void  POI::enterEvent (QEvent *)
+void  POI::enterEvent (QEnterEvent *)
 {
-//printf("POI::enterEvent\n");
     enterCursor = cursor();
     setCursor (Qt::PointingHandCursor);
-
-    widgetFocus = QApplication::focusWidget();
-    this->setEnabled(true);
-    this->setFocus();
 }
 //-------------------------------------------------------------------------------
 void  POI::leaveEvent (QEvent *)
 {
-//printf("POI::leaveEvent\n");
     setCursor(enterCursor);
-    if (QApplication::allWidgets().contains(widgetFocus)) {
-        widgetFocus->setFocus();
-    }
 }
 
-//=========================================================================
-void  POI::keyPressEvent (QKeyEvent *e)
-{
-//printf("POI::keyPressEvent\n");
-    if (isMovable && e->modifiers()==Qt::ControlModifier) {
-        lastLon = lon;
-        lastLat = lat;
-        setCursor(Qt::SizeAllCursor);
-    }
-}
-//-------------------------------------------------------------------------------
-void  POI::keyReleaseEvent (QKeyEvent *)
-{	
-    setCursor(Qt::PointingHandCursor);
-}
 //=========================================================================
 void POI::mouseMoveEvent (QMouseEvent * e) {
     if (moveInCourse)
@@ -345,6 +317,9 @@ void  POI::mousePressEvent(QMouseEvent *e)
 {
     if (isMovable && e->modifiers()==Qt::ControlModifier) {
         moveInCourse = true;		// Ctrl+Clic : move POI
+        lastLon = lon;
+        lastLat = lat;
+        setCursor (Qt::SizeAllCursor);
         xMouse = e->position().toPoint().x();
         yMouse = e->position().toPoint().y();
     } else if (e->modifiers()==Qt::ShiftModifier) { 
@@ -389,11 +364,13 @@ void  POI::mouseReleaseEvent(QMouseEvent *e)
         // Need to exclude writeSettings for marking POI, TH20110103
         if (e->button()!=Qt::LeftButton || e->modifiers()!=Qt::ShiftModifier) {
             // fin de déplacement du POI
-            if (lon!=lastLon || lat!=lastLat) {
+            if (moveInCourse && (lon!=lastLon || lat!=lastLat)) {
                 this->writeSettings();		// save new position
             }
         }
     }
+    if (moveInCourse)
+        setCursor (Qt::PointingHandCursor);
     moveInCourse = false;
 }
 //-------------------------------------------------------------------------------

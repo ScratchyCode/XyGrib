@@ -176,7 +176,6 @@ void Font::loadAllFonts()
 {
 
     QString dirname = Util::pathFonts()+"liberation-fonts/";
-    int nb = 0;
     QDir dir(dirname);
     if (dir.exists()) {
         dir.setFilter(QDir::Files);
@@ -186,8 +185,7 @@ void Font::loadAllFonts()
         QStringList lst=dir.entryList();
         for (int i=0; i<lst.size(); i++) {
             //printf("file: %s\n", qPrintable(lst.at(i)));
-            if (loadFontFamily(dirname+lst.at(i)))
-                nb++;
+            loadFontFamily(dirname+lst.at(i));
         }
     }
 

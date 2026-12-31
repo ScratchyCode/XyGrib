@@ -87,8 +87,13 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          # With a language already chosen the main window opens, and not the question.
-          Start-Process -FilePath .\XyGrib-Windows.exe -ArgumentList "-Ini:appLanguage=it"
+          # With a language already chosen the main window opens, and not the question. The file is
+          # one of the tests, in a folder with letters that are not in the English alphabet.
+          $dir = "$PWD\prova-`u{e8}-`u{142}"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item tests\data\storm.grb "$dir\storm.grb"
+          Start-Process -FilePath .\XyGrib-Windows.exe -ArgumentList "-Ini:appLanguage=it",
+            "-Ini:gshhsExtraMapsPrompted=true", "-Ini:gribFileName=$dir\storm.grb"
           foreach ($i in 1..60) {
             Start-Sleep 2
             $p = Get-Process XyGrib -ErrorAction SilentlyContinue
@@ -120,6 +125,26 @@ jobs:
         with:
           name: schermata-windows
           path: schermata-windows.png
+          if-no-files-found: warn
+
+      # A test that fails is to be looked at, but the program has already started: the release goes on.
+      - name: Tests
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          result=0
+          ctest --test-dir build -j 2 --timeout 600 --output-on-failure > prove-windows.txt 2>&1 || result=$?
+          tail -40 prove-windows.txt
+          exit $result
+
+      - name: Upload the result of the tests
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: prove-windows
+          path: prove-windows.txt
           if-no-files-found: warn
 
   # ------------------------------------------------------------------

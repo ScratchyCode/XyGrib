@@ -74,11 +74,10 @@ void MetarWidget::adjustGeometry()
     }
 }
 //-------------------------------------------------------------------------------
-void  MetarWidget::enterEvent (QEvent *)
+void  MetarWidget::enterEvent (QEnterEvent *)
 {
     enterCursor = cursor();
     setCursor (Qt::UpArrowCursor);
-
 }
 //-------------------------------------------------------------------------------
 void  MetarWidget::leaveEvent (QEvent *)
@@ -121,7 +120,7 @@ void MetarWidgetFactory::read_metar_list ()
     mapAirports.clear ();
     mapCountries.clear ();
     mapStates.clear ();
-    f = zu_open (qPrintable(Util::pathGis()+"stations_metar.txt.gz"), "rb");
+    f = zu_open (Util::pathGis()+"stations_metar.txt.gz");
     if (f != nullptr) {
         while (zu_fgets(buf, 512, f)) {
             if (strlen(buf)>0) {
@@ -141,7 +140,7 @@ void MetarWidgetFactory::read_metar_list ()
         }
         zu_close(f);
     }
-    f = zu_open (qPrintable(Util::pathGis()+"countries_en.txt.gz"), "rb");
+    f = zu_open (Util::pathGis()+"countries_en.txt.gz");
     if (f != nullptr) {
         while (zu_fgets(buf, 512, f)) {
             if (strlen(buf)>0) {
@@ -154,7 +153,7 @@ void MetarWidgetFactory::read_metar_list ()
         }
         zu_close(f);
     }
-    f = zu_open (qPrintable(Util::pathGis()+"states_en.txt.gz"), "rb");
+    f = zu_open (Util::pathGis()+"states_en.txt.gz");
     if (f != nullptr) {
         while (zu_fgets(buf, 512, f)) {
             if (strlen(buf)>0) {

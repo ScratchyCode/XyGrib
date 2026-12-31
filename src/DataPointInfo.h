@@ -137,15 +137,15 @@ class DataPointInfo
         std::vector<float> fieldValues;     // as in ForecastFields::all()
 
         bool    hasAltitudeData;
-        float  hThetae [GEOPOTsize];
-        float  hGeopot [GEOPOTsize];
-        float  hTemp   [GEOPOTsize];
-        float  hHumidRel  [GEOPOTsize];
-        float  hHumidSpec [GEOPOTsize];
-        float  hVx  [GEOPOTsize];
-        float  hVy  [GEOPOTsize];
-        float  hWindSpeed [GEOPOTsize];
-        float  hWindDir   [GEOPOTsize];
+        float  hThetae [GEOPOTsize]{};
+        float  hGeopot [GEOPOTsize]{};
+        float  hTemp   [GEOPOTsize]{};
+        float  hHumidRel  [GEOPOTsize]{};
+        float  hHumidSpec [GEOPOTsize]{};
+        float  hVx  [GEOPOTsize]{};
+        float  hVy  [GEOPOTsize]{};
+        float  hWindSpeed [GEOPOTsize]{};
+        float  hWindDir   [GEOPOTsize]{};
         
         float   wave_sig_ht;
         float   wave_max_ht;

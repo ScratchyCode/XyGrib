@@ -42,6 +42,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // operation (texture shift + geometry view uniforms).
 constexpr double kGLMargin = 384.0;
 
+// A vertex of the coast fill, in projection units: a full map has millions of them.
+struct FillVertex
+{
+    float   u = 0.0f, v = 0.0f;
+    uint8_t r = 0, g = 0, b = 0, a = 255;
+};
+
 // One map label (place name, city dot) as a textured quad. The anchor is in
 // projection units, the rect is a screen-space offset + size from it, and uv
 // picks the glyph bitmap out of the shared label atlas. Text is rasterized

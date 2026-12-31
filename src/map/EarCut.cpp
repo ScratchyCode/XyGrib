@@ -36,7 +36,7 @@ struct Grid
             ymin = std::min (ymin, y);
             ymax = std::max (ymax, y);
         }
-        nx = std::max (1, std::min (128, int (std::sqrt (double (n)))));
+        nx = std::max (1, std::min (1024, int (std::sqrt (double (n)))));
         ny = nx;
         x0 = xmin;
         y0 = ymin;

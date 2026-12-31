@@ -47,9 +47,8 @@ g2int g2_unpack6(unsigned char *cgrib,g2int *iofst,g2int ngpts,g2int *ibmap,
 //
 //$$$//
 {
-      g2int j,ierr,isecnum;
+      g2int ierr,isecnum;
       g2int *lbmap=0;
-      g2int *intbmap;
 
       ierr=0;
       *bmap=0;    //NULL
@@ -75,13 +74,8 @@ g2int g2_unpack6(unsigned char *cgrib,g2int *iofst,g2int ngpts,g2int *ibmap,
          }
          *bmap=lbmap;
 
-         intbmap=(g2int *)calloc(ngpts,sizeof(g2int));
-         gbits(cgrib,intbmap,*iofst,1,0,ngpts);
+         gbits(cgrib,lbmap,*iofst,1,0,ngpts);
          *iofst=*iofst+ngpts;
-         for (j=0;j<ngpts;j++) {
-           lbmap[j]=(g2int)intbmap[j];
-         }
-         free(intbmap);
 //      else if (*ibmap.eq.254)               ! Use previous bitmap
 //        return(ierr);
 //      else if (*ibmap.eq.255)               ! No bitmap in message

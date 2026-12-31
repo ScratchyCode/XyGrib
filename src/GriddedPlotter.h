@@ -287,19 +287,19 @@ class GriddedPlotter :
         
 
     protected:
-        time_t  	currentDate;
+        time_t  	currentDate{};
         std::set<time_t>    listDates;     // liste des dates des GribRecord
 
-        bool    mustInterpolateValues;
+        bool    mustInterpolateValues{};
         bool    fastInterpolation;
-        bool    drawWindArrowsOnGrid;
-        bool    drawCurrentArrowsOnGrid;
-        bool	mustDuplicateFirstCumulativeRecord;
-        bool    mustInterpolateMissingRecords;
-        bool    mustDuplicateMissingWaveRecords;
-        bool    thinWindArrows;
+        bool    drawWindArrowsOnGrid{};
+        bool    drawCurrentArrowsOnGrid{};
+        bool	mustDuplicateFirstCumulativeRecord{};
+        bool    mustInterpolateMissingRecords{};
+        bool    mustDuplicateMissingWaveRecords{};
+        bool    thinWindArrows{};
         bool 	useJetStreamColorMap;
-        bool    useGustColorAbsolute;
+        bool    useGustColorAbsolute{};
 
         Altitude windAltitude;		  // current wind altitude
         Altitude currentAltitude;	  // current altitude

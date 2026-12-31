@@ -375,6 +375,8 @@ void MapGLCanvas::initializeGL ()
         m_coastVbo.create ();
         m_coastVbo.bind ();
         m_coastVbo.setUsagePattern (QOpenGLBuffer::DynamicDraw);
+        m_coastIndices.create ();
+        m_coastIndices.setUsagePattern (QOpenGLBuffer::DynamicDraw);
         m_strokeVbo.create ();
         m_strokeVbo.bind ();
         m_strokeVbo.setUsagePattern (QOpenGLBuffer::DynamicDraw);
@@ -631,17 +633,22 @@ void MapGLCanvas::setIsolines (const std::vector<LineInstance>& segs)
 }
 
 //-------------------------------------------------------------------------------
-void MapGLCanvas::setCoastFill (const std::vector<float>& verts)
+void MapGLCanvas::setCoastFill (const std::vector<FillVertex>& verts,
+                                const std::vector<uint32_t>& triangles)
 {
-    m_coastCount = static_cast<int> (verts.size () / 6);
+    m_coastCount = static_cast<int> (triangles.size ());
     if (m_glBroken || m_coastProg == nullptr)
         return;
     makeCurrent ();
     m_coastVbo.bind ();
-    m_coastVbo.allocate (verts.empty () ? nullptr
-                                       : static_cast<const void*> (verts.data ()),
-                         static_cast<int> (verts.size ()) * static_cast<int> (sizeof (float)));
+    m_coastVbo.allocate (verts.empty () ? nullptr : verts.data (),
+                         static_cast<int> (verts.size () * sizeof (FillVertex)));
     m_coastVbo.release ();
+    // (the index buffer belongs to the vertex array: it is bound when it is drawn)
+    m_coastIndices.bind ();
+    m_coastIndices.allocate (triangles.empty () ? nullptr : triangles.data (),
+                             static_cast<int> (triangles.size () * sizeof (uint32_t)));
+    m_coastIndices.release ();
     doneCurrent ();
     update ();
 }
@@ -795,7 +802,22 @@ void MapGLCanvas::drawFillGeometry (QOpenGLBuffer& vbo, int count)
 //-------------------------------------------------------------------------------
 void MapGLCanvas::drawCoastFill ()
 {
-    drawFillGeometry (m_coastVbo, m_coastCount);
+    m_coastProg->bind ();
+    applyGeomView (m_coastProg, m_u.coastViewport, m_u.coastCentre,
+                   m_u.coastScale);
+    m_coastVbo.bind ();
+    m_coastIndices.bind ();
+    glEnableVertexAttribArray (0);
+    glEnableVertexAttribArray (1);
+    glVertexAttribDivisor (0, 0);
+    glVertexAttribDivisor (1, 0);   // the line draws set 1..3 to divisor 1
+    glVertexAttribPointer (0, 2, GL_FLOAT, GL_FALSE, sizeof (FillVertex), nullptr);
+    glVertexAttribPointer (1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof (FillVertex),
+                           reinterpret_cast<const void *> (offsetof (FillVertex, r)));
+    glDrawElements (GL_TRIANGLES, m_coastCount, GL_UNSIGNED_INT, nullptr);
+    glDisableVertexAttribArray (0);
+    glDisableVertexAttribArray (1);
+    m_coastIndices.release ();
 }
 
 //-------------------------------------------------------------------------------

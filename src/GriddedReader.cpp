@@ -98,7 +98,7 @@ time_t  GriddedReader::getClosestDateFromDate (time_t date)
     time_t closestdate = 0;
     uint difftime, difftimemin=0xFFFFFFFF;
     
-    for (long daterecord : sdates)
+    for (time_t daterecord : sdates)
     {
         difftime = abs (daterecord-date);
         // find closets date +- 2*24h

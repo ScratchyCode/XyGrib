@@ -455,7 +455,7 @@ void DispersionPanel::showComparison (const Comparison &c)
 // One line for each quantity: they have the same unit. Otherwise only the one shown.
 void DispersionPanel::showCurves ()
 {
-    static const struct { const char *light, *dark; QVector<qreal> dashes; } styles [] = {
+    static const struct { const char *light{}, *dark{}; QVector<qreal> dashes; } styles [] = {
         { "#6a4ce2", "#9887ef", {} },
         { "#d6409f", "#e058ae", { 6, 3 } },
         { "#7a8a00", "#96a800", { 1.5, 2 } } };

@@ -57,15 +57,15 @@ class Orthodromie
     private:
         void initOrthodromie();
 
-        double lat0,lat1,lon0,lon1;   // radians
-        double distanceNM;
+        double lat0{},lat1{},lon0{},lon1{};   // radians
+        double distanceNM{};
         
-        double azimut, azimutDeg;
+        double azimut{}, azimutDeg{};
         
-        double sinStartLat, cosStartLat;
-        double sinEndLat,   cosEndLat;
-        double sinAzimut,   cosAzimut;
-        double sinDeltaLng, cosDeltaLng;
+        double sinStartLat{}, cosStartLat{};
+        double sinEndLat{},   cosEndLat{};
+        double sinAzimut{},   cosAzimut{};
+        double sinDeltaLng{}, cosDeltaLng{};
 
 
         

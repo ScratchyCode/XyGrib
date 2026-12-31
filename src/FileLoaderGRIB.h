@@ -56,7 +56,9 @@ class FileLoaderGRIB : public QObject, FileLoader
         int skipped () const {return localSkipped;}
 
     private:
-        std::unique_ptr<QTemporaryFile> content;    // what was received so far
+        std::unique_ptr<QTemporaryFile> content;    // what is being received
+        QString received;                           // the whole file, until somebody moves it
+        void removeReceived ();
         QWidget *parent;
         RunChecker *runChecker;     // which run to download
 
@@ -73,7 +75,7 @@ class FileLoaderGRIB : public QObject, FileLoader
         const GribProvider*     localAtmProvider;   // of the first tasks...
         int                     localAtmCount;      // ...this many
         GribRequestParams       localAtmRequest;
-        GeoArea                 localArea;      // of the request
+        GeoArea                 localArea{};      // of the request
         QString                 localSuggested; // suggested save name
         QString                 localSourceName;// provider label for messages
         QList<QNetworkReply *>  localReplies;   // everything outstanding

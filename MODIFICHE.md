@@ -2,6 +2,23 @@
 
 Rispetto a tizbac/XyGrib b572320. In inglese, e con più dettagli: [CHANGELOG.md](CHANGELOG.md).
 
+## Versione 1.9.4
+- **Carta in proiezione di Mercatore** all'avvio, come quelle nautiche. Chi ha già scelto un'altra proiezione la ritrova.
+- **Meno memoria e più velocità**: OpenGL con le mappe a dettaglio massimo passa da 7 GB a 0,6 GB. Anche i file GRIB 1 si
+  aprono subito, e quelli compressi (.gz, .bz2) in pochi secondi. Le finestre chiuse, le animazioni e le tabelle meteo in posti
+  lontani non riempiono più la memoria.
+- **File rovinati**: un GRIB danneggiato o con una griglia impossibile non chiude più il programma.
+- **Windows**: si aprono file e cartelle con qualunque lettera nel nome, e un file scaricato viene spostato e non copiato.
+- Con OpenGL i confini e i fiumi non spariscono più quando ci si sposta lontano.
+- I GRIB 1 scritti da est verso ovest ora sono al posto giusto.
+- Sei opzioni della mappa non chiudono più il programma quando nessun file è aperto.
+- Più precisi: il passo delle griglie Lambert e polari, le direzioni nella tabella esportata, le altezze geopotenziali
+  negative, e il giorno di sole e luna, che ora segue il fuso orario scelto.
+- Il cursore del mouse cambia di nuovo sui punti di interesse, e toglierne uno mentre si prepara un'animazione non chiude
+  più il programma. Finita l'animazione la mappa resta alla sua ora.
+- Tutto il codice è stato ricontrollato con gli avvisi dei compilatori e due programmi di analisi.
+- Guida, README e sito: una parte «Per chi fa meteorologia».
+
 ## Versione 1.9.3
 - **Menu «Ensemble», «Confronto tra modelli»**: ECMWF, GFS e ICON-EU in un punto, una linea per modello più la media, per
   pressione, temperatura a 850 hPa, geopotenziale a 500 hPa e precipitazioni.

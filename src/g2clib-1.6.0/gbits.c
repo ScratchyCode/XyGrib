@@ -65,14 +65,14 @@ void gbits(const unsigned char *in, g2int *iout,g2int iskip,g2int nbyte,g2int ns
 
 //        now transfer whole bytes
          while (bitcnt >= 8) {
-             itmp = itmp<<8 | (int)*(in+index);
+             itmp = (g2int)((uint64_t)itmp<<8 | *(in+index));
              bitcnt = bitcnt - 8;
              index++;
          }
 
 //        get data from last byte
          if (bitcnt > 0) {
-             itmp = ( itmp << bitcnt ) | ( ((int)*(in+index) >> (8-bitcnt)) & ones[bitcnt-1] );
+             itmp = (g2int)( (uint64_t)itmp << bitcnt ) | ( ((int)*(in+index) >> (8-bitcnt)) & ones[bitcnt-1] );
          }
 
          *(iout+i) = itmp;

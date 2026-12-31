@@ -13,6 +13,7 @@
 #include "IconProvider.h"
 #include "ItaliaMeteoProvider.h"
 #include "Therm.h"
+#include "Util.h"
 #include "tst_forecastdata.h"
 
 #include <zlib.h>
@@ -841,6 +842,40 @@ void TestForecastData::dryAirHasADewPoint ()
         QVERIFY2 (std::isfinite (dewpoint), qPrintable (QString::number (humidity)));
         QVERIFY (dewpoint > 0 && dewpoint <= tempK);
     }
+}
+
+void TestForecastData::dayStartsInTheChosenTimeZone_data ()
+{
+    QTest::addColumn<QString> ("zone");
+    QTest::addColumn<QDateTime> ("start");
+
+    // 31 December, 20:15 UTC: it is already the first of January five hours to the east.
+    QTest::newRow ("UTC")   << "UTC"   << QDateTime (QDate (2026, 12, 31), QTime (0, 0), Qt::UTC);
+    QTest::newRow ("UTC+5") << "UTC+5" << QDateTime (QDate (2026, 12, 31), QTime (19, 0), Qt::UTC);
+    QTest::newRow ("UTC-8") << "UTC-8" << QDateTime (QDate (2026, 12, 31), QTime (8, 0), Qt::UTC);
+}
+
+void TestForecastData::dayStartsInTheChosenTimeZone ()
+{
+    QFETCH (QString, zone);
+    QFETCH (QDateTime, start);
+    const QDateTime evening (QDate (2026, 12, 31), QTime (20, 15), Qt::UTC);
+
+    Util::setSetting ("timeZone", zone);
+    const time_t t = Util::startOfDay (evening.toSecsSinceEpoch ());
+    Util::setSetting ("timeZone", "UTC");
+    QCOMPARE (QDateTime::fromSecsSinceEpoch (t, Qt::UTC), start);
+}
+
+void TestForecastData::writtenNumbersAreTheNearest ()
+{
+    QCOMPARE (Util::formatDirection (45, false), QString ("45"));
+    QCOMPARE (Util::formatDirection (44.6f, false), QString ("45"));
+    QCOMPARE (Util::formatDirection (45.4f, false), QString ("45"));
+
+    // Decametres. Under a deep low the 1000 hPa surface is below the sea.
+    QCOMPARE (Util::formatGeopotAltitude (5604, false), QString ("560"));
+    QCOMPARE (Util::formatGeopotAltitude (-88, false), QString ("-9"));
 }
 
 //-------------------------------------------------------------------------------

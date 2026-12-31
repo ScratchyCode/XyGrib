@@ -133,7 +133,7 @@ void DialogSelectMetar::make_metar_tree ()
     QTreeWidgetItem *itemCountry = nullptr;
     QTreeWidgetItem *itemState = nullptr;
     QTreeWidgetItem *itemRoot = nullptr;
-    for (auto a : allAirports)
+    for (const auto &a : allAirports)
     {
             if (curCountry != a.country) {
             curCountry = a.country;
@@ -143,8 +143,6 @@ void DialogSelectMetar::make_metar_tree ()
             curState = "";
             itemCountry->setFirstColumnSpanned(true);
             name = factory.mapCountries [curCountry];
-            if (name == "")
-                DBGQS ("Country name not found : "+curCountry);
             itemCountry->setText (0, curCountry+" - "+name);
             itemCountry->setExpanded (allExpanded.contains(curCountry));
             itemCountry->setData (0, Qt::UserRole, "country");
@@ -158,8 +156,6 @@ void DialogSelectMetar::make_metar_tree ()
                 itemRoot = itemState;
                 itemState->setFirstColumnSpanned(true);
                 name = factory.mapStates [QPair<QString,QString>(curCountry,curState)];
-                if (name == "")
-                    DBGQS ("State name not found : "+curState);
                 itemState->setText (0, curState+" - "+name);
                 itemState->setExpanded (allExpanded.contains(curCountry+"/"+curState));
                 itemState->setData (0, Qt::UserRole, "state");

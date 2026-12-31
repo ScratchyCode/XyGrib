@@ -53,18 +53,18 @@ class DialogUnits : public DialogBoxBase
         QPushButton *btOK;
         QPushButton *btCancel;
 
-        QComboBox *cbWindSpeedUnit;
-        QComboBox *cbCurrentSpeedUnit;
-        QComboBox *cbTempUnit;
-        QComboBox *cbPositionUnit;
-        QComboBox *cbDistanceUnit;
+        QComboBox *cbWindSpeedUnit{};
+        QComboBox *cbCurrentSpeedUnit{};
+        QComboBox *cbTempUnit{};
+        QComboBox *cbPositionUnit{};
+        QComboBox *cbDistanceUnit{};
         
-        QComboBox *cbLongitude;
-        QComboBox *cbLatitude;
-        QComboBox *cbAltitude;
-        QComboBox *cbIsotherme0;
+        QComboBox *cbLongitude{};
+        QComboBox *cbLatitude{};
+        QComboBox *cbAltitude{};
+        QComboBox *cbIsotherme0{};
 
-        QComboBox *cbTimeZone;
+        QComboBox *cbTimeZone{};
         bool      isTimeZoneChanged;
         QVector<QPair<QComboBox *, QString>> choices;   // each with the name of its setting
         

@@ -29,6 +29,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QProgressBar>
 #include <QStackedWidget>
 #include <QAction>
+#include <QByteArray>
+#include <QImage>
+#include <QPixmap>
 #include <QSlider>
 #include <vector>
 
@@ -39,14 +42,21 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "POI.h"
 
 //=====================================================================================
+// The image of one time, compressed (nothing is lost): all those of an animation are in
+// memory together, and a large screen makes them of tens of MB each.
 class AnimImage 
 {
     public:
-        AnimImage ();
-        ~AnimImage ();
-        
-        QPixmap *pixmap;
-        time_t  date{0};
+        AnimImage (const QPixmap &pixmap, time_t date);
+        QPixmap pixmap () const;
+        time_t  date;
+
+    private:
+        QByteArray bytes;           // see qCompress
+        QSize  size;
+        qsizetype bytesPerLine;
+        QImage::Format format;
+        double ratio;               // device pixels per logical one
 };
 
 //=====================================================================================
@@ -67,7 +77,7 @@ class AnimCommand : public QToolBar
     
     private:
         int nbImages;
-        int currentImage;
+        int currentImage{};
         int speed;
         
         QAction *acExit;
@@ -129,10 +139,9 @@ class GribAnimator : public QDialog
         MapDrawer 	*drawer;
         GriddedPlotter 	*gribplot;
         Projection 	*proj;
-        QList<POI*> lspois;
         Terrain 	*terre;
         
-        volatile int 	closestatus;		
+        volatile int 	closestatus{};		
         std::vector <AnimImage *> vectorImages;
         void	createImages();
         unsigned int		currentImage;
@@ -148,15 +157,15 @@ class GribAnimator : public QDialog
                 ;
 
         QFrame 			*frameGui;
-        QVBoxLayout 	*frameLayout;
-        QStackedWidget 	*stackWidgets;
+        QVBoxLayout 	*frameLayout{};
+        QStackedWidget 	*stackWidgets{};
         QTimer *timerLoop;
         QTimer *timerPause;
-        QLabel *lbimage, *lbmessage;
-        CreateAnimProgressBar *createAnimProgressBar;
+        QLabel *lbimage{}, *lbmessage{};
+        CreateAnimProgressBar *createAnimProgressBar{};
         AnimCommand			  *animCommand;
         
-        QGridLayout *layout;
+        QGridLayout *layout{};
         QFrame * createFrameGui(QWidget *parent);
 };
 

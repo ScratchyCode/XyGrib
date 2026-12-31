@@ -58,7 +58,7 @@ class GisCountry : public GisPoint
             }
         virtual ~GisCountry() {}
         
-        virtual void draw (QPainter *pnt, Projection *proj);
+        void draw (QPainter *pnt, Projection *proj) override;
 };
 //----------------------------------------------------------
 class GisCity : public GisPoint
@@ -77,6 +77,7 @@ class GisCity : public GisPoint
             return (country+" "+name+" %1 %2 %3").arg(level).arg(y).arg(x);
         }
         
+        using GisPoint::draw;
         void  draw (QPainter *pnt, Projection *proj, int level);
         void  getRectName  (QPainter *pnt, Projection *proj, QRect *rectName);
         void  drawCityName (QPainter *pnt, QRect *rectName);

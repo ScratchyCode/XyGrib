@@ -36,6 +36,7 @@ class TestGribOnDemand : public QObject
         void memoryHasALimit ();
         void valuesAroundAPoint_data ();
         void valuesAroundAPoint ();
+        void placesFarFromEachOther ();
         void onlyWhatIsReady ();
         void otherThreadsLoadTheMaps ();
         void nextTimesAreLoadedAhead ();
@@ -44,7 +45,13 @@ class TestGribOnDemand : public QObject
         void fileMovedOrChanged_data ();
         void fileMovedOrChanged ();
         void damagedMapHasNoValues ();
+        void messagesAreFoundAnywhere_data ();
         void messagesAreFoundAnywhere ();
+        void everyOrderOfGrib1 ();
+        void fewerPointsOfGrib1 ();
+        void oneWrongByte_data ();
+        void oneWrongByte ();
+        void pointsThatAreNotThere ();
         void workInParallelCanBeStopped ();
 };
 

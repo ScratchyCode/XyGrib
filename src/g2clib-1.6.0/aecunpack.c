@@ -22,8 +22,10 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
                 g2int ndpts, g2float *fld)
 {
     struct aec_stream strm;
-    g2int *ifld = 0;
-    g2int j, nbits, nbytes, ctemplen, ret;
+    enum { STEP = 1024 };
+    g2int ifld[STEP];
+    g2int j, n, first, nbits, nbytes, ctemplen;
+    int ret;
     g2float ref, bscale, dscale;
     unsigned char *ctemp = 0;
 
@@ -44,12 +46,6 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
             || idrstmpl[6] < 8 || idrstmpl[6] > 64)
         return 1;
 
-    ifld = (g2int *)calloc(ndpts ? ndpts : 1, sizeof(g2int));
-    if (ifld == 0) {
-        fprintf(stderr, "aecunpack: memory allocation error.\n");
-        return 1;
-    }
-
     // The AEC stream is decoded into byte-aligned samples, big-endian, of 1, 2
     // or 4 bytes. The flags of the file can ask for another layout (ecCodes
     // sets AEC_DATA_3BYTE, which matters from 17 to 24 bits): that only told
@@ -61,7 +57,6 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
     ctemp = (unsigned char *)malloc(ctemplen ? ctemplen : 1);
     if (ctemp == 0) {
         fprintf(stderr, "aecunpack: memory allocation error.\n");
-        free(ifld);
         return 1;
     }
 
@@ -81,17 +76,18 @@ g2int aecunpack(unsigned char *cpack, g2int len, g2int *idrstmpl,
     if (ret != AEC_OK) {
         fprintf(stderr, "aecunpack: libaec decoder error %d.\n", ret);
         free(ctemp);
-        free(ifld);
         return 1;
     }
 
     // gbits works on bit offsets; the decoded buffer is byte-aligned.
-    gbits(ctemp, ifld, 0, nbytes * 8, 0, ndpts);
-
-    for (j = 0; j < ndpts; j++)
-        fld[j] = (((g2float)ifld[j] * bscale) + ref) * dscale;
+    // (A few values at a time: they take twice the memory of the field.)
+    for (first = 0; first < ndpts; first += STEP) {
+        n = ndpts - first < STEP ? ndpts - first : STEP;
+        gbits(ctemp, ifld, first * nbytes * 8, nbytes * 8, 0, n);
+        for (j = 0; j < n; j++)
+            fld[first + j] = (((g2float)ifld[j] * bscale) + ref) * dscale;
+    }
 
     free(ctemp);
-    free(ifld);
     return 0;
 }

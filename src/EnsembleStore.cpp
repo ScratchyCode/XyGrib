@@ -196,7 +196,7 @@ std::shared_ptr<GribRecord> EnsembleStore::read (const Entry &entry, int knownAt
 std::shared_ptr<GribRecord> EnsembleStore::record (int model, int quantity, int hour,
                                                    const GeoArea &area) const
 {
-    Entry entry;
+    Entry entry{};
     int   knownAt;
     {
         const std::lock_guard<std::mutex> lock (mutex);

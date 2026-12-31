@@ -113,59 +113,59 @@ friend class Terrain;	// TODO (or not) getters setters
         
         std::shared_ptr<GisReader> gisReader;
         
-        int   showCitiesNamesLevel;
-        bool  showCountriesNames;
-        bool  showCountriesBorders;
-        bool  showRivers;
-        bool  showLonLatGrid;
+        int   showCitiesNamesLevel{};
+        bool  showCountriesNames{};
+        bool  showCountriesBorders{};
+        bool  showRivers{};
+        bool  showLonLatGrid{};
         
         std::set<DataCenterModel> setUsedDataCenters;
         DataCode  colorMapData;
-        bool      colorMapSmooth;
+        bool      colorMapSmooth{};
         
         Altitude  temperatureLabelsAlt;
-        bool  showTemperatureLabels;
+        bool  showTemperatureLabels{};
         
-        bool   adaptiveIsolines;
+        bool   adaptiveIsolines{};
         QPixmap *newMapPixmap (const Projection *proj) const;
         double pixelRatio = 1.0;
 
-        double isobarsStep;
-        bool   showIsobars;
-        bool   showIsobarsLabels;
-        bool   showPressureMinMax;
+        double isobarsStep{};
+        bool   showIsobars{};
+        bool   showIsobarsLabels{};
+        bool   showPressureMinMax{};
 
         DataCode geopotentialData;
-        bool     showGeopotential;
-        bool     showGeopotentialLabels;
-        int      geopotentialStep;
-        int      geopotentialMin;
-        int      geopotentialMax;
+        bool     showGeopotential{};
+        bool     showGeopotentialLabels{};
+        int      geopotentialStep{};
+        int      geopotentialMin{};
+        int      geopotentialMax{};
 
-        double 	isotherms0Step;
-        bool   	showIsotherms0;
-        bool   	showIsotherms0Labels;
+        double 	isotherms0Step{};
+        bool   	showIsotherms0{};
+        bool   	showIsotherms0Labels{};
 
-        double 	isotherms_Step;
-        bool 	showIsotherms;
-        bool 	showIsotherms_Labels;
+        double 	isotherms_Step{};
+        bool 	showIsotherms{};
+        bool 	showIsotherms_Labels{};
         Altitude isothermsAltitude;
 
-        double 	linesThetaE_Step;
-        bool 	showLinesThetaE;
-        bool 	showLinesThetaE_Labels;
+        double 	linesThetaE_Step{};
+        bool 	showLinesThetaE{};
+        bool 	showLinesThetaE_Labels{};
         Altitude linesThetaEAltitude;
         
-        bool  showWindArrows;
-        bool  hasWindForArrows;
+        bool  showWindArrows{};
+        bool  hasWindForArrows{};
         Altitude windArrowsAltitude;
-        bool  showGribGrid;
-        bool  showBarbules;
+        bool  showGribGrid{};
+        bool  showBarbules{};
 
-        bool  showCurrentArrows;
-        bool  hasCurrentForArrows;
-        int   showWaveArrowsType;
-        bool  hasWaveForArrows;
+        bool  showCurrentArrows{};
+        bool  hasCurrentForArrows{};
+        int   showWaveArrowsType{};
+        bool  hasWaveForArrows{};
         
         Altitude currentArrowsAltitude;
         

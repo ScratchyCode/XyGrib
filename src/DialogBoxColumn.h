@@ -49,9 +49,9 @@ class DialogBoxColumn  : public DialogBoxBase
     private :
         bool accepted;
         int nbColumn;
-        int currentLig [MAXCOLS];
-        QFrame 		*frameGui [MAXCOLS];
-        QGridLayout *layGui   [MAXCOLS];
+        int currentLig [MAXCOLS]{};
+        QFrame 		*frameGui [MAXCOLS]{};
+        QGridLayout *layGui   [MAXCOLS]{};
         
         QPushButton *btOK;
         QPushButton *btCancel;

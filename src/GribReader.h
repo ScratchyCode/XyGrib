@@ -52,7 +52,7 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         static std::vector<std::unique_ptr<GribRecord>> recordsOfMessage (
                                                     std::vector<unsigned char> message);
         
-        virtual FileDataType getReaderFileDataType () 
+        FileDataType getReaderFileDataType () override 
                     {return DATATYPE_GRIB;};
 
         int  getNumberOfGribRecords (DataCode dtc);
@@ -61,19 +61,19 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         GribRecord * getFirstGribRecord ();
         GribRecord * getFirstGribRecord (DataCode dtc);
         
-        virtual time_t  getFirstRefDate ();
-        virtual time_t  getRefDateForData (const DataCode &dtc);
-        virtual time_t  getRefDateForDataCenter (const DataCenterModel &dcm);
+        time_t  getFirstRefDate () override;
+        time_t  getRefDateForData (const DataCode &dtc) override;
+        time_t  getRefDateForDataCenter (const DataCenterModel &dcm) override;
         
-        virtual GriddedRecord *getFirstRecord () 
+        GriddedRecord *getFirstRecord () override 
                             {return getFirstGribRecord();};
         
-        virtual GribRecord *getRecord (DataCode dtc, time_t date);
+        GribRecord *getRecord (DataCode dtc, time_t date) override;
         
         
         // Value at a point for an existing date
-        virtual double getDateInterpolatedValue (
-                            DataCode dtc, double px, double py, time_t date);
+        double getDateInterpolatedValue (
+                            DataCode dtc, double px, double py, time_t date) override;
         
         // Value at a point for a date between 2 existing dates
         double  get2DatesInterpolatedValue (
@@ -82,7 +82,7 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         int	   getDewpointDataStatus (int levelType,int levelValue);
 
         // Rectangle de la zone couverte par les données
-        bool getZoneExtension (double *x0,double *y0, double *x1,double *y1);
+        bool getZoneExtension (double *x0,double *y0, double *x1,double *y1) override;
 
         enum GribFileDataStatus {
                 DATA_IN_FILE, NO_DATA_IN_FILE, COMPUTED_DATA
@@ -99,8 +99,8 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         void  copyMissingWaveRecords   ();
         void  removeMissingWaveRecords ();
 
-        virtual bool hasAltitudeData () const  {return hasAltitude;}
-        bool    hasAmbiguousHeader ()  {return ambiguousHeader;}
+        bool hasAltitudeData () const override  {return hasAltitude;}
+        bool    hasAmbiguousHeader () override  {return ambiguousHeader;}
         
         void   interpolateMissingRecords ();
         void   removeInterpolateRecords ();
@@ -134,11 +134,12 @@ class GribReader : public RegularGridReader, public LongTaskMessage
         bool checkAndStoreRecordInMap (GribRecord *rec);
         bool storeRecordInMap (GribRecord *rec);
         void readGribFileContent (int nbrecs);
-        bool readGribRecord(int id);
-        void readGrib2Record(g2int lgrib);
+        void readGrib2Message (std::vector<unsigned char> &message);
+        void storeGrib1Record (std::unique_ptr<GribRecord> record);
         void storeGrib2Record (std::unique_ptr<GribRecord> record);
         void readCompressedFile (int nbrecs);
         void indexFile ();
+        void indexGrib1Message (int id, int64_t position, int64_t length);
         void indexGrib2Message (GribHeaderReader &header, int64_t position, int64_t length);
 
         std::vector<std::shared_ptr<GribRecord>> * getListOfGribRecords (DataCode dtc);

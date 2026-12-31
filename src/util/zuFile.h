@@ -19,50 +19,43 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef ZU_FILE_H
 #define ZU_FILE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-// zuFile : uniform interface for READING uncompressed, gziped and bziped files
-// (with fseek ftell not so bugged as in ... library)
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <ctype.h>
-
+// zuFile : uniform interface for READING uncompressed, gziped and bziped files, or some
+// bytes already in memory (with fseek ftell not so bugged as in ... library)
 #include <stdint.h>
+#include <stdio.h>
 
-#include <zlib.h>
-#undef LP
-#include <bzlib.h>
+#include <QString>
 
 #define ZU_COMPRESS_AUTO  -1
 #define ZU_COMPRESS_NONE   0
 #define ZU_COMPRESS_GZIP   1
 #define ZU_COMPRESS_BZIP   2
+#define ZU_MEMORY          3
 
-#define ZU_BUFREADSIZE   256000
-
-
-typedef struct
+struct ZUFILE
 {
-    int   type;
-    int   ok;
-    char  *fname;
-    int64_t pos;            // (a long has only 32 bits on Windows)
+    int     type = ZU_COMPRESS_NONE;
+    int     ok = 1;
+    QString fname;
+    int64_t pos = 0;            // (a long has only 32 bits on Windows)
 
-    void *zfile;   // exact file type depends of compress type
+    void *zfile = nullptr;      // exact file type depends of compress type
+    FILE *faux = nullptr;       // auxiliary file for bzip
 
-    FILE *faux;   // auxiliary file for bzip
-} ZUFILE;
+    const unsigned char *bytes = nullptr;       // ZU_MEMORY: they belong to who opens it
+    int64_t size = 0;
+};
 
+// The names with any letter work on Windows too.
+FILE   * zu_fopen (const QString &fname, const char *mode);
 
-ZUFILE * zu_open (const char *fname, const char *mode, int type=ZU_COMPRESS_AUTO);
+ZUFILE * zu_open (const QString &fname, const char *mode="rb", int type=ZU_COMPRESS_AUTO);
+ZUFILE * zu_openMemory (const unsigned char *bytes, int64_t size);
 int    zu_close (ZUFILE *f);
 
-int    zu_can_read_file (const char *fname);
+int    zu_can_read_file (const QString &fname);
 
-int    zu_read (ZUFILE *f, void *buf, long len);
+int    zu_read (ZUFILE *f, void *buf, int64_t len);     // number of bytes, 0: end or error
 
 int64_t zu_tell (ZUFILE *f);
 
@@ -71,19 +64,10 @@ int    zu_seek (ZUFILE *f, int64_t offset, int whence);        // TODO: whence=S
 void   zu_rewind (ZUFILE *f);
 
 int64_t zu_filesize (ZUFILE *f);
-int64_t zu_filesize_name (const char *filename);
 
-bool zu_isBZIP (const char *fname);
-bool zu_isGZIP (const char *fname);
-
+bool zu_isBZIP (const QString &fname);
+bool zu_isGZIP (const QString &fname);
 
 char * zu_fgets (char *s, int size, ZUFILE *file);
-
-// for internal use :
-int zu_bzSeekForward (ZUFILE *f, int64_t nbytes);
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif

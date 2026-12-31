@@ -6,6 +6,7 @@
 class GridType
 {
 public:
+    virtual ~GridType () = default;
 
     virtual void lonLat2XY(double lon, double lat, double &x, double &y) const = 0;
 

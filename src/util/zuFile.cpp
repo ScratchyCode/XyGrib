@@ -23,6 +23,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "zuFile.h"
 
+#include <algorithm>
+#include <climits>
+#include <vector>
+#include <string.h>
+
+#include <QFile>
+#include <zlib.h>
+#undef LP
+#include <bzlib.h>
+
+#define ZU_BUFREADSIZE   256000
+
 //----------------------------------------------------
 // GRIB files can be longer than the 2 GB of a long of 32 bits.
 //----------------------------------------------------
@@ -44,10 +56,34 @@ static int64_t positionInFile (FILE *f)
 }
 
 //----------------------------------------------------
-int    zu_can_read_file(const char *fname)
+// The names of 8 bits of Windows have only the letters of one language.
+//----------------------------------------------------
+FILE * zu_fopen (const QString &fname, const char *mode)
 {
-    ZUFILE *f;
-    f = zu_open(fname, "rb");
+    if (fname.isEmpty ())
+        return nullptr;
+#ifdef _WIN32
+    return _wfopen (fname.toStdWString ().c_str (), QString (mode).toStdWString ().c_str ());
+#else
+    return fopen (QFile::encodeName (fname).constData (), mode);
+#endif
+}
+static gzFile openGzip (const QString &fname, const char *mode)
+{
+#ifdef _WIN32
+    const gzFile f = gzopen_w (fname.toStdWString ().c_str (), mode);
+#else
+    const gzFile f = gzopen (QFile::encodeName (fname).constData (), mode);
+#endif
+    if (f != nullptr)
+        gzbuffer (f, ZU_BUFREADSIZE);
+    return f;
+}
+
+//----------------------------------------------------
+int    zu_can_read_file (const QString &fname)
+{
+    ZUFILE *f = zu_open (fname);
     if (f == nullptr) {
         return 0;
     }
@@ -56,20 +92,68 @@ int    zu_can_read_file(const char *fname)
 }
 
 //----------------------------------------------------
-ZUFILE * zu_open(const char *fname, const char *mode, int type)
+// bzip2: a file can have several streams, one after the other (pbzip2)
+//----------------------------------------------------
+static bool openBzipStream (ZUFILE *f, void *begin, int length)
 {
-    ZUFILE *f;
-    if (!fname || strlen(fname)==0) {
-        return nullptr;
+    int bzerror = BZ_OK;
+    f->zfile = BZ2_bzReadOpen (&bzerror, f->faux, 0, 0, begin, length);
+    if (bzerror != BZ_OK) {
+        BZ2_bzReadClose (&bzerror, (BZFILE*)(f->zfile));
+        f->zfile = nullptr;
+        f->ok = 0;
     }
-    f = (ZUFILE *) malloc(sizeof(ZUFILE));
-    if (!f) {
-        return nullptr;
+    return f->zfile != nullptr;
+}
+static void closeBzipStream (ZUFILE *f)
+{
+    int bzerror = BZ_OK;
+    if (f->zfile != nullptr)
+        BZ2_bzReadClose (&bzerror, (BZFILE*)(f->zfile));
+    f->zfile = nullptr;
+}
+static bool nextBzipStream (ZUFILE *f)
+{
+    int bzerror = BZ_OK, length = 0;
+    void *unused = nullptr;
+    char begin [BZ_MAX_UNUSED];
+    BZ2_bzReadGetUnused (&bzerror, (BZFILE*)(f->zfile), &unused, &length);
+    if (bzerror != BZ_OK)
+        length = 0;
+    if (length > 0)
+        memcpy (begin, unused, length);
+    closeBzipStream (f);
+    if (length == 0) {
+        const int c = fgetc (f->faux);
+        if (c == EOF)
+            return false;
+        ungetc (c, f->faux);
     }
+    return openBzipStream (f, begin, length);
+}
+static int readBzip (ZUFILE *f, char *buf, int len)
+{
+    int total = 0;
+    while (f->zfile != nullptr && total < len) {
+        int bzerror = BZ_OK;
+        const int nb = BZ2_bzRead (&bzerror, (BZFILE*)(f->zfile), buf+total, len-total);
+        if (bzerror != BZ_OK && bzerror != BZ_STREAM_END) {
+            closeBzipStream (f);        // damaged from here on
+            f->ok = 0;
+            break;
+        }
+        total += nb;
+        if (bzerror == BZ_STREAM_END)
+            nextBzipStream (f);
+    }
+    return total;
+}
 
-    f->ok = 1;
-    f->pos = 0;
-    f->fname = strdup(fname);
+//----------------------------------------------------
+ZUFILE * zu_open (const QString &fname, const char *mode, int type)
+{
+    ZUFILE *f = new ZUFILE;
+    f->fname = fname;
     f->type  = type;
 
     if (type == ZU_COMPRESS_AUTO)
@@ -84,61 +168,56 @@ ZUFILE * zu_open(const char *fname, const char *mode, int type)
     
     switch(f->type) {
         case ZU_COMPRESS_NONE :
-            f->zfile = (void *) fopen(f->fname, mode);
+            f->zfile = (void *) zu_fopen (fname, mode);
             break;
         case ZU_COMPRESS_GZIP :
-            f->zfile = (void *) gzopen(f->fname, mode);
+            f->zfile = (void *) openGzip (fname, mode);
             break;
         case ZU_COMPRESS_BZIP :
-            f->faux = fopen(f->fname, mode);
-            if (f->faux) {
-                int bzerror=BZ_OK;
-                f->zfile = (void *) BZ2_bzReadOpen(&bzerror,f->faux,0,0,NULL,0);
-                if (bzerror != BZ_OK) {
-                    BZ2_bzReadClose (&bzerror,(BZFILE*)(f->zfile));
-                    fclose(f->faux);
-                    f->zfile = nullptr;
-                }
-            } else {
-                f->zfile = nullptr;
-            }
+            f->faux = zu_fopen (fname, mode);
+            if (f->faux && ! openBzipStream (f, nullptr, 0))
+                fclose (f->faux);
             break;
-        default :
-            f->zfile = nullptr;
     }
 
     if (f->zfile == nullptr) {
-        free(f->fname);
-        free(f);
+        delete f;
         f = nullptr;
     }
 
     return f;
 }
+//----------------------------------------------------
+ZUFILE * zu_openMemory (const unsigned char *bytes, int64_t size)
+{
+    ZUFILE *f = new ZUFILE;
+    f->type  = ZU_MEMORY;
+    f->bytes = bytes;
+    f->size  = size;
+    return f;
+}
 
 //-----------------------------------------------------------------
-bool zu_isGZIP (const char *fname)
+static int firstBytes (const QString &fname, unsigned char (&buf) [8])
 {
-    FILE *f = fopen(fname, "r");
+    FILE *f = zu_fopen (fname, "rb");
     if (!f)
-        return false;
-    unsigned char buf [8];
-    int nb = fread (buf, 1,8, f);
+        return 0;
+    const int nb = fread (buf, 1, 8, f);
     fclose (f);
-    if (nb != 8)
-        return false;
-    return buf[0]==0x1f && buf[1]==0x8b;
+    return nb;
 }
 //-----------------------------------------------------------------
-bool zu_isBZIP (const char *fname)
+bool zu_isGZIP (const QString &fname)
 {
-    FILE *f = fopen(fname, "r");
-    if (!f)
-        return false;
     unsigned char buf [8];
-    int nb = fread (buf, 1,8, f);
-    fclose (f);
-    if (nb != 8)
+    return firstBytes (fname, buf) == 8 && buf[0]==0x1f && buf[1]==0x8b;
+}
+//-----------------------------------------------------------------
+bool zu_isBZIP (const QString &fname)
+{
+    unsigned char buf [8];
+    if (firstBytes (fname, buf) != 8)
         return false;
     //BZh91AY
     return buf[0]=='B' && buf[1]=='Z' 
@@ -147,19 +226,25 @@ bool zu_isBZIP (const char *fname)
             &&  buf[4]=='1' &&  buf[5]=='A' &&  buf[6]=='Y';
 }
 //----------------------------------------------------
-int  zu_read(ZUFILE *f, void *buf, long len)
+int  zu_read (ZUFILE *f, void *buf, int64_t len)
 {
     int nb = 0;
-    int bzerror=BZ_OK;
+    len = std::min<int64_t> (len, INT_MAX);
+    if (len <= 0)
+        return 0;
     switch(f->type) {
         case ZU_COMPRESS_NONE :
             nb = fread(buf, 1, len, (FILE*)(f->zfile));
             break;
         case ZU_COMPRESS_GZIP :
-            nb = gzread((gzFile)(f->zfile), buf, len);
+            nb = std::max (0, gzread((gzFile)(f->zfile), buf, len));
             break;
         case ZU_COMPRESS_BZIP :
-            nb = BZ2_bzRead(&bzerror,(BZFILE*)(f->zfile), buf, len);
+            nb = readBzip (f, (char *) buf, len);
+            break;
+        case ZU_MEMORY :
+            nb = std::max<int64_t> (0, std::min (len, f->size - f->pos));
+            memcpy (buf, f->bytes + f->pos, nb);
             break;
     }
     f->pos += nb;
@@ -167,35 +252,25 @@ int  zu_read(ZUFILE *f, void *buf, long len)
 }
 
 //----------------------------------------------------
-int zu_close(ZUFILE *f)
+int zu_close (ZUFILE *f)
 {
-    int bzerror=BZ_OK;
-    if (f) {
-        f->ok = 0;
-        f->pos = 0;
-        free(f->fname);
-        if (f->zfile) {
-            switch(f->type) {
-                case ZU_COMPRESS_NONE :
-                    fclose((FILE*)(f->zfile));
-                    break;
-                case ZU_COMPRESS_GZIP :
-                    gzclose((gzFile)(f->zfile));
-                    break;
-                case ZU_COMPRESS_BZIP :
-                    BZ2_bzReadClose (&bzerror,(BZFILE*)(f->zfile));
-                    if (f->faux) {
-                        fclose(f->faux);
-                    }
-                    break;
-            }
-        }
-        free(f);
+    if (f == nullptr)
+        return 0;
+    switch(f->type) {
+        case ZU_COMPRESS_NONE :
+            fclose((FILE*)(f->zfile));
+            break;
+        case ZU_COMPRESS_GZIP :
+            gzclose((gzFile)(f->zfile));
+            break;
+        case ZU_COMPRESS_BZIP :
+            closeBzipStream (f);
+            fclose(f->faux);
+            break;
     }
+    delete f;
     return 0;
 }
-
-
 
 //----------------------------------------------------
 int64_t zu_tell(ZUFILE *f)
@@ -206,15 +281,10 @@ int64_t zu_tell(ZUFILE *f)
 //----------------------------------------------------
 int64_t zu_filesize(ZUFILE *f)
 {
-    return zu_filesize_name (f->fname);
-}
-
-//----------------------------------------------------
-int64_t zu_filesize_name (const char* filename)
-{
+    if (f->type == ZU_MEMORY)
+        return f->size;
     int64_t res = 0;
-    FILE *ftmp = fopen(filename, "rb");
-    if (ftmp)
+    if (FILE *ftmp = zu_fopen (f->fname, "rb"))
     {
         seekInFile (ftmp, 0, SEEK_END);
         res = positionInFile (ftmp);        
@@ -223,13 +293,27 @@ int64_t zu_filesize_name (const char* filename)
     return res;
 }
 
+//-----------------------------------------------------------------
+static int bzSeekForward (ZUFILE *f, int64_t nbytes)
+{
+    std::vector<char> buf (ZU_BUFREADSIZE);
+    while (nbytes > 0) {
+        const int nb = zu_read (f, buf.data (), std::min<int64_t> (nbytes, ZU_BUFREADSIZE));
+        if (nb == 0)
+            return -1;
+        nbytes -= nb;
+    }
+    return 0;
+}
 //----------------------------------------------------
 int zu_seek(ZUFILE *f, int64_t offset, int whence)
 {
     int res = 0;
-    int bzerror=BZ_OK;
     if (whence == SEEK_END) {
         return -1;              // TODO
+    }
+    if (whence == SEEK_CUR && f->type != ZU_COMPRESS_NONE) {
+        offset += f->pos;       // (SEEK_CUR has a bug in ZLIB)
     }
     
     switch(f->type) {         //SEEK_SET, SEEK_CUR
@@ -238,59 +322,27 @@ int zu_seek(ZUFILE *f, int64_t offset, int whence)
             f->pos = positionInFile ((FILE*)(f->zfile));
             break;
         case ZU_COMPRESS_GZIP :
-            // (SEEK_CUR has a bug in ZLIB)
-            if (whence != SEEK_SET)
-                offset += gztell ((gzFile)(f->zfile));
             res = gzseek ((gzFile)(f->zfile), offset, SEEK_SET) >= 0 ? 0 : -1;
             f->pos = gztell ((gzFile)(f->zfile));
             break;
         case ZU_COMPRESS_BZIP :
-            if (whence==SEEK_SET  &&  offset >= f->pos) {
-                res = zu_bzSeekForward(f, offset-f->pos);
-            }
-            else if (whence==SEEK_CUR) {
-                res = zu_bzSeekForward(f, offset);
-            }
-            else {    // BAD : reopen file
-                BZ2_bzReadClose (&bzerror,(BZFILE*)(f->zfile));
-                bzerror=BZ_OK;
+            if (offset < f->pos) {      // BAD : reopen file
+                closeBzipStream (f);
                 rewind(f->faux);
                 f->pos = 0;
-                f->zfile = (void *) BZ2_bzReadOpen(&bzerror,f->faux,0,0,NULL,0);
-                if (bzerror != BZ_OK) {
-                    BZ2_bzReadClose (&bzerror,(BZFILE*)(f->zfile));
-                    fclose(f->faux);
-                    f->zfile = nullptr;
-                    f->ok = 0;
-                }
-                res = zu_bzSeekForward(f, offset);
+                f->ok = 1;
+                if (! openBzipStream (f, nullptr, 0))
+                    return -1;
             }
+            res = bzSeekForward (f, offset - f->pos);
+            break;
+        case ZU_MEMORY :
+            if (offset < 0 || offset > f->size)
+                return -1;
+            f->pos = offset;
             break;
     }
     return res;
-}
-
-//-----------------------------------------------------------------
-int  zu_bzSeekForward(ZUFILE *f, int64_t nbytes_)
-// for internal use
-{
-    int64_t nbytes = nbytes_;
-    char buf[ZU_BUFREADSIZE];
-    int64_t nbread = 0;
-    int nb;
-    int bzerror=BZ_OK;
-    while (bzerror==BZ_OK  &&  nbytes>=ZU_BUFREADSIZE) {
-        nb = BZ2_bzRead(&bzerror,(BZFILE*)(f->zfile), buf, ZU_BUFREADSIZE);
-        nbytes -= nb;
-        nbread += nb;
-    }
-    if (bzerror==BZ_OK  &&  nbytes>0) {
-        nb = BZ2_bzRead(&bzerror,(BZFILE*)(f->zfile), buf, nbytes);
-        nbread += nb;
-    }
-    f->pos += nbread;
-
-    return nbread==nbytes_ ? 0 : -1;
 }
 
 //-----------------------------------------------------------------

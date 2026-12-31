@@ -22,16 +22,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //----------------------------------------------------------------
 Almanac Astro::getSunMoonAlmanac (time_t t, double lat, double lon)
 {
-    struct ln_rst_time rst;
-    struct ln_lnlat_posn observer;
+    struct ln_rst_time rst{};
+    struct ln_lnlat_posn observer{};
     double JD;
-    Almanac alm;
+    Almanac alm{};
     alm.date = t;
     alm.lat = lat;
     alm.lon = lon;
     observer.lat = lat; 
     observer.lng = lon;  
-    t = Util::timestampSetHour (t, 0,0,0);		// the day begins at midnight
+    t = Util::startOfDay (t);
     JD = ln_get_julian_from_timet (&t);  
     //----------------------------------------
     if (ln_get_solar_rst (JD, &observer, &rst) == 1)  {

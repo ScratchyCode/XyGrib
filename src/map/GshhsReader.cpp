@@ -20,6 +20,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 #include <QFile>
 
+#include <algorithm>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 //==========================================================
 // GshhsPolygon  (compatible avec le format .rim de RANGS)
 //==========================================================
@@ -40,34 +45,67 @@ GshhsPolygon::GshhsPolygon(ZUFILE *file_)
 
     if (ok)
     {
-        // Sanity-check the point count: a corrupt/truncated file can yield
-        // a garbage n, and the loop below would then allocate until EOF
-        // (brk spam / hang). No real GSHHS ring exceeds a few thousand
-        // points; 50 M is a generous bound.
-        if (n <= 0 || n > 50000000)
-            ok = false;
         antarctic = (west==0 && east==360);
-        double x, y=-90;
-
-        for (int i=0; i<n && ok; i++) {
-            x = GshhsPolygon::readInt4() * 1e-6;
-            if (greenwich && x > 270)
-                x -= 360;
-            y = GshhsPolygon::readInt4() * 1e-6;
-            lsPoints.push_back(new GshhsPoint(x,y));
-        }
+        readPoints (false);
         if (!ok)
-            return;   // EOF mid-ring: caller deletes via isOk(); dtor frees points
-        
+            return;   // EOF mid-ring: caller deletes via isOk()
+
         // force l'Antarctic à être un "rectangle" qui passe par le pôle
         if (antarctic) {
-            lsPoints.insert (lsPoints.begin(), 2, nullptr);
-            lsPoints [1] = new GshhsPoint(360, y);
-            lsPoints [0] = new GshhsPoint(360,-90);
-            lsPoints.push_back(new GshhsPoint(0,-90));
+            const double y = lsPoints.back ().lat;
+            lsPoints.insert (lsPoints.begin(), { GshhsPoint (360,-90), GshhsPoint (360, y) });
+            lsPoints.push_back (GshhsPoint (0,-90));
+            lonMin = std::min (lonMin, 0.0);
+            lonMax = std::max (lonMax, 360.0);
+            latMin = -90;
         }
-    
     }
+}
+//--------------------------------------------------------
+// The n points after the header: a full map has more than ten millions of them.
+//--------------------------------------------------------
+void GshhsPolygon::readPoints (bool isBigEndian)
+{
+    // Sanity-check the point count: a corrupt/truncated file can yield a garbage n, and
+    // the memory is taken only while there is something to read. No real GSHHS ring exceeds
+    // a few million points; 50 M is a generous bound.
+    if (n <= 0 || n > 50000000) {
+        ok = false;
+        return;
+    }
+    const auto toDegrees = [isBigEndian] (const unsigned char *b) {
+        const uint32_t v = isBigEndian
+                ? uint32_t (b[0])<<24 | uint32_t (b[1])<<16 | uint32_t (b[2])<<8 | b[3]
+                : uint32_t (b[3])<<24 | uint32_t (b[2])<<16 | uint32_t (b[1])<<8 | b[0];
+        return int32_t (v) * 1e-6;
+    };
+    const int some = 8192;
+    std::vector<unsigned char> bytes (size_t (std::min (n, some)) * 8);
+    lonMin = latMin = 1e30;
+    lonMax = latMax = -1e30;
+    if (n <= some)
+        lsPoints.reserve (n + 3);           // (3: see the Antarctic)
+    for (int done = 0; done < n; ) {
+        const int count = std::min (some, n - done);
+        if (zu_read (file, bytes.data (), count*8) != count*8) {
+            ok = false;
+            return;
+        }
+        for (int i = 0; i < count; i++) {
+            double x = toDegrees (&bytes [i*8]);
+            const double y = toDegrees (&bytes [i*8 + 4]);
+            if (greenwich && x > 270)
+                x -= 360;
+            lsPoints.push_back (GshhsPoint (x, y));
+            lonMin = std::min (lonMin, x);
+            lonMax = std::max (lonMax, x);
+            latMin = std::min (latMin, y);
+            latMax = std::max (latMax, y);
+        }
+        done += count;
+    }
+    if (n > some)
+        lsPoints.shrink_to_fit ();
 }
 
 //==========================================================
@@ -89,31 +127,14 @@ GshhsPolygon_WDB::GshhsPolygon_WDB(ZUFILE *file_)
     greenwich = false;
     antarctic = false;
     if (ok) {
-        // See GshhsPolygon::GshhsPolygon: bound n against corrupt files.
-        if (n <= 0 || n > 50000000)
-            ok = false;
-        for (int i=0; i<n && ok; i++) {
-            double x, y;
-            x = GshhsPolygon_WDB::readInt4() * 1e-6;
-            if (greenwich && x > 270)
-                x -= 360;
-            y = GshhsPolygon_WDB::readInt4() * 1e-6;
-            lsPoints.push_back(new GshhsPoint(x,y));
-        }
-        if (!ok)
-            return;   // EOF mid-ring: caller deletes via isOk(); dtor frees points
+        readPoints (true);
     }
 }
 
 
 //--------------------------------------------------------
 // Destructeur
-GshhsPolygon::~GshhsPolygon() {
-    for (auto & lsPoint : lsPoints) {
-        delete lsPoint;
-    }
-    lsPoints.clear();
-}
+GshhsPolygon::~GshhsPolygon() = default;
 
 
 //==========================================================
@@ -129,7 +150,6 @@ GshhsReader::GshhsReader (const QString& fpath, int quality)
     extraPath = Util::pathGshhsExtra ();
     gshhsRangsReader = new GshhsRangsReader(fpath, extraPath);
     isUsingRangsReader = true;
-    isListCreator = true;
     for (int qual=0; qual<5; qual++)
     {
         lsPoly_level1[qual] = new std::vector <GshhsPolygon*>;
@@ -144,35 +164,10 @@ GshhsReader::GshhsReader (const QString& fpath, int quality)
 }
 
 //-------------------------------------------------------
-// Recopie
-GshhsReader::GshhsReader (const GshhsReader &model)
-{
-    fpath = model.fpath;
-    gshhsRangsReader = new GshhsRangsReader(fpath);	
-    isUsingRangsReader = model.isUsingRangsReader;
-    // reuse lists of polygons
-    isListCreator = false;
-    for (int qual=0; qual<5; qual++)
-    {
-        lsPoly_level1[qual] = model.lsPoly_level1[qual];
-        lsPoly_level2[qual] = model.lsPoly_level2[qual];
-        lsPoly_level3[qual] = model.lsPoly_level3[qual];
-        lsPoly_level4[qual] = model.lsPoly_level4[qual];
-        lsPoly_boundaries[qual] = model.lsPoly_boundaries[qual];
-        lsPoly_rivers[qual] = model.lsPoly_rivers[qual];
-    }
-    userPreferredQuality = model.userPreferredQuality;
-    quality = model.quality;
-    setQuality(quality);
-}
-
-//-------------------------------------------------------
 // Destructeur
 GshhsReader::~GshhsReader () 
 {
     delete gshhsRangsReader;
-    if (! isListCreator)
-        return;
     clearLists();
     for (int qual=0; qual<5; qual++)
         for (auto *list : {lsPoly_level1[qual], lsPoly_level2[qual], lsPoly_level3[qual],
@@ -181,42 +176,29 @@ GshhsReader::~GshhsReader ()
 }
 
 //-----------------------------------------------------------------------
-void GshhsReader::clearLists () 
+void GshhsReader::clearLists ()
 {
-    std::vector <GshhsPolygon*>::iterator itp;
     for (int qual=0; qual<5; qual++)
+        clearLists (qual);
+}
+void GshhsReader::clearLists (int qual)
+{
+    const int before = generation;
+    for (auto *list : {lsPoly_level1[qual], lsPoly_level2[qual], lsPoly_level3[qual],
+                       lsPoly_level4[qual], lsPoly_boundaries[qual], lsPoly_rivers[qual]})
     {
-        for (itp=lsPoly_level1[qual]->begin(); itp != lsPoly_level1[qual]->end(); ++itp) {
-            delete *itp;
-            *itp = nullptr;
-        }
-        for (itp=lsPoly_level2[qual]->begin(); itp != lsPoly_level2[qual]->end(); ++itp) {
-            delete *itp;
-            *itp = nullptr;
-        }
-        for (itp=lsPoly_level3[qual]->begin(); itp != lsPoly_level3[qual]->end(); ++itp) {
-            delete *itp;
-            *itp = nullptr;
-        }
-        for (itp=lsPoly_level4[qual]->begin(); itp != lsPoly_level4[qual]->end(); ++itp) {
-            delete *itp;
-            *itp = nullptr;
-        }
-        for (itp=lsPoly_boundaries[qual]->begin(); itp != lsPoly_boundaries[qual]->end(); ++itp) {
-            delete *itp;
-            *itp = nullptr;
-        }
-        for (itp=lsPoly_rivers[qual]->begin(); itp != lsPoly_rivers[qual]->end(); ++itp) {
-            delete *itp;
-            *itp = nullptr;
-        }
-        lsPoly_level1[qual]->clear();
-        lsPoly_level2[qual]->clear();
-        lsPoly_level3[qual]->clear();
-        lsPoly_level4[qual]->clear();
-        lsPoly_boundaries[qual]->clear();
-        lsPoly_rivers[qual]->clear();
+        if (list->empty ())
+            continue;
+        for (GshhsPolygon *polygon : *list)
+            delete polygon;
+        std::vector <GshhsPolygon*> ().swap (*list);        // (its memory too)
+        generation ++;
     }
+#ifdef __GLIBC__
+    // Many small blocks: they stay to the program, unless it is asked to give them back.
+    if (qual >= 3 && generation != before)
+        malloc_trim (0);
+#endif
 }
 //-----------------------------------------------------------------------
 // extension du nom de fichier gshhs selon la qualité
@@ -273,11 +255,11 @@ bool GshhsReader::gshhsFilesExists(int quality)
         return false;
     if (filesFound [quality])
         return true;
-    if (zu_can_read_file (qPrintable(getFileName_gshhs(quality))) == 0)
+    if (zu_can_read_file (getFileName_gshhs(quality)) == 0)
         return false;
-    if (zu_can_read_file (qPrintable(getFileName_boundaries(quality))) == 0)
+    if (zu_can_read_file (getFileName_boundaries(quality)) == 0)
         return false;
-    if (zu_can_read_file (qPrintable(getFileName_rivers(quality))) == 0)
+    if (zu_can_read_file (getFileName_rivers(quality)) == 0)
         return false;
     filesFound [quality] = true;            // (the others can still be downloaded)
     return true;
@@ -292,7 +274,7 @@ void GshhsReader::readGshhsFiles()
     // Bordures des continents (4 niveaux) (gshhs_[clihf].b)
     if (lsPoly_level1[quality]->empty()) { // on ne lit qu'une fois le fichier
         fname = getFileName_gshhs(quality);
-        file = zu_open(qPrintable(fname), "rb");
+        file = zu_open (fname);
         if (file != nullptr) {
             
             ok = true;
@@ -333,7 +315,13 @@ void GshhsReader::setQuality(int quality_) // 5 levels: 0=low ... 4=full
     quality = quality_;
     if (quality < 0) quality = 0;
     else if (quality > 4) quality = 4;
-    
+
+    // The two levels of the optional pack are hundreds of MB: they stay in memory while the
+    // map is that near. The others are kept, not to read them again at every zoom.
+    for (int other = 3; other < 5; other++)
+        if (other != quality)
+            clearLists (other);
+
     gshhsRangsReader->setQuality(quality);
 
     if (!isUsingRangsReader) {
@@ -343,7 +331,7 @@ void GshhsReader::setQuality(int quality_) // 5 levels: 0=low ... 4=full
     // Frontières politiques
     if (lsPoly_boundaries[quality]->empty()) { // on ne lit qu'une fois le fichier
         fname = getFileName_boundaries(quality);
-        file = zu_open(qPrintable(fname), "rb");
+        file = zu_open (fname);
         if (file != nullptr) {
             ok = true;
             while (ok) {
@@ -362,7 +350,7 @@ void GshhsReader::setQuality(int quality_) // 5 levels: 0=low ... 4=full
     // Rivières
     if (lsPoly_rivers[quality]->empty()) { // on ne lit qu'une fois le fichier
         fname = getFileName_rivers(quality);
-        file = zu_open(qPrintable(fname), "rb");
+        file = zu_open (fname);
         if (file != nullptr) {
             ok = true;
             while (ok) {
@@ -426,10 +414,10 @@ int GshhsReader::GSHHS_scaledPoints(
     int xx, yy, oxx=0, oyy=0;
     int j = 0;
     
-    for  (auto & lsPoint : pol->lsPoints)
+    for  (const GshhsPoint & lsPoint : pol->lsPoints)
     {
-        x = lsPoint->lon+decx;
-        y = lsPoint->lat;
+        x = lsPoint.lon+decx;
+        y = lsPoint.lat;
         // Ajustement d'échelle
         proj->map2screen(x, y, &xx, &yy);
         if (j==0 || (oxx!=xx || oyy!=yy))  // élimine les ponts trop proches

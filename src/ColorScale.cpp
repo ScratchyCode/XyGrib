@@ -55,9 +55,8 @@ bool ColorScale::readFile (const QString& filename, double kv, double offset)
     ColorElement *ea, *eb;
     char buf [1000];
     Util::cleanVectorPointers (colors);
-    ZUFILE *f = zu_open (qPrintable(filename), "r");
+    ZUFILE *f = zu_open (filename);
     if (f) {	
-        char *oldlocale = setlocale (LC_NUMERIC, "C");
         double va = -1e300;		// previous element values
         int ra=0, ga=0, ba=0;
         int ralpha = 255;
@@ -66,14 +65,22 @@ bool ColorScale::readFile (const QString& filename, double kv, double offset)
         int r, g, b;
         int alpha;
         while (zu_fgets(buf, 1000, f)) {
-            if (strlen(buf) == 0 || buf[0] =='#')
+            if (buf[0] == '#')
                 continue;
-            if (sscanf(buf, "%lf %d %d %d %d", &v,&r,&g,&b, &alpha) != 5) {
+            // value red green blue, and the opacity if it is there
+            const QByteArrayList words = QByteArray (buf).simplified ().split (' ');
+            bool ok = words.size () >= 4;
+            for (int i=0; ok && i<4; i++)
+                words [i].toDouble (&ok);
+            if (! ok)
+                continue;
+            v = words [0].toDouble () * kv + offset;
+            r = words [1].toInt ();
+            g = words [2].toInt ();
+            b = words [3].toInt ();
+            alpha = words.size () > 4 ? words [4].toInt (&ok) : 255;
+            if (! ok)
                 alpha = 255;
-                if (sscanf(buf, "%lf %d %d %d", &v,&r,&g,&b) != 4)
-                    continue;
-            }
-            v = v*kv + offset;
             if (v > va) {
                 ea = new ColorElement (va, v, ra,ga,ba, r,g,b, ralpha);
                 assert (ea);
@@ -107,7 +114,6 @@ bool ColorScale::readFile (const QString& filename, double kv, double offset)
         ea->vmin = eb->vmin - (eb->vmax-eb->vmin);   // same length than first real element
         ea->vmax = eb->vmin;                 // same length than first real element
         ea->ra=ea->rb; ea->ga=ea->gb; ea->ba=ea->bb;  // unique color
-        setlocale (LC_NUMERIC, oldlocale);
     }
     else {
         DBG ("Error: can't open file %s", qPrintable(filename));
@@ -150,20 +156,12 @@ void ColorElement::dbg ()
     DBG("ColorElement: (%g->%g) (%d %d %d)->(%d %d %d)", vmin,vmax,ra,ga,ba,rb,gb,bb);
 }
 
-ColorElement::ColorElement (double vmin, double vmax, 
+ColorElement::ColorElement (double v0, double v1,
                              int ra, int ga, int ba,
                              int rb, int gb, int bb, int alpha
 ) {
-    if (vmin >= vmax) {
-        DBG ("Color error: vmin=%g vmax=%g", vmin, vmax);
-        if (vmin == vmax)
-            vmax = vmin+1;
-        else {
-            double vt=vmin; vmin=vmax; vmax=vt;
-        }
-    }
-    this->vmin = vmin;
-    this->vmax = vmax;
+    vmin = std::min (v0, v1);
+    vmax = v0 == v1 ? v0+1 : std::max (v0, v1);
     this->ra = ra;  this->ga = ga;  this->ba = ba;
     this->rb = rb;  this->gb = gb;  this->bb = bb;
     this->alpha = alpha;

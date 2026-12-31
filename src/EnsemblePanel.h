@@ -69,14 +69,14 @@ class EnsemblePanel : public QDockWidget
     private:
         EnsembleDownload *download;
         LastTask          task;             // the calculations of the charts
-        AngleSpinBox     *sbLat, *sbLon;
-        PanelTools::PickButton *btPick;
+        AngleSpinBox     *sbLat{}, *sbLon{};
+        PanelTools::PickButton *btPick{};
         std::vector<QCheckBox *> quantities;
-        QSpinBox         *sbDays;
-        QLabel           *lbDays;
+        QSpinBox         *sbDays{};
+        QLabel           *lbDays{};
         EnsembleDownloadBox *box;
-        QLabel           *lbRun, *lbNotes;
-        QComboBox        *cbPrecipitation;
+        QLabel           *lbRun{}, *lbNotes{};
+        QComboBox        *cbPrecipitation{};
         std::vector<TimeChart *> charts;    // one for each quantity
         int  time = -1;                     // under their cursors
         bool hasPoint = false;

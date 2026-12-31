@@ -139,7 +139,7 @@ QRadioButton * DialogChooseLang::addLanguage (const QString& name, const QString
 //===========================================================================
 // DialogGraphicsParams
 //===========================================================================
-DialogGraphicsParams::DialogGraphicsParams (QWidget *parent) : DialogBoxBase (parent)
+DialogGraphicsParams::DialogGraphicsParams (QWidget *parent) : DialogBoxBase (parent), Ui_GraphicsParamsDialog()
 {
     setupUi(this);
     initInterface();

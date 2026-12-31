@@ -31,6 +31,8 @@ class TestRendering : public QObject
         void placesDoNotDependOnOldMemory ();
         void wheelNeverJumps ();
         void placeIsWrittenWhenTheMapStops ();
+        void startsWithTheMapOfTheLastTime_data ();
+        void startsWithTheMapOfTheLastTime ();
         void areaIsShownWhole_data ();
         void areaIsShownWhole ();
         void valuesAcrossGreenwich ();
@@ -47,6 +49,8 @@ class TestRendering : public QObject
         void handlesComeBeforeTheMap ();
         void tableClosesWithItsFile_data ();
         void tableClosesWithItsFile ();
+        void optionsOfTheMapWithoutAFile ();
+        void animationIsNotDisturbed ();
 
     private:
         // The map as the user sees it, in device pixels.

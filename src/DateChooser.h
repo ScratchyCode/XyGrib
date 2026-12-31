@@ -80,7 +80,7 @@ class DateChooser : public QWidget
         void setListDates (std::set<time_t> * listDates, 
                            time_t currentDate );
         
-        void  paintEvent(QPaintEvent *ev);
+        void  paintEvent(QPaintEvent *ev) override;
 };
 
 #endif

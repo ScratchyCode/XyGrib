@@ -146,9 +146,10 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
         // Scalar-field colormap layer (empty clears it).
         void setField (const FieldLayer& field);
 
-        // Coast fill as flat geometry: interleaved u, v, r, g, b, a per
-        // vertex (projection units). Empty clears the layer.
-        void setCoastFill (const std::vector<float>& verts);
+        // Coast fill as flat geometry: vertices in projection units, and three
+        // of them for each triangle. Empty clears the layer.
+        void setCoastFill (const std::vector<FillVertex>& verts,
+                           const std::vector<uint32_t>& triangles);
 
         // Stroke segments (coast outlines, borders, rivers), same layout as
         // the isolines. Empty clears the layer.
@@ -243,7 +244,8 @@ class MapGLCanvas : public QOpenGLWidget, protected QOpenGLExtraFunctions
         bool         m_fieldInterpolate = true;
         QOpenGLShaderProgram *m_coastProg = nullptr;
         QOpenGLBuffer         m_coastVbo  { QOpenGLBuffer::VertexBuffer };
-        int                  m_coastCount = 0;
+        QOpenGLBuffer         m_coastIndices { QOpenGLBuffer::IndexBuffer };
+        int                  m_coastCount = 0;          // indices
         // Only the scalars needed by the shader uniforms (copying the whole
         // FieldLayer would duplicate the grid/lut/map vectors every render).
         double       m_fieldLon0 = 0, m_fieldLat0 = 0;

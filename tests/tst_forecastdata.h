@@ -45,6 +45,9 @@ class TestForecastData : public QObject
         void largeFilesFitInMemory ();
         void worldStaysClosedWhenThinned ();
         void dryAirHasADewPoint ();
+        void dayStartsInTheChosenTimeZone_data ();
+        void dayStartsInTheChosenTimeZone ();
+        void writtenNumbersAreTheNearest ();
         void nativeGridKeepsItsDetail ();
         void globalNativeGridKeepsItsDetail ();
         void nativeGridFitsInMemory ();

@@ -71,9 +71,6 @@ static QString levelSetting (const char *name, int index)
 
 //-----------------------------------------------------------
 void MainWindow::autoClose () {		// for debuging purpose
-    QTimer *timer = new QTimer(this);
-    connect(timer, SIGNAL(timeout()), this, SLOT(slotFile_Quit()));
-    //timer->start (300);
 }
 
 //-----------------------------------------------------------
@@ -423,8 +420,6 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(mb->acHelp_APropos, SIGNAL(triggered()), this, SLOT(slotHelp_APropos()));
     connect(mb->acCheckForUpdates, SIGNAL(triggered()), this, SLOT(slotCheckForUpdates()));
 
-    if (maintenanceToolLocation != "")
-        connect(mb->acRunMaintenanceTool, SIGNAL(triggered()), this, SLOT(slotRunMaintenanceTool()));
 
     connect(mb->acHelp_AProposQT, SIGNAL(triggered()), this, SLOT(slotHelp_AProposQT()));
 
@@ -599,8 +594,7 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 {
     setWindowIcon (QIcon (Util::pathIcon("xyGrib")));
 
-    maintenanceToolLocation = findMaintenanceTool(); // needed before menubar creation as MaintenanceTool menu item is conditional
-    menuBar = new MenuBar(this, (maintenanceToolLocation != ""));
+    menuBar = new MenuBar(this);
     assert(menuBar);
     //---------------------------------------------------
     // Projection
@@ -811,16 +805,15 @@ void MainWindow::initProjection()
     delete proj;
     proj = nullptr;
 
-    int idproj = Util::getSetting("projectionId", Projection::PROJ_ZYGRIB).toInt();
-    // First start: a map of the world, not a few pixels of it.
-    double cx = (double) Util::getSetting("projectionCX", 10.0).toDouble();
-    double cy = (double) Util::getSetting("projectionCY", 15.0).toDouble();
-    double scale = (double) Util::getSetting("projectionScale", 3.6).toDouble();
+    int idproj = Util::getSetting ("projectionId", -1).toInt ();
+    // As long as nothing is written, the centre is in degrees: that of the first start, a map
+    // of the world, or the one saved by the versions that started with the projection
+    // "ZyGrib". Afterwards it is in the units of the projection.
+    const bool inDegrees = idproj < 0;
+    double cx = Util::getSetting ("projectionCX", 10.0).toDouble ();
+    double cy = Util::getSetting ("projectionCY", 25.0).toDouble ();
+    double scale = Util::getSetting ("projectionScale", 3.6).toDouble ();
 
-    // Sanitize the saved projection.  Old versions (and panning/resizing
-    // races) could store a centre latitude far outside [-90,90].  Such a
-    // state leaves the whole map off-screen (only a thin band is drawn),
-    // so recover with sane defaults instead of showing a black map.
     if (!qIsFinite (cx))
         cx = 0.0;
     if (!qIsFinite (cy))
@@ -832,27 +825,36 @@ void MainWindow::initProjection()
         cx -= 360.0;
     else if (cx < -180.0)
         cx += 360.0;
-    if (cy < -90.0 || cy > 90.0)
-        cy = 0.0;
 
     switch (idproj)
     {
+        case Projection::PROJ_ZYGRIB :
+            proj = new Projection_ZYGRIB (width(), height(), cx, cy, scale);
+            break;
         case Projection::PROJ_EQU_CYL :
             proj = new Projection_EQU_CYL (width(), height(), cx, cy, scale);
             break;
         case Projection::PROJ_CENTRAL_CYL :
             proj = new Projection_CENTRAL_CYL (width(), height(), cx, cy, scale);
             break;
-        case Projection::PROJ_MERCATOR :
-            proj = new Projection_MERCATOR (width(), height(), cx, cy, scale);
-            break;
         case Projection::PROJ_MILLER :
             proj = new Projection_MILLER (width(), height(), cx, cy, scale);
             break;
-
-        case Projection::PROJ_ZYGRIB :
         default :
-            proj = new Projection_ZYGRIB (width(), height(), cx, cy, scale);
+            idproj = Projection::PROJ_MERCATOR;
+            proj = new Projection_MERCATOR (width(), height(), cx, cy, scale);
+    }
+    if (inDegrees) {
+        proj->setMapPointInScreen (cx, qBound (-89.0, cy, 89.0), width()/2, height()/2);
+        Util::setSettings ({{"projectionId", idproj}, {"projectionCX", proj->getCX ()},
+                            {"projectionCY", proj->getCY ()}});
+    }
+    else {
+        // Old versions could save a centre far from the Earth: only a thin band of the map
+        // was drawn. The equator then.
+        proj->pan (0, 0);
+        if (std::fabs (proj->getCY () - cy) > 1)
+            proj->setMapPointInScreen (cx, 0, width()/2, height()/2);
     }
     assert(proj);
     menuBar->setProjection(idproj);
@@ -860,7 +862,7 @@ void MainWindow::initProjection()
 //-------------------------------------------------
 void MainWindow::slotMap_Projection(QAction *act)
 {
-    int idproj = Projection::PROJ_ZYGRIB;
+    int idproj = Projection::PROJ_MERCATOR;
     MenuBar  *mb = menuBar;
     if (act == mb->acMap_PROJ_ZYGRIB)
         idproj = Projection::PROJ_ZYGRIB;
@@ -1431,7 +1433,6 @@ void MainWindow::connectPOI (POI *poi)
         else {
             Settings::deleteSettingsPOI (poi->getCode() );
             delete poi;
-            poi = nullptr;
         }
     }
 }
@@ -2764,77 +2765,12 @@ void MainWindow::slotCheckForUpdates()
             "https://api.github.com/repos/ScratchyCode/XyGrib/releases/latest");
     request.setRawHeader ("Accept", "application/vnd.github+json");
     reply = networkManager->get(request);
-    connect (reply, SIGNAL(errorOccurred(QNetworkReply::NetworkError)),
-                    this, SLOT(slotNetworkError (QNetworkReply::NetworkError)));
     connect (reply, SIGNAL(finished()),
              this, SLOT(slotFinished ()));
 
 }
 
 
-//-----------------------------------------------------
-void MainWindow::slotRunMaintenanceTool()
-{
-    bool result;
-    int res;
-    QProcess process;
-
-//    DBGQS(maintenanceToolLocation);
-
-    QString question = tr("It is recommended to exit XyGrib while running the Maintenance Tool. Do you wish to exit XyGrib?");
-    res = QMessageBox::question(this,tr("Exit XyGrib?"),question, QMessageBox::Yes, QMessageBox::No);
-
-    if (res == QMessageBox::Yes){  // user wishes to exit
-        result = process.startDetached(maintenanceToolLocation);
-        if (!result){
-            QMessageBox::warning(this,tr("Failure"), tr("Unable to find the XyGrib Maintenance Tool. Please start it from the desktop facilities"));
-        } else {
-            exit(0);
-        }
-
-    } else { // user does not wish to exit
-        result = process.startDetached(maintenanceToolLocation);
-        if (!result){
-            QMessageBox::warning(this,tr("Failure"), tr("Unable to find the XyGrib Maintenance Tool. Please start it from the desktop facilities"));
-        }
-    }
-
-
-}
-
-//-----------------------------------------------------
-QString MainWindow::findMaintenanceTool()
-{
-    QString filepath = "";
-#ifdef Q_OS_WIN
-    filepath = "\"" + QCoreApplication::applicationDirPath() + "/XyGribMaintenanceTool.exe\"";
-#endif
-
-#ifdef Q_OS_MAC
-    QDir path(QCoreApplication::applicationDirPath());
-    path.cdUp();
-    path.cdUp();
-    path.cdUp();
-    filepath = path.absolutePath() + "/XyGribMaintenanceTool.app/Contents/MacOS/XyGribMaintenanceTool";
-#endif
-
-#ifdef Q_OS_LINUX
-    // there is an issue with AppImage builds as applicationDirPath returns a path inside the image container
-    // ... so the install location on the outer file system needs to be searched
-
-    QStringList slist = {QCoreApplication::applicationDirPath(), "/opt/XyGrib/", "~/bin/XyGrib", "~/.local/XyGrib", "/usr/local/XyGrib",  "/usr/local/share/XyGrib", "/usr/share/XyGrib"};
-    filepath = QStandardPaths::findExecutable("XyGribMaintenanceTool", slist);
-
-#endif
-//    DBGQS("Expected file path is: "+filepath);
-
-     return filepath;
-}
-//-----------------------------------------------------
-QString MainWindow::getMTLocation()
-{
-    return maintenanceToolLocation;
-}
 //-----------------------------------------------------
 void MainWindow::slotFinished()
 {
@@ -2887,20 +2823,6 @@ void MainWindow::slotFinished()
     startCheckUpdateFlag = false;
 }
 
-//-----------------------------------------------------
-void MainWindow::slotNetworkError(QNetworkReply::NetworkError)
-{
-    if (!downloadError) {
-        downloadError = true;
-        if (false)
-        {
-            errorMessage = reply->errorString();
-            QMessageBox::critical (this, tr("Network Error"), errorMessage);
-
-        }
-    }
-
-}
 //----------------------------------------------------------
 //  Method to compare two versions. Returns 1 if v2 is
 // smaller, -1 if v1 is smaller, 0 if equal

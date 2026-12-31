@@ -16,14 +16,17 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
-#include <limits>
 #include <new>
 #include <set>
 
 #include "GribRecord.h"
 #include "SailRoute.h"
+
+// Of a grid: more than this is the header of a damaged file (see G2_MAX_POINTS too).
+static constexpr int64_t MAX_POINTS = 100000000;
 
 //-------------------------------------------------------------------------------
 // Adjust data type from different meteo center
@@ -569,7 +572,6 @@ void  GribRecord::translateDataType ()
     //------------------------
     else
     {
-//        this->print("translateDataType() : Unknown Center GribRecord");
 //		this->knownData = false;
         dataCenterModel = OTHER_DATA_CENTER;
         this->knownData = true;
@@ -656,33 +658,14 @@ bool GribRecord::verticalDataAreMirrored() {
             return true;
         }
     }
-    else {
-        //print ("verticalDataAreMirrored()");
-    }
     
     return false;
 }
 
 //-------------------------------------------------------------------------------
-void GribRecord::print (const char *title)
-{
-fprintf(stderr,"====== GribRecord %d : %s\n", id, title);
-fprintf(stderr,"idCenter=%d idModel=%d idGrid=%d\n", idCenter,idModel,idGrid);
-fprintf(stderr,"dataType=%d levelType=%d levelValue=%d\n", dataType, levelType,levelValue);
-fprintf(stderr,"hour=%02g  cur=%s  ref=%s\n", (curDate-refDate)/3600.0,strCurDate,strRefDate);
-fprintf(stderr,"sav   xmin=%f xmax=%f    ymin=%f ymax=%f   savDi=%f savDj=%f\n", savXmin,savXmax,savYmin,savYmax, savDi,savDj);
-fprintf(stderr,"final xmin=%f xmax=%f    ymin=%f ymax=%f\n", xmin,xmax,ymin,ymax);
-fprintf(stderr,"Ni=%d Nj=%d    entireWorldInLongitude=%d\n", Ni,Nj, (int)entireWorldInLongitude);
-fprintf(stderr,"hasDiDj=%d Di,Dj=(%f %f)\n", hasDiDj, savDi,savDj);
-fprintf(stderr,"final     Di,Dj=(%f %f)\n", Di,Dj);
-fprintf(stderr,"hasBMS=%d isScanIpositive=%d isScanJpositive=%d isAdjacentI=%d\n",
-                       hasBMS, isScanIpositive,isScanJpositive,isAdjacentI );
-}
-
-//-------------------------------------------------------------------------------
 // Lecture depuis un fichier
 //-------------------------------------------------------------------------------
-GribRecord::GribRecord (ZUFILE* file, int id_)
+GribRecord::GribRecord (ZUFILE* file, int id_, bool withValues)
 {
     id = id_;
     seekStart = zu_tell(file);
@@ -705,7 +688,7 @@ GribRecord::GribRecord (ZUFILE* file, int id_)
         ok = ok && zu_seek(file, fileOffset3+sectionSize3, SEEK_SET) == 0;
     }
     if (ok) {
-        ok = readGribSection4_BDS (file);
+        ok = readGribSection4_BDS (file, withValues);
         ok = ok && zu_seek(file, fileOffset4+sectionSize4, SEEK_SET) == 0;
     }
     if (ok) {
@@ -716,29 +699,22 @@ GribRecord::GribRecord (ZUFILE* file, int id_)
 //        zu_seek (file, seekStart+totalSize, SEEK_SET);
     }
     
-    if (ok && hasBMS) { // replace the BMS bits table with a faster bool table
-        boolBMStab = new bool [Ni*Nj];
-        assert (boolBMStab);
-        for (int j=0; j<Nj; j++) {
-            for (int i=0; i<Ni; i++) {
-                boolBMStab [j*Ni+i] = hasValueInBitBMS (i,j);
-            }
-        }
-    }
-    
+    // (the points without a value are GRIB_NOTDEF)
+    BMSbits.clear ();
+    BMSbits.shrink_to_fit ();
+    if (! values && withValues)
+        ok = false;
     checkOrientation ();
     if (ok) {
         grid = std::make_shared<PlateCarree>(Ni, Nj, xmin, ymin, Di, Dj);
         translateDataType ();
         setDataType (dataType);
 
-        entireWorldInLongitude = (fabs(xmax-xmin)>=360.0)||(fabs(xmax-360.0+Di-xmin) < fabs(Di/20));
+        entireWorldInLongitude = isAroundTheWorld ();
         //DBG("xmin=%g xmax=%g Di=%g %g entireWorldInLongitude=%d : ", xmin, xmax, Di, 
         //			fabs(xmax-360.0+Di-xmin),(int)entireWorldInLongitude);
-        //this->print("");
     }
     else {
-        //this->print("");
     }
 }
 //-------------------------------------------------------------------------------
@@ -749,32 +725,11 @@ GribRecord::GribRecord (const GribRecord &rec)
 {
     *this = rec;
     setDuplicated (true);
-    // recopie les champs de bits
-    if (rec.BMSbits != nullptr) {
-        int size = rec.sectionSize3-6;
-        this->BMSbits = new zuchar[size];
-        assert (this->BMSbits);
-        for (int i=0; i<size; i++)
-            this->BMSbits[i] = rec.BMSbits[i];
-    }
-    if (rec.boolBMStab != nullptr) {
-        int size = rec.Ni*rec.Nj;
-        this->boolBMStab = new bool[size];
-        assert (this->boolBMStab);
-        for (int i=0; i<size; i++)
-            this->boolBMStab[i] = rec.boolBMStab[i];
-    }
-}
-//--------------------------------------------------------------------------
-GribRecord::~GribRecord()
-{
-    delete [] BMSbits;
-    delete [] boolBMStab;
 }
 //------------------------------------------------------------------------------
 void  GribRecord::checkOrientation ()
 {
-    if (!ok || !values || ymin==ymax
+    if (!ok || ymin==ymax
         || Ni<=1 || Nj<=1
     ) {
         ok = false;
@@ -819,7 +774,8 @@ void GribRecord::reverseData (char orientation) // orientation = 'H' or 'V'
 {
     int i, j, i1, j1, i2, j2;
     data_t v;
-    bool b;
+    if (! values)               // only the header is known
+        return;
     data_t *data = values->fixedData ();
     if (orientation == 'H') 
     {
@@ -829,11 +785,6 @@ void GribRecord::reverseData (char orientation) // orientation = 'H' or 'V'
                 v = data [j*Ni+i1];
                 data [j*Ni+i1] = data [j*Ni+i2];
                 data [j*Ni+i2] = v;
-                if (boolBMStab) {
-                    b = boolBMStab [j*Ni+i1];
-                    boolBMStab [j*Ni+i1] = boolBMStab [j*Ni+i2];
-                    boolBMStab [j*Ni+i2] = b;
-                }
             }
         } 
     }
@@ -845,15 +796,40 @@ void GribRecord::reverseData (char orientation) // orientation = 'H' or 'V'
                 v = data [j1*Ni+i];
                 data [j1*Ni+i] = data [j2*Ni+i];
                 data [j2*Ni+i] = v;
-                if (boolBMStab) {
-                    b = boolBMStab [j1*Ni+i];
-                    boolBMStab [j1*Ni+i] = boolBMStab [j2*Ni+i];
-                    boolBMStab [j2*Ni+i] = b;
-                }
             }
         }
     }
 }	
+//------------------------------------------------------------------------------
+void GribRecord::thin (double maxCells)
+{
+    const double cells = double (Ni) * Nj;
+    if (! ok || ! values || ! values->isFixed () || maxCells <= 0 || cells <= maxCells)
+        return;
+    int step = int (std::ceil (std::sqrt (cells / maxCells)));
+    // The columns around the world have to stay evenly spaced.
+    const int around = xmax-xmin >= 360.0 ? Ni-1 : Ni;
+    while (entireWorldInLongitude && step < Ni/2 && around % step != 0)
+        step ++;
+    step = std::min (step, std::min (Ni, Nj) - 1);
+    if (step < 2)
+        return;
+    const int ni = (Ni-1)/step + 1, nj = (Nj-1)/step + 1;
+    const data_t *all = values->fixedData ();
+    GribValues::Block few (new data_t [size_t (ni)*nj]);
+    for (int j=0; j<nj; j++)
+        for (int i=0; i<ni; i++)
+            few [j*ni+i] = all [j*step*Ni + i*step];
+    values = GribValues::fixed (few, ni, nj);
+    Ni = ni;
+    Nj = nj;
+    Di *= step;
+    Dj *= step;
+    xmax = xmin + (Ni-1)*Di;
+    ymax = ymin + (Nj-1)*Dj;
+    grid = std::make_shared<PlateCarree>(Ni, Nj, xmin, ymin, Di, Dj);
+    entireWorldInLongitude = isAroundTheWorld ();
+}
 //------------------------------------------------------------------------------
 void  GribRecord::setDataCode(const DataCode &dtc)
 {
@@ -894,19 +870,16 @@ void  GribRecord::changeAllData (F change)
 {
     if (! values)               // only the header is known: see Grib2Record
         return;
-    const int size = Ni*Nj;
-    if (data_t *data = values->fixedData ()) {
-        for (int i=0; i<size; i++)
-            if (boolBMStab ? boolBMStab [i] : data [i] != GRIB_NOTDEF)
-                data [i] = change (data [i]);
-        return;
-    }
-    values = values->changedBy ([size, change] (data_t *data) {
+    const auto changeAll = [size = Ni*Nj, change] (data_t *data) {
         for (int i=0; i<size; i++)
             if (data [i] != GRIB_NOTDEF)
                 data [i] = change (data [i]);
         return true;
-    });
+    };
+    if (values->isFixed ())
+        changeAll (values->fixedData ());
+    else
+        values = values->changedBy (changeAll);
 }
 
 //-------------------------------------------------------------------------------
@@ -985,19 +958,15 @@ void GribRecord::substract(const GribRecord &rec)
         return;
 
     const int size = Ni *Nj;
-    // (GRIB1 has a table of the points with a value)
-    const auto change = [size, other = rec.values] (data_t *data, bool *isPresent) {
+    const auto change = [size, other = rec.values] (data_t *data) {
         const GribValues::Block before = other->get ();
         if (! before)
             return false;
         for (int i=0; i<size; i++) {
             if (before [i] == GRIB_NOTDEF)
                 continue;
-            if (! GribDataIsDef(data [i])) {
+            if (! GribDataIsDef(data [i]))
                 data [i] = -before [i];
-                if (isPresent)
-                    isPresent [i] = true;
-            }
             else
                 data [i] -= before [i];
             if (data [i] < 0.)
@@ -1006,9 +975,9 @@ void GribRecord::substract(const GribRecord &rec)
         return true;
     };
     if (values->isFixed ())
-        change (values->fixedData (), boolBMStab);
+        change (values->fixedData ());
     else
-        values = values->changedBy ([change] (data_t *data) {return change (data, nullptr);});
+        values = values->changedBy (change);
 }
 //-------------------------------------------------------------------------------
 void GribRecord::combine (const GribRecord &a, const GribRecord &b,
@@ -1026,8 +995,6 @@ void GribRecord::combine (const GribRecord &a, const GribRecord &b,
         GribRecord there;
         if (other) {
             there = *other;
-            there.BMSbits = nullptr;            // (they are of the other one)
-            there.boolBMStab = nullptr;
             there.values = GribValues::fixed (vb, other->Ni, other->Nj);
         }
         const size_t size = size_t (ni) * nj;
@@ -1126,7 +1093,6 @@ bool GribRecord::readGribSection1_PDS(ZUFILE* file) {
     refminute = data1[16];
 
     refDate = UTC_mktime(refyear,refmonth,refday,refhour,refminute,0);
-    sprintf(strRefDate, "%04d-%02d-%02d %02d:%02d", refyear,refmonth,refday,refhour,refminute);
 
     periodP1  = data1[18];
     periodP2  = data1[19];
@@ -1188,7 +1154,16 @@ bool GribRecord::readGribSection2_GDS(ZUFILE* file) {
     savDi = Di;
     savDj = Dj;
     
-    while ( xmin> xmax   &&  Di >0) {   // horizontal size > 360 °
+    scanFlags = readChar(file);			// byte 28
+    isScanIpositive = (scanFlags&0x80) ==0;
+    isScanJpositive = (scanFlags&0x40) !=0;
+    isAdjacentI     = (scanFlags&0x20) ==0;
+
+    if (! isScanIpositive) {            // from east to west, see checkOrientation
+        while (xmin < xmax)
+            xmin += 360.0;
+    }
+    else while ( xmin> xmax   &&  Di >0) {   // horizontal size > 360 °
         xmin -= 360.0;
     }
      while ( xmax> 360) {
@@ -1198,15 +1173,10 @@ bool GribRecord::readGribSection2_GDS(ZUFILE* file) {
     hasDiDj = (resolFlags&0x80) !=0;
     isEarthSpheric = (resolFlags&0x40) ==0;
     isUeastVnorth =  (resolFlags&0x08) ==0;
-
-    scanFlags = readChar(file);			// byte 28
-    isScanIpositive = (scanFlags&0x80) ==0;
-    isScanJpositive = (scanFlags&0x40) !=0;
-    isAdjacentI     = (scanFlags&0x20) ==0;
     
     // 65535 is "not given": the rows do not all have the same length.
     if (Ni<=1 || Nj<=1 || Ni==65535 || Nj==65535
-            || (int64_t) Ni*Nj > std::numeric_limits<int>::max()) {
+            || (int64_t) Ni*Nj > MAX_POINTS) {
         erreur("Record %d: Ni=%d Nj=%d",id,Ni,Nj);
         ok = false;
     }
@@ -1215,7 +1185,6 @@ bool GribRecord::readGribSection2_GDS(ZUFILE* file) {
         Dj = (ymax-ymin) / (Nj-1);
     }
 // printf ("Ni=%d Nj=%d\n", Ni, Nj);
-//print ("readGribSection2_GDS");	
 
     return ok;
 }
@@ -1245,16 +1214,17 @@ bool GribRecord::readGribSection3_BMS(ZUFILE* file) {
         ok = false;
         return ok;
     }
-    BMSbits = new zuchar[sectionSize3-6];
-    for (zuint i=0; i<sectionSize3-6; i++) {
-        BMSbits[i] = readChar(file);
+    BMSbits.resize (sectionSize3-6);
+    if (zu_read (file, BMSbits.data (), BMSbits.size ()) != int (BMSbits.size ())) {
+        ok = false;
+        eof = true;
     }
     return ok;
 }
 //----------------------------------------------
 // SECTION 4: BINARY DATA SECTION (BDS)
 //----------------------------------------------
-bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
+bool GribRecord::readGribSection4_BDS(ZUFILE* file, bool withValues) {
     fileOffset4  = zu_tell(file);
     sectionSize4 = readInt3(file);  // byte 1-2-3
 
@@ -1298,12 +1268,19 @@ bool GribRecord::readGribSection4_BDS(ZUFILE* file) {
         ok = false;
     }
 
-    if (!ok) {
+    // Without a bitmap there is a value for each point: a damaged header can ask for the
+    // memory of many more points than there are.
+    const size_t nbPoints = (size_t) Ni*Nj;
+    if (ok && ! hasBMS && nbPoints > 4000000 && nbPoints*nbBitsInPack/8 > 2*(size_t) sectionSize4) {
+        erreur("Record %d: %d values are missing",id, int (nbPoints));
+        ok = false;
+    }
+
+    if (!ok || !withValues) {
         return ok;
     }
 
     // Allocate memory for the data
-    const size_t nbPoints = (size_t) Ni*Nj;
     auto ptr = new (std::nothrow) data_t[nbPoints];
     if (ptr == nullptr) {
         erreur("Record %d: out of memory",id);
@@ -1509,19 +1486,6 @@ zuint GribRecord::readPackedBits(const zuchar *buf, zuint first, zuint nbBits)
     val = val << bit;
     val = val >> (32-nbBits);
     return val;
-}
-
-//----------------------------------------------
-void  GribRecord::setRecordCurrentDate (time_t t)
-{
-    curDate = t;
-    struct tm *date = gmtime(&t);
-    zuint year   = date->tm_year+1900;
-    zuint month  = date->tm_mon+1;
-    zuint day    = date->tm_mday;
-    zuint hour   = date->tm_hour;
-    zuint minute = date->tm_min;
-    sprintf(strCurDate, "%04d-%02d-%02d %02d:%02d", year,month,day,hour,minute);
 }
 
 //----------------------------------------------

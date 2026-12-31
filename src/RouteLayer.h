@@ -106,7 +106,7 @@ class RouteLayer
         const SailRoute::Point *highlighted = nullptr;      // one of the above
 
         void drawLines (QPainter &pnt, const Projection *proj, double turn) const;
-        struct Triangle {QPointF place; bool isLand;};
+        struct Triangle {QPointF place; bool isLand{};};
         std::vector<Triangle> drawDangers (QPainter &pnt, const Projection *proj,
                                            double turn) const;
         void drawTriangles (QPainter &pnt, const std::vector<Triangle> &triangles) const;

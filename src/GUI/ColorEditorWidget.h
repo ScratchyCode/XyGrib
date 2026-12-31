@@ -18,8 +18,8 @@ class ColorTestZone : public QWidget
                     {return color;}
             
     private slots:
-        void   paintEvent(QPaintEvent *);
-        void   mouseReleaseEvent(QMouseEvent *);
+        void   paintEvent(QPaintEvent *) override;
+        void   mouseReleaseEvent(QMouseEvent *) override;
     private:
         QColor color;
 };

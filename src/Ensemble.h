@@ -50,13 +50,13 @@ int indexOfModel (const char *name);        // -1: it is not there
 
 struct Quantity
 {
-    const char *request;            // the word of GribRequestParams::atmParams
+    const char *request{};            // the word of GribRequestParams::atmParams
     DataCode    code;               // of the records
-    double      factor, offset;     // from the unit of the records to the one shown
-    const char *unit;
-    int         decimals;
-    double      isolines;           // step on a map, in the unit shown
-    bool        isAccumulated;      // the total of a period, or the value of a moment
+    double      factor{}, offset{};     // from the unit of the records to the one shown
+    const char *unit{};
+    int         decimals{};
+    double      isolines{};           // step on a map, in the unit shown
+    bool        isAccumulated{};      // the total of a period, or the value of a moment
     double      fromRecord (double value) const {return value*factor + offset;}
 };
 enum { PRESSURE, TEMPERATURE_850, GEOPOTENTIAL_500, PRECIPITATION, QUANTITIES };

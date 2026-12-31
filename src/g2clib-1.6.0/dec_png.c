@@ -16,9 +16,9 @@ struct png_stream {
 };
 typedef struct png_stream png_stream;
 
-void user_read_data(png_structp , png_bytep , png_uint_32 );
+void user_read_data(png_structp , png_bytep , png_size_t );
 
-void user_read_data(png_structp png_ptr,png_bytep data, png_uint_32 length)
+void user_read_data(png_structp png_ptr,png_bytep data, png_size_t length)
 /*
         Custom read function used so that libpng will read a PNG stream
         from memory instead of a file on disk.
@@ -95,7 +95,7 @@ int dec_png(unsigned char *pngbuf,g2int len,g2int *width,g2int *height,char *cou
 
 /*    Set new custom read function    */
 
-    png_set_read_fn(png_ptr,(png_voidp)&read_io_ptr,(png_rw_ptr)user_read_data);
+    png_set_read_fn(png_ptr,(png_voidp)&read_io_ptr,user_read_data);
 /*     png_init_io(png_ptr, fptr);   */
 
 /*     Read and decode PNG stream   */

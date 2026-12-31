@@ -186,7 +186,8 @@ class Util : public QObject
     static void dumpchars (const unsigned char *buf, size_t offset, size_t len);
 
     //---------------------------------------------------------------
-    static time_t timestampSetHour (time_t t, int hour, int min, int sec);
+    // Midnight, in the time zone chosen by the user.
+    static time_t startOfDay (time_t t);
 
     //----------------------------------------------------------------
     bool veryClose (double x, double y, double eps=1.e-8)  {return fabs(x-y) < eps;}

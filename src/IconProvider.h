@@ -70,7 +70,7 @@ class IconProvider : public GribProvider
         struct ParamSpec
         {
             QString name;   // DWD v1 parameter name, e.g. "T_2M"
-            int     levelPa; // pressure level in Pa, 0 for a surface field
+            int     levelPa{}; // pressure level in Pa, 0 for a surface field
         };
 
         // Native grid of a model, and the regular grid it is drawn on.

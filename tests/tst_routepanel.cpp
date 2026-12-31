@@ -212,7 +212,8 @@ QImage drawnAtLast (DepthLayer &depths, const Projection *proj, TileNetwork &net
 void TestRoutePanel::initTestCase ()
 {
     Settings::initializeSettingsDir ();
-    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME")),
+    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME"))
+                || qEnvironmentVariableIsSet ("CI"),        // a computer without a user
               "the tests must not touch the settings of the user");
     Settings::setUserSetting ("appDataDir", QStringLiteral (XYGRIB_SOURCE_DIR));
     QVERIFY (Settings::findAppDataDir ());

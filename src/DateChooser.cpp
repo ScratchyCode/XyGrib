@@ -87,6 +87,7 @@ void DateChooser::updateFonts ()
 //------------------------------------------------------------------------
 DateChooser::~DateChooser ()
 {	
+    delete popup;                       // (a window of its own)
     delete [] tabDates;
 }
 

@@ -588,7 +588,7 @@ bool Settings::findAppDataDir ()
     {	// second option is to locate app data files in shared area
 
         slist = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation);
-        foreach (QString str, slist)
+        for (const QString &str : std::as_const (slist))
         {
             DBGQS("Searching in: " + str);
 

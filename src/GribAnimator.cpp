@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 #include <cassert>
 #include <cstdint>
+#include <memory>
 
 #include <QMessageBox>
 #include <QDir>
@@ -31,13 +32,26 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 //=========================================================================================
-AnimImage::AnimImage () 
+AnimImage::AnimImage (const QPixmap &pixmap, time_t date_)
+    : date (date_)
 {
-    pixmap = nullptr;
+    const QImage image = pixmap.toImage ();
+    size = image.size ();
+    bytesPerLine = image.bytesPerLine ();
+    format = image.format ();
+    ratio = image.devicePixelRatio ();
+    // (the fastest level: an image of a map is a few areas of the same colour)
+    bytes = qCompress (image.constBits (), image.sizeInBytes (), 1);
 }
-AnimImage::~AnimImage () 
+QPixmap AnimImage::pixmap () const
 {
-    delete pixmap;
+    const QByteArray all = qUncompress (bytes);
+    if (all.size () < bytesPerLine * size.height () || all.isEmpty ())
+        return QPixmap ();
+    QImage image (reinterpret_cast<const uchar *> (all.constData ()),
+                  size.width (), size.height (), bytesPerLine, format);
+    image.setDevicePixelRatio (ratio);
+    return QPixmap::fromImage (image.copy ());
 }
 
 //=========================================================================================
@@ -192,7 +206,7 @@ void GribAnimator::showImage(int ind, bool showmsg)
     if (ind < 0 || size_t (ind) >= vectorImages.size()) return;
 
     currentImage = ind;
-    lbimage->setPixmap( *(vectorImages[currentImage]->pixmap) );
+    lbimage->setPixmap (vectorImages[currentImage]->pixmap ());
     if (showmsg) {
         lbmessage->setText(
             QString(tr("Image %1/%2 : %3"))
@@ -282,7 +296,6 @@ void GribAnimator::timerPauseOut()
 void GribAnimator::createImages()
 {
     QPainter pnt;
-    std::set<time_t>::iterator iter;
     int num=0;
     // XXX hack, find if we have been destroyed by processEvents() loop
     QPointer<GribAnimator> ref = this;
@@ -294,14 +307,11 @@ void GribAnimator::createImages()
     lbmessage->setFont(Font::getFont(FONT_StatusBar));
     closestatus=0;
     bool isEarthMapValid = false;
-    for (iter=gribplot->getListDates()->begin();
-                iter!=gribplot->getListDates()->end();   ++iter, num++)
+    // Between a picture and the next one the user can change the options of the file, which
+    // change its dates, and can add or delete points of interest.
+    const std::set<time_t> dates = *gribplot->getListDates ();
+    for (const time_t date : dates)
     {
-        time_t date = *iter;
-        
-//  		qApp->processEvents (); 
-        if (ref == nullptr || closestatus != 0) break;
-        
         currentImage = num;
         lbmessage->setText(
             QString(tr("Making animation : image %1/%2 : %3"))
@@ -313,28 +323,24 @@ void GribAnimator::createImages()
         qApp->processEvents ();
         if (ref == nullptr || closestatus != 0) break;
         
-        AnimImage *img = new AnimImage();
-        assert(img);
-        
-        img->date = date;
-        img->pixmap = drawer->createPixmap_GriddedData ( 
+        const std::unique_ptr<QPixmap> pixmap (drawer->createPixmap_GriddedData ( 
                                 date, isEarthMapValid, 
                                 gribplot,
                                 proj,
-                                lspois );
+                                terre->getListPOIs () ));
         isEarthMapValid = true;
         
-        if (img->pixmap == nullptr) {
+        if (pixmap == nullptr || pixmap->isNull ()) {
             QMessageBox::critical (nullptr,
                 tr("Error"),
                 tr("Need more memory."));
-            delete img;
             break;
         }
         
+        AnimImage *img = new AnimImage (*pixmap, date);
         vectorImages.push_back (img);
         showImage (currentImage, false);
-        createAnimProgressBar->setCurrentValue (num+1);
+        createAnimProgressBar->setCurrentValue (++num);
     }
 
     if (ref == nullptr  || closestatus != 0)
@@ -396,7 +402,6 @@ GribAnimator::GribAnimator (Terrain *terre)
     
     this->proj     = terre->getProjection()->clone();
     this->drawer   = new MapDrawer (* terre->getDrawer());
-    this->lspois   = terre->getListPOIs();
 
     W = proj->getW();
     H = proj->getH();

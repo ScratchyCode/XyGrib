@@ -120,6 +120,8 @@ g2int g2_unpack7(unsigned char *cgrib,g2int *iofst,g2int igdsnum,g2int *igdstmpl
       *fld=lfld;
 
       if (idrsnum == 0) {
+        if (idrstmpl[3] < 0 || idrstmpl[3] > 32
+              || ndpts*idrstmpl[3] > 8*(lensec-5)) return(7);
         if (simunpack(cgrib+ipos,idrstmpl,ndpts,lfld) != 0) return(7);
       }
       else if (idrsnum == 2 || idrsnum == 3) {

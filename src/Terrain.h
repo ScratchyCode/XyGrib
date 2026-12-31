@@ -200,7 +200,7 @@ private:
 
     //-----------------------------------------------
     Projection  *proj;
-    GisReader   *gisReader;
+    GisReader   *gisReader{};
 
     GriddedPlotter  *griddedPlot;
     
@@ -225,29 +225,25 @@ private:
     // once per (projection, coastline detail level, display settings) and
     // placed by shader uniforms, so panning and zooming never re-project it.
     //
-    // Rings are kept per polygon in projection units, with their fill
-    // tessellated and their strokes built once per cache. Nothing is culled
-    // for the land: the whole ring set is uploaded and the GPU clips it, so a
-    // zoom can never leave a piece of coast out (clipping the rings to the
-    // view and ear-clipping the result produced holes at high zoom, because a
-    // convex clip of a ring that leaves and re-enters the view cuts straight
-    // across it).
+    // Only the polygons that touch the view, and a wide margin around it, go to
+    // the GPU: whole, and the GPU clips them (clipping the rings to the view and
+    // ear-clipping the result produced holes at high zoom, because a convex clip
+    // of a ring that leaves and re-enters the view cuts straight across it).
+    // Their rings and their triangles are made the first time they are needed:
+    // with the full maps, all of them would take gigabytes.
     struct GLGeomPoly {
-        GshhsPolygon* src = nullptr;          // source ring (lon/lat)
+        const GshhsPolygon* src = nullptr;    // points (lon/lat), of the reader
         QColor        fillCol;                // fill colour (level dependent)
-        bool   built = false;                 // ring projected into proj units
-        bool   antarctic = false;             // ring closed through the pole
         double umin = 0, vmin = 0, umax = 0, vmax = 0;
-        std::vector<float> ring;              // u,v pairs (2 per point)
+        std::vector<float> ring;              // u,v pairs, empty: not made yet
         bool   fillDone = false;
-        std::vector<float> fill;              // u,v,r,g,b,a per vertex
-        bool   strokeDone = false;
-        std::vector<LineInstance> stroke;     // proj units
+        std::vector<uint32_t> fill;           // triangles: points of the ring
     };
     struct GLGeomCache {
         bool     valid = false;
         QByteArray key;                       // Projection::projKey()
         int      quality = -1;
+        int      generation = 0;              // of the reader: src is valid
         bool     borders = false, rivers = false;
         QColor   sea, land, coast;
         QColor   bordersCol, riversCol;
@@ -320,29 +316,29 @@ private:
             (QPainter &pnt, double x0,double y0, double x1,double y1, int recurs=0);
     
     //-----------------------------------------------
-    void  paintEvent(QPaintEvent *e);
-    void  resizeEvent (QResizeEvent *e);
+    void  paintEvent(QPaintEvent *e) override;
+    void  resizeEvent (QResizeEvent *e) override;
     
-    void  keyPressEvent (QKeyEvent *e);
-    void  keyReleaseEvent (QKeyEvent *e);
+    void  keyPressEvent (QKeyEvent *e) override;
+    void  keyReleaseEvent (QKeyEvent *e) override;
     
-    void  mousePressEvent (QMouseEvent * e);
-    void  mouseReleaseEvent (QMouseEvent * e);
-    void  mouseMoveEvent (QMouseEvent * e);
-    void  enterEvent (QEvent * e);
-    void  leaveEvent (QEvent * e);
-    void  wheelEvent(QWheelEvent * e) ;
+    void  mousePressEvent (QMouseEvent * e) override;
+    void  mouseReleaseEvent (QMouseEvent * e) override;
+    void  mouseMoveEvent (QMouseEvent * e) override;
+    void  enterEvent (QEnterEvent *e) override;
+    void  leaveEvent (QEvent *e) override;
+    void  wheelEvent(QWheelEvent * e) override ;
     void  zoomOnFileZone();
 
 
     //-----------------------------------------------
-    bool     isMouseLeftSelect; // true -> mouseleft=select, mouseleft+control=pan, false -> mouseleft=pan, mouselef+control=select
+    bool     isMouseLeftSelect{}; // true -> mouseleft=select, mouseleft+control=pan, false -> mouseleft=pan, mouselef+control=select
     bool     isSelectionZoneEnCours;
     bool     isDraggingMapEnCours;
     bool     isPickingPoint = false;
     QPoint   pressPosition;
     double   selX0, selY0, selX1, selY1;   // sélection de zone (repère carte)
-    double   globalX0, globalY0;		// global position of the mouse
+    double   globalX0{}, globalY0{};		// global position of the mouse
     double   specialZoneX0 = 0, specialZoneY0 = 0, specialZoneX1 = 0, specialZoneY1 = 0;   // special zone
     bool     mustShowSpecialZone;
     

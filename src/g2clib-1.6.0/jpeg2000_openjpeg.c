@@ -192,7 +192,7 @@ int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld,g2int npts)
     opj_set_error_handler(codec, openjpeg_error,NULL);
 
     /* initialize our memory stream */
-    mstream.pData = injpc;
+    mstream.pData = (OPJ_UINT8 *) injpc;
     mstream.dataSize = bufsize;
     mstream.offset = 0;
     /* open a byte stream from memory stream */
@@ -218,7 +218,7 @@ int dec_jpeg2000(char *injpc,g2int bufsize,g2int *outfld,g2int npts)
     //  err = GRIB_DECODING_ERROR;
     //  goto cleanup;
     //}
-    if ( (image->numcomps != 1) || !(image->x1 * image->y1) ) {
+    if ( (image->numcomps != 1) || image->x1 == 0 || image->y1 == 0 ) {
       err = GRIB_DECODING_ERROR;
       goto cleanup;
     }    

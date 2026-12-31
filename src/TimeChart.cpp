@@ -52,7 +52,7 @@ TimeChart::TimeChart (QWidget *parent) : QWidget (parent)
 // the rest.
 void TimeChart::setStyleOfModel (Series &series, int model)
 {
-    static const struct { const char *light, *dark; QVector<qreal> dashes; } styles [] = {
+    static const struct { const char *light{}, *dark{}; QVector<qreal> dashes; } styles [] = {
         { "#257de0", "#338ced", {} },
         { "#f47230", "#e76624", { 6, 3 } },
         { "#00a888", "#00b894", { 1.5, 2 } },
@@ -204,7 +204,7 @@ static Scale scaleOf (const TimeChart::Contents &data)
         high += data.fromZero ? least - (high - low) : (least - (high - low)) / 2;
         low = data.fromZero ? low : high - least;
     }
-    Scale scale;
+    Scale scale{};
     scale.step = niceStep (high - low, 4);
     scale.low  = std::floor (low / scale.step + 1e-6) * scale.step;
     scale.high = std::ceil (high / scale.step - 1e-6) * scale.step;

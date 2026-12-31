@@ -34,7 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //===========================================================================
 // DialogMeteotableOptions
 //===========================================================================
-DialogMeteotableOptions::DialogMeteotableOptions()
+DialogMeteotableOptions::DialogMeteotableOptions() : Ui_MeteotableOptionsDialog()
 {
     setupUi(this);
     initInterface();

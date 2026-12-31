@@ -30,7 +30,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //-------------------------------------------------------
 POI_Editor::POI_Editor(uint code, double lon, double lat,
                 Projection *proj, QWidget *ownerMeteotable, QWidget *parentWindow)
-    : QDialog(parentWindow)
+    : QDialog(parentWindow), Ui_PoiEditorDialog()
 {
     setupUi(this);
     modeCreation = true;
@@ -44,7 +44,7 @@ POI_Editor::POI_Editor(uint code, double lon, double lat,
 // POI_Editor: Constructor for edit an existing POI
 //-------------------------------------------------------
 POI_Editor::POI_Editor(POI *poi_, QWidget *parent)
-    : QDialog(parent)
+    : QDialog(parent), Ui_PoiEditorDialog()
 {
     setupUi(this);
     setModal(false);

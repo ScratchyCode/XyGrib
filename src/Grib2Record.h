@@ -67,7 +67,6 @@ class Grib2Record : public GribRecord
         Grib2RecordMarker getGrib2RecordMarker ()
             { return Grib2RecordMarker(id, pdtnum, paramcat, paramnumber,levelType,levelValue); }
 
-        virtual void  print (const char *title);
     
     private:
         //gribfield  *gfld;

@@ -54,7 +54,7 @@ class MenuBar : public QMenuBar
 {
     Q_OBJECT
 public:
-    MenuBar (QWidget *parent, bool mtExists);
+    explicit MenuBar (QWidget *parent);
     
     void updateFonts ();
 
@@ -83,12 +83,12 @@ public:
     // Actions des menus
     // Elements de l'interface (public c'est plus pratique)
     //---------------------------------------------------------
-    QAction *ac_OpenMeteotable;
+    QAction *ac_OpenMeteotable{};
 //	QAction *ac_OpenCurveDrawer;	// added by Tim Holtschneider, 05.2010
-    QAction *ac_CreatePOI;
+    QAction *ac_CreatePOI{};
     QAction *ac_CreateAnimation;
     QAction *ac_ExportImage;
-    QAction *ac_showSkewtDiagram;
+    QAction *ac_showSkewtDiagram{};
 
     QAction *acFile_Open;
     QAction *acFile_Close;
@@ -187,7 +187,7 @@ public:
 
     ZeroOneActionGroup *groupIsotherms;
         QAction *acView_Isotherms_2m;
-        QAction *acView_Isotherms_hpa [GEOPOTsize];
+        QAction *acView_Isotherms_hpa [GEOPOTsize]{};
     
     QMenu   *menuIsotherms;
     QMenu   *menuIsotherms_Step;
@@ -202,7 +202,7 @@ public:
     QMenu   *menuLinesThetaE_Step;
     QAction *acView_LinesThetaE_Labels;
     ZeroOneActionGroup *groupLinesThetaE;
-        QAction *acView_LinesThetaE_hpa [GEOPOTsize];
+        QAction *acView_LinesThetaE_hpa [GEOPOTsize]{};
     QActionGroup *groupLinesThetaE_Step;
         QAction *acView_LinesThetaE_Step1;
         QAction *acView_LinesThetaE_Step2;
@@ -224,12 +224,12 @@ public:
         QAction *acAlt_GND_2m;
         QAction *acAlt_GND_3m;
         QAction *acAlt_GND_10m;
-        QAction *acAlt_hpa [GEOPOTsize];
+        QAction *acAlt_hpa [GEOPOTsize]{};
         QAction *acAlt_Atmosphere;
 
     QMenu *menuGeopotLine;
     ZeroOneActionGroup *acAlt_GroupGeopotLine;
-        QAction *acAlt_GeopotLine_hpa [GEOPOTsize];
+        QAction *acAlt_GeopotLine_hpa [GEOPOTsize]{};
 
     QMenu *menuGeopotStep;
     QActionGroup *acAlt_GroupGeopotStep;
@@ -303,7 +303,6 @@ public:
     QAction *acHelp_APropos;
     QAction *acCheckForUpdates;
 //#ifdef Q_OS_WIN
-    QAction *acRunMaintenanceTool;
 //#endif
     QAction *acHelp_AProposQT;
 
@@ -349,7 +348,6 @@ private:
                     const QString &title, const QString &shortcut, const QString &statustip,
                     const QString &iconFileName = "");
 
-    bool maintenanceToolExists;
 
 
 };

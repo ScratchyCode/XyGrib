@@ -202,7 +202,7 @@ void MeteoTableWidget::createTable()
     lig ++;
     addCell_title_dataline ("", true, lig,col);
     col ++;
-    for (long date : sdates)
+    for (time_t date : sdates)
     {
         addCell_title(Util::formatTime(date), false, layout, lig,col, 1,1,
                         dateproche==date);
@@ -443,7 +443,6 @@ void MeteoTableWidget::createListVisibleGribData ()
     qDeleteAll (listVisibleData);
     
     QStringList listKeys = Settings::getAllKeys();
-    QStringList::const_iterator cstit;
     bool foundMTableData = false;
     for (const auto & key : listKeys) {
         if (key.startsWith("MTableData_vis_"))
@@ -1291,7 +1290,7 @@ void TableCell_SkewT::paintEvent (QPaintEvent * e)
     pnt.drawPixmap (0,0, pixmap);
 }
 //---------------------------------------------------------
-void TableCell_SkewT::enterEvent (QEvent *)
+void TableCell_SkewT::enterEvent (QEnterEvent *)
 {
     setCursor (Qt::PointingHandCursor);
 }

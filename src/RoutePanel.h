@@ -140,50 +140,50 @@ class RoutePanel : public QDockWidget, public MapHandles
         bool   settingValues = false;       // by the program, not by the user
 
         // Boat
-        QDoubleSpinBox *sbLength;
-        QComboBox      *cbLength;
-        QComboBox      *cbHull;
-        QLabel         *lbHullSpeed;
-        QSpinBox       *sbEfficiency;
+        QDoubleSpinBox *sbLength{};
+        QComboBox      *cbLength{};
+        QComboBox      *cbHull{};
+        QLabel         *lbHullSpeed{};
+        QSpinBox       *sbEfficiency{};
         // Route
-        QComboBox      *cbMode;
-        AngleSpinBox   *sbFromLat, *sbFromLon;
-        PanelTools::PickButton *btPickFrom;
-        QDateTimeEdit  *edDeparture;
-        QLabel         *lbTimeZone;
-        QPushButton    *btMapTime;
-        QWidget        *headingFields;          // one or the other, see cbMode
-        QWidget        *destinationFields;
-        QSpinBox       *sbHeading;
-        QSpinBox       *sbHours;
-        AngleSpinBox   *sbToLat, *sbToLon;
-        PanelTools::PickButton *btPickTo;
-        QComboBox      *cbPath;
-        QCheckBox      *chkOtherPath;
-        QGroupBox      *viaBox;
-        QPushButton    *btUndo;
-        QPushButton    *btDirect;
-        QCheckBox      *chkMapTime;
-        QDoubleSpinBox *sbMaxWind;
-        QDoubleSpinBox *sbMaxWaves;
-        QComboBox      *cbPropulsion;
-        QLabel         *lbSpeed;
-        QDoubleSpinBox *sbSpeed;
-        QDoubleSpinBox *sbEngineBelow;
-        QComboBox      *cbStep;
-        QComboBox      *cbWaypoints;
-        QSpinBox       *sbWaypoints;
-        QCheckBox      *chkCurrent;
-        QPushButton    *btClear;
+        QComboBox      *cbMode{};
+        AngleSpinBox   *sbFromLat{}, *sbFromLon{};
+        PanelTools::PickButton *btPickFrom{};
+        QDateTimeEdit  *edDeparture{};
+        QLabel         *lbTimeZone{};
+        QPushButton    *btMapTime{};
+        QWidget        *headingFields{};          // one or the other, see cbMode
+        QWidget        *destinationFields{};
+        QSpinBox       *sbHeading{};
+        QSpinBox       *sbHours{};
+        AngleSpinBox   *sbToLat{}, *sbToLon{};
+        PanelTools::PickButton *btPickTo{};
+        QComboBox      *cbPath{};
+        QCheckBox      *chkOtherPath{};
+        QGroupBox      *viaBox{};
+        QPushButton    *btUndo{};
+        QPushButton    *btDirect{};
+        QCheckBox      *chkMapTime{};
+        QDoubleSpinBox *sbMaxWind{};
+        QDoubleSpinBox *sbMaxWaves{};
+        QComboBox      *cbPropulsion{};
+        QLabel         *lbSpeed{};
+        QDoubleSpinBox *sbSpeed{};
+        QDoubleSpinBox *sbEngineBelow{};
+        QComboBox      *cbStep{};
+        QComboBox      *cbWaypoints{};
+        QSpinBox       *sbWaypoints{};
+        QCheckBox      *chkCurrent{};
+        QPushButton    *btClear{};
         // Results
-        QLabel         *lbSummary;
-        QTableWidget   *tableWaypoints;
-        QLabel         *lbModel;
-        QPushButton    *btDownload;
-        QPushButton    *btLight;
+        QLabel         *lbSummary{};
+        QTableWidget   *tableWaypoints{};
+        QLabel         *lbModel{};
+        QPushButton    *btDownload{};
+        QPushButton    *btLight{};
         // Depths
-        QCheckBox      *chkDepths;
-        QCheckBox      *chkSeamarks;
+        QCheckBox      *chkDepths{};
+        QCheckBox      *chkSeamarks{};
 
         QGroupBox *createBoatBox ();
         QGroupBox *createRouteBox ();

@@ -30,6 +30,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QScreen>
 #include <QScrollArea>
 #include <QTabWidget>
+#include <QThread>
 
 #include "DialogApiKeys.h"
 #include "DialogAvailability.h"
@@ -364,8 +365,19 @@ static bool moveFile (const QString &source, const QString &target)
     const QFileInfo info (target);
     if (! info.isSymLink()) {
         std::error_code error;
-        std::filesystem::rename (QFileInfo (source).filesystemFilePath(),
-                                 info.filesystemFilePath(), error);
+#ifdef Q_OS_WIN
+        const int attempts = 10;        // the antivirus holds a new file for a moment
+#else
+        const int attempts = 1;
+#endif
+        for (int k = 0; k < attempts; k++) {
+            if (k > 0)
+                QThread::msleep (100);
+            std::filesystem::rename (QFileInfo (source).filesystemFilePath(),
+                                     info.filesystemFilePath(), error);
+            if (! error || error == std::errc::cross_device_link)
+                break;
+        }
         if (! error) {
             // it was a temporary file, private
             QFile::setPermissions (target, QFile::ReadOwner | QFile::WriteOwner

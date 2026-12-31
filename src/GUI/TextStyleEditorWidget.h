@@ -23,7 +23,7 @@ class TextDisplayLabel : public QLabel
         // getFont() is inherited from QLabel
     
     private slots:
-        void   mouseReleaseEvent(QMouseEvent *);
+        void   mouseReleaseEvent(QMouseEvent *) override;
     private:
         QWidget *parentWidget;
         QColor textColor, bgColor;
@@ -45,8 +45,8 @@ class TextColorWidget : public QWidget
         void   colorChanged(QColor);
         
     private slots:
-        void   paintEvent(QPaintEvent *);
-        void   mouseReleaseEvent(QMouseEvent *);
+        void   paintEvent(QPaintEvent *) override;
+        void   mouseReleaseEvent(QMouseEvent *) override;
     private:
         QColor color;
 };

@@ -23,16 +23,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //==============================================================================
 DialogBoxColumn::DialogBoxColumn (QWidget *parent,
-            int nbColumn, const QString& windowTitle, const QString& title, int nbButtons)
+            int columns, const QString& windowTitle, const QString& title, int nbButtons)
     : DialogBoxBase (parent)
 {
     setWindowTitle (windowTitle);
     accepted = false;
-    if (nbColumn > MAXCOLS)
-        nbColumn = MAXCOLS;
-    if (nbColumn <= 1)
-        nbColumn = 1;
-    this->nbColumn = nbColumn;
+    nbColumn = qBound (1, columns, int (MAXCOLS));
     for (int i=0; i<nbColumn; i++) {
         currentLig [i] = 0;
         frameGui [i] = new QFrame (this);
@@ -43,18 +39,15 @@ DialogBoxColumn::DialogBoxColumn (QWidget *parent,
     QFrame *ftmp;
     QVBoxLayout *layout = new QVBoxLayout (this);
     
-    int lig=-1;
     if (title != "") {
         QFont font;
         font.setBold(true);
         QLabel *label = new QLabel(title, this);
         label->setFont(font);
         layout->addWidget (label, Qt::AlignCenter);
-        lig ++;
         ftmp = new QFrame (this); ftmp->setFrameShape(QFrame::HLine); layout->addWidget(ftmp);
     }
     //-------------------------
-    lig ++;
     if (nbColumn == 1) {
         layout->addWidget (frameGui [0]);
     }
@@ -67,17 +60,15 @@ DialogBoxColumn::DialogBoxColumn (QWidget *parent,
             ftmp = new QFrame (ftmp); 
             ftmp->setFrameShape(QFrame::VLine); 
             hlay->addWidget (ftmp);
-            hlay->addWidget (frameGui [1]);
+            hlay->addWidget (frameGui [i]);
         }
         layout->addWidget (ftmp);
     }
     
     //-------------------------
-    lig ++;
     ftmp = new QFrame (this); ftmp->setFrameShape(QFrame::HLine); layout->addWidget(ftmp);
     //-------------------------
     // Buttons in a frame
-    lig ++;
     ftmp = new QFrame (this); 
     QHBoxLayout *hlay = new QHBoxLayout (ftmp);
     btOK     = new QPushButton (tr("Ok"), this);

@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Util.h"
 
 #include <QDir>
+#include <QFile>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QMessageBox>
@@ -111,8 +112,16 @@ FileLoaderGRIB::FileLoaderGRIB (QNetworkAccessManager *manager, QWidget *parent)
     localCurrentIsIndex = false;
 }
 //-------------------------------------------------------------------------------
+void FileLoaderGRIB::removeReceived ()
+{
+    if (! received.isEmpty ())
+        QFile::remove (received);
+    received.clear ();
+}
+//-------------------------------------------------------------------------------
 FileLoaderGRIB::~FileLoaderGRIB ()
 {
+    removeReceived ();
     // Flag first so the error/finished handlers (which the aborts below run
     // synchronously) do not schedule retries during teardown; abort now
     // rather than waiting for deleteLater to destroy the replies.
@@ -523,7 +532,13 @@ void FileLoaderGRIB::fetchNextLocalUrl ()
         }
         emit signalGribSendMessage (tr("Finish")
                 + QString (" %1 kb").arg (size / 1024.0, 0, 'f', 1));
-        emit signalGribDataReceived (content->fileName (), localSuggested);
+        // Windows does not move a file that is open, and a QTemporaryFile is until it is
+        // deleted: from here on the file has only its name.
+        removeReceived ();
+        received = content->fileName ();
+        content->setAutoRemove (false);
+        content.reset ();
+        emit signalGribDataReceived (received, localSuggested);
         return;
     }
 

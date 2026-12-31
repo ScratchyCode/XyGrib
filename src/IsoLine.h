@@ -50,10 +50,10 @@ class Segment
                   int deltaI, int deltaJ
                 );
 
-        int   i,j,  k,l;   // arête 1
-        double px1,  py1;   // Coordonées de l'intersection (i,j)-(k,l)
-        int m,n, o,p;      // arête 2
-        double px2,  py2;   // Coordonées de l'intersection (m,n)-(o,p)
+        int   i{},j{},  k{},l{};   // arête 1
+        double px1{},  py1{};   // Coordonées de l'intersection (i,j)-(k,l)
+        int m{},n{}, o{},p{};      // arête 2
+        double px2{},  py2{};   // Coordonées de l'intersection (m,n)-(o,p)
 
     private:
         int deltaI, deltaJ;

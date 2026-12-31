@@ -47,7 +47,7 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
 {
     int W=width(), H=height();		
     QPainter pnt(this);
-    QColor bgcolor, fgcolor;
+    QColor bgcolor;
     int dh = 16;
     pnt.fillRect (0,0,W,dh, QColor(210,210,255));
     bgcolor = Util::getSetting("landColor", MapStyle::land ()).value<QColor>();

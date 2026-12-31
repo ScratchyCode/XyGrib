@@ -18,8 +18,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "tst_gribondemand.h"
 
+#include <cmath>
 #include <cstring>
 
+#include <bzlib.h>
 #include <zlib.h>
 
 #include "DataPointInfo.h"
@@ -73,7 +75,7 @@ bool sameValue (double a, double b)     // (not a number is not equal to itself)
 void TestGribOnDemand::sameValuesAsInMemory_data ()
 {
     QTest::addColumn<QString> ("name");
-    for (const char *name : { "icon2i.grb", "iconeu.grb", "global.grb", "global2.grb",
+    for (const char *name : { "icon2i.grb", "iconeu.grb", "global.grb", "global2.grb", "grib1.grb",
                               "packings.grb", "sailing.grb", "sailing_hole.grb", "storm.grb" })
         QTest::newRow (name) << name;
 }
@@ -196,6 +198,52 @@ void TestGribOnDemand::valuesAroundAPoint ()
                 QVERIFY (! source->isInMemory ());
         }
     }
+}
+
+//---------------------------------------------------------------------------
+// The values around many places are in memory together, within a part of the limit.
+//---------------------------------------------------------------------------
+void TestGribOnDemand::placesFarFromEachOther ()
+{
+    GribReader kept, whole;
+    kept.openFile (dataFile ("icon2i.grb"), 1);
+    whole.openFile (dataFile ("icon2i.grb"), 1);
+    const auto records = allRecords (kept), expected = allRecords (whole);
+    const auto store = GribStore::ofThisThread ();
+    const GribRecord &first = *records.front ();
+    std::vector<std::pair<double, double>> places;
+    for (int k = 0; k < 4; k++)
+        places.push_back ({ first.getXmin () + (first.getXmax () - first.getXmin ())*(0.1 + 0.25*k),
+                            first.getYmin () + (first.getYmax () - first.getYmin ())*(k%2 ? 0.9 : 0.1) });
+    const auto check = [&] {
+        for (const auto &[x, y] : places)
+            for (size_t k = 0; k < records.size (); k++) {
+                records [k]->keepAround (x, y);
+                QVERIFY (sameValue (records [k]->getInterpolatedValue (x, y, true),
+                                    expected [k]->getInterpolatedValue (x, y, true)));
+            }
+    };
+    check ();
+    QVERIFY (store->bytesInMemory () > 0);
+    for (const auto &[x, y] : places)
+        for (const GribRecord *record : records)
+            QVERIFY (record->isKeptAround (x, y));
+
+    // With little memory the ones of some maps are forgotten, and read again when needed.
+    whole.openFile (QString (), 0);
+    whole.openFile (dataFile ("icon2i.grb"), 1);
+    const double limit = 20*first.getValues ()->bytes ();
+    store->setLimit (limit);
+    for (const auto &[x, y] : places)
+        for (GribRecord *record : records)
+            record->keepAround (x, y);
+    QVERIFY (store->bytesInMemory () <= limit);
+    store->setLimit (0);
+    const auto again = allRecords (whole);
+    for (const auto &[x, y] : places)
+        for (size_t k = 0; k < records.size (); k++)
+            QVERIFY (sameValue (records [k]->getInterpolatedValue (x, y, true),
+                                again [k]->getInterpolatedValue (x, y, true)));
 }
 
 //---------------------------------------------------------------------------
@@ -377,21 +425,176 @@ void TestGribOnDemand::damagedMapHasNoValues ()
 }
 
 //---------------------------------------------------------------------------
+void TestGribOnDemand::messagesAreFoundAnywhere_data ()
+{
+    QTest::addColumn<QString> ("kind");
+    for (const char *kind : { "as it is", "gzip", "gzip, two streams", "bzip2", "bzip2, two streams" })
+        QTest::newRow (kind) << kind;
+}
 void TestGribOnDemand::messagesAreFoundAnywhere ()
 {
-    // Something before, between and after the messages
-    const QByteArray a = contents (dataFile ("icon2i.grb")), b = contents (dataFile ("storm.grb"));
+    QFETCH (QString, kind);
+    const QByteArray a = contents (dataFile ("icon2i.grb")), b = contents (dataFile ("storm.grb")),
+                     c = contents (dataFile ("global.grb"));
+    // A message that says to be longer than the file, one without its end and the others
+    QByteArray tooLong = b.left (2000), noEnd = c.left (500);
+    tooLong [11] = 0;
+    tooLong [12] = 0x60;
+    const QByteArray data = "HEADER GRIB\r\n" + a + QByteArray (70000, 'G') + tooLong + b + noEnd
+                            + c + "GRIB 7777";
     QTemporaryDir folder;
     const QString name = folder.filePath ("joined.grb");
-    QVERIFY (write (name, "HEADER GRIB\r\n" + a + QByteArray (70000, 'G') + b + "GRIB 7777"));
-    GribReader one, two, both;
+    const qsizetype half = kind.endsWith ("streams") ? data.size () / 2 : data.size ();
+    QByteArray packed;
+    for (const QByteArray &part : { data.left (half), data.mid (half) }) {
+        if (part.isEmpty ())
+            continue;
+        if (kind.startsWith ("gzip")) {
+            const QString other = folder.filePath ("part.gz");
+            gzFile file = gzopen (qPrintable (other), "wb");
+            QCOMPARE (gzwrite (file, part.constData (), part.size ()), int (part.size ()));
+            QCOMPARE (gzclose (file), Z_OK);
+            packed += contents (other);
+        }
+        else if (kind.startsWith ("bzip2")) {
+            unsigned int size = part.size () + part.size () / 100 + 600;
+            QByteArray bytes (size, 0);
+            QCOMPARE (BZ2_bzBuffToBuffCompress (bytes.data (), &size, const_cast<char *> (part.constData ()),
+                                                part.size (), 9, 0, 0), BZ_OK);
+            packed += bytes.left (size);
+        }
+        else {
+            packed += part;
+        }
+    }
+    QVERIFY (write (name, packed));
+    GribReader one, two, three, all;
     one.openFile (dataFile ("icon2i.grb"), 1);
     two.openFile (dataFile ("storm.grb"), 1);
-    both.openFile (name, 1);
-    QVERIFY (both.isOk ());
-    for (GribReader *reader : { &one, &two })
+    three.openFile (dataFile ("global.grb"), 1);
+    all.openFile (name, 300);
+    QVERIFY (all.isOk ());
+    for (GribReader *reader : { &one, &two, &three })
         for (const GribRecord *record : allRecords (*reader))
-            QVERIFY (both.hasData (record->getDataCode ()));
+            QVERIFY (all.hasData (record->getDataCode ()));
+}
+
+//---------------------------------------------------------------------------
+void TestGribOnDemand::everyOrderOfGrib1 ()
+{
+    GribReader reader;
+    reader.openFile (dataFile ("grib1.grb"), 1);
+    QCOMPARE (reader.getListDates ().size (), size_t (12));
+    int hour = 0;
+    for (time_t date : reader.getListDates ()) {
+        hour ++;
+        const GribRecord *record = reader.getRecord (DataCode (GRB_TEMP, LV_ABOV_GND, 2), date);
+        QVERIFY (record != nullptr);
+        QVERIFY (! record->getValues ()->isInMemory ());
+        QCOMPARE (record->getNi (), 9);
+        QCOMPARE (record->getNj (), 6);
+        for (int j = 0; j < 6; j++)
+            for (int i = 0; i < 9; i++) {
+                double lon, lat;
+                record->getXY (i, j, &lon, &lat);
+                const bool isMissing = hour%2 == 0 && std::lround (lon + lat) % 5 == 0;
+                QCOMPARE (record->hasValue (i, j), ! isMissing);
+                const double value = record->getValue (i, j);
+                if (isMissing)
+                    QCOMPARE (value, double (GRIB_NOTDEF));
+                else
+                    QVERIFY (std::fabs (value - (280 + lon + lat/10 + hour/100.0)) < 0.001);
+            }
+    }
+}
+
+//---------------------------------------------------------------------------
+// When a compressed file does not fit in memory
+//---------------------------------------------------------------------------
+void TestGribOnDemand::fewerPointsOfGrib1 ()
+{
+    const QByteArray data = contents (dataFile ("global.grb"));
+    const auto *bytes = reinterpret_cast<const unsigned char *> (data.constData ());
+    ZUFILE *file = zu_openMemory (bytes, data.size ());
+    const GribRecord whole (file, 1);
+    zu_rewind (file);
+    GribRecord few (file, 1);
+    zu_close (file);
+    QVERIFY (whole.isOk () && few.isOk ());
+    few.thin (whole.getNi () * whole.getNj ());
+    QCOMPARE (few.getNi (), whole.getNi ());
+    few.thin (400);
+    QVERIFY (few.getNi () * few.getNj () <= 400);
+    QCOMPARE (whole.getNi () % few.getNi (), 0);
+    QVERIFY (few.isEntireWorldInLongitude ());
+    for (int j = 0; j < few.getNj (); j++)
+        for (int i = 0; i < few.getNi (); i++) {
+            double lon, lat;
+            few.getXY (i, j, &lon, &lat);
+            QVERIFY (std::fabs (few.getValue (i, j) - whole.getInterpolatedValue (lon, lat, false)) < 1e-6);
+        }
+}
+
+//---------------------------------------------------------------------------
+// A file damaged while it was downloaded: its other maps have to be there.
+//---------------------------------------------------------------------------
+void TestGribOnDemand::oneWrongByte_data ()
+{
+    QTest::addColumn<QString> ("name");
+    for (const char *name : { "packings.grb", "sailing.grb", "grib1.grb" })
+        QTest::newRow (name) << name;
+}
+void TestGribOnDemand::oneWrongByte ()
+{
+    QFETCH (QString, name);
+    const QByteArray data = contents (dataFile (name));
+    const int length = uchar (data [7]) == 1
+                ? uchar (data [4]) << 16 | uchar (data [5]) << 8 | uchar (data [6])
+                : uchar (data [13]) << 16 | uchar (data [14]) << 8 | uchar (data [15]);
+    GribReader whole;
+    whole.openFile (dataFile (name), 1);
+    const int nbRecords = whole.getTotalNumberOfGribRecords ();
+    QTemporaryDir folder;
+    const QString damaged = folder.filePath ("damaged.grb");
+    for (int p = 0; p < std::min (length, 220); p++) {
+        for (int value : { 0, 1, 2, 5, 7, 40, 128, 255, int (uchar (data [p])) ^ 0x80 }) {
+            QByteArray bad = data;
+            bad [p] = char (value);
+            QVERIFY (write (damaged, bad));
+            GribReader reader;
+            reader.openFile (damaged, 1);
+            QVERIFY (reader.isOk ());
+            // (one message can be two maps at most, and a map can be another one)
+            QVERIFY (reader.getTotalNumberOfGribRecords () >= nbRecords - 3);
+            for (const GribRecord *record : allRecords (reader))
+                record->getValue (record->getNi () / 2, record->getNj () / 2);
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
+// A number of points that the message does not have: it must not become memory.
+//---------------------------------------------------------------------------
+void TestGribOnDemand::pointsThatAreNotThere ()
+{
+    const QByteArray data = contents (dataFile ("sailing.grb"));
+    const std::vector<unsigned char> all (data.begin (), data.end ());
+    const size_t length = size_t (all [13]) << 16 | all [14] << 8 | all [15];
+    const std::vector<unsigned char> message (all.begin (), all.begin () + length);
+    QCOMPARE (GribReader::recordsOfMessage (message).size (), size_t (1));
+    const auto find = [&] (int number) {
+        size_t p = 16;
+        while (message [p+4] != number)
+            p += size_t (message [p]) << 24 | message [p+1] << 16 | message [p+2] << 8 | message [p+3];
+        return p;
+    };
+    const size_t grid = find (3), values = find (5);
+    // Points of the grid, columns, values
+    for (size_t p : { grid + 6, grid + 7, grid + 30, grid + 31, values + 5, values + 6 }) {
+        std::vector<unsigned char> bad = message;
+        bad [p] = 5;
+        QVERIFY (GribReader::recordsOfMessage (bad).empty ());
+    }
 }
 
 //---------------------------------------------------------------------------

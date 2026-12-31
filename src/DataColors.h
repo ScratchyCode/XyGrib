@@ -110,7 +110,7 @@ class DataColors    // inherited by GriddedPlotter
         ColorScale colors_Radiation;
 
         int    mapColorTransp;
-        bool   isCloudsColorModeWhite;
+        bool   isCloudsColorModeWhite{};
         
         QRgb  pasteToWindColorScale (double v, double min, double max, bool smooth);
         

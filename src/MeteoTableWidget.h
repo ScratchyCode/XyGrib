@@ -47,7 +47,7 @@ class TableCell : public QWidget
         QLabel  *label;
 
     protected:
-        void  	paintEvent(QPaintEvent *event);
+        void  	paintEvent(QPaintEvent *event) override;
         void    setContrastedTextColor(const QColor &bgColor);
         
         static const uint none  = 0;
@@ -77,10 +77,10 @@ class TableCell_SkewT : public TableCell
         QString locationName;
         time_t date;
         GriddedReader *reader;
-        void  paintEvent (QPaintEvent *event);
-        void  enterEvent (QEvent *);
-        void  leaveEvent (QEvent *);
-        void  mouseReleaseEvent (QMouseEvent *);
+        void  paintEvent (QPaintEvent *event) override;
+        void  enterEvent (QEnterEvent *) override;
+        void  leaveEvent (QEvent *) override;
+        void  mouseReleaseEvent (QMouseEvent *) override;
 };
 
 //===================================================================
@@ -99,7 +99,7 @@ class TableCell_Wind : public TableCell
         bool	  south;
         bool	  showWindArrows;
         GriddedPlotter *plotter;
-        void  	paintEvent(QPaintEvent *event);
+        void  	paintEvent(QPaintEvent *event) override;
 };
 
 //===================================================================
@@ -118,7 +118,7 @@ class TableCell_Current : public TableCell
         bool	  south;
         bool	  showCurrentArrows;
         GriddedPlotter *plotter;
-        void  	paintEvent(QPaintEvent *event);
+        void  	paintEvent(QPaintEvent *event) override;
 };
 
 //===================================================================
@@ -137,7 +137,7 @@ class TableCell_Wave : public TableCell
         bool	  south;
         bool	  showWaveArrows;
         GriddedPlotter *plotter;
-        void  	paintEvent(QPaintEvent *event);
+        void  	paintEvent(QPaintEvent *event) override;
 };
 
 //===================================================================
@@ -153,7 +153,7 @@ class TableCell_Clouds : public TableCell
     protected:
         GriddedPlotter *plotter;
         double   val;
-        void  	 paintEvent(QPaintEvent *event);
+        void  	 paintEvent(QPaintEvent *event) override;
 };
 
 //===================================================================
@@ -197,7 +197,7 @@ class MeteoTableWidget : public QWidget
         double          lon, lat;
         QString         locationName;
         GriddedPlotter  *plotter;
-        GriddedReader   *reader;
+        GriddedReader   *reader{};
         QGridLayout     *layout;
         
         QWidget         *parent;
@@ -262,7 +262,7 @@ class MeteoTableWidget : public QWidget
         void addCell_title_dataline (const QString& txt, bool bold,
                 int lig,int col);
         
-        void showEvent (QShowEvent *event);		
+        void showEvent (QShowEvent *event) override;		
 };
 
 

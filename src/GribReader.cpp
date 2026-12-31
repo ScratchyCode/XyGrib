@@ -332,6 +332,14 @@ bool GribReader::checkAndStoreRecordInMap (GribRecord *rec)
 }
 
 //---------------------------------------------------------------------------------
+static int64_t bigEndian (const unsigned char *bytes, int count)
+{
+    uint64_t value = 0;
+    for (int k = 0; k < count; k++)
+        value = value << 8 | bytes [k];
+    return int64_t (value);
+}
+//---------------------------------------------------------------------------------
 int GribReader::seekgb_zu (
     ZUFILE *lugb, g2int iseek, g2int mseek,g2int *lskip,g2int *lgrib)
 {
@@ -352,16 +360,13 @@ int GribReader::seekgb_zu (
             if (cbuf[k]=='G' && cbuf[k+1]=='R' && cbuf[k+2]=='I' && cbuf[k+3]=='B'
                 && (cbuf[k+7] == 1 || cbuf[k+7] == 2)    // requested version
             ) {
-                g2int k4, lengrib;
-
+                g2int k4;
                 version = cbuf[k+7];
+                const g2int lengrib = version == 1 ? bigEndian (cbuf+k+4, 3)
+                                                   : bigEndian (cbuf+k+8, 8);
+                if (lengrib < 16 || lengrib > INT32_MAX)
+                    continue;
                 //  LOOK FOR '7777' AT END OF GRIB MESSAGE
-                if (version == 1) {
-                    lengrib = (g2int)(cbuf[k+4]<<16)+(cbuf[k+5]<<8)+cbuf[k+6];
-                }
-                else {
-                    lengrib = (g2int)(cbuf[k+12]<<24)+(cbuf[k+13]<<16)+(cbuf[k+14]<<8)+(cbuf[k+15]);
-                }
                 zu_seek (lugb, ipos+k+lengrib-4, SEEK_SET);
                 k4 = zu_read (lugb, &end, 4);
                 if (k4 == 4 && end == 926365495) {      // "7777" found
@@ -379,43 +384,58 @@ int GribReader::seekgb_zu (
 }
 
 //---------------------------------------------------------------------------------
-bool GribReader::readGribRecord(int id)
+// A message of edition 1
+//---------------------------------------------------------------------------------
+void GribReader::storeGrib1Record (std::unique_ptr<GribRecord> record)
 {
-    //--------------------------------------------------------
-    // Lecture de l'ensemble des GribRecord du fichier
-    // et stockage dans les listes appropriées.
-    //--------------------------------------------------------
-    GribRecord *rec;
-    bool eof;
-
-    rec = new GribRecord(file, id);
-
-    if (!rec->isOk()) {
-        delete rec;
-        return true;
+    if (! record->isOk () || ! record->isDataKnown ())
+        return;
+    if (checkAndStoreRecordInMap (record.get ())) {
+        record.release ();
+        ok = true;   // at least 1 record ok
     }
-
-    eof = rec->isEof();
-
-    if (rec->isDataKnown())
-    {
-//            DBG("%d %d %d %d", rec->getDataType(),rec->getLevelType(), rec->getLevelValue(), rec->getRecordCurrentDate());
-        if (checkAndStoreRecordInMap (rec)) {
-            rec = nullptr; // release ownership
-            ok = true;   // at least 1 record ok
-        }
-        else {
-            fprintf(stderr,
-                "GribReader: id=%d unknown data: key=0x%lx  idCenter==%d && idModel==%d && idGrid==%d dataType==%d\n",
-                rec->getId(),
-                rec->getKey(),
-                rec->getIdCenter(), rec->getIdModel(), rec->getIdGrid(),
-                rec->getDataType()
-            );
-        }
+    else {
+        fprintf(stderr,
+            "GribReader: id=%d unknown data: key=0x%llx  idCenter==%d && idModel==%d && idGrid==%d dataType==%d\n",
+            record->getId(),
+            (unsigned long long) record->getKey(),
+            record->getIdCenter(), record->getIdModel(), record->getIdGrid(),
+            record->getDataType()
+        );
     }
-    delete rec;
-    return eof;
+}
+//---------------------------------------------------------------------------------
+static std::unique_ptr<GribRecord> makeGrib1Record (const std::vector<unsigned char> &message,
+                                                    int id, double maxCells)
+{
+    ZUFILE *file = zu_openMemory (message.data (), message.size ());
+    std::unique_ptr<GribRecord> record (new GribRecord (file, id));
+    zu_close (file);
+    record->thin (maxCells);
+    return record;
+}
+//---------------------------------------------------------------------------------
+// Only its place in the file, see indexGrib2Message.
+//---------------------------------------------------------------------------------
+void GribReader::indexGrib1Message (int id, int64_t position, int64_t length)
+{
+    if (zu_seek (file, position, SEEK_SET))
+        return;
+    std::unique_ptr<GribRecord> record (new GribRecord (file, id, false));
+    if (! record->isOk ())
+        return;
+    const int ni = record->getNi (), nj = record->getNj ();
+    record->setValues (GribValues::onDemand ([=, file = gribFile] {
+        const std::vector<unsigned char> message = file->read (position, length);
+        if (message.empty ())
+            return GribValues::Block ();
+        const auto read = makeGrib1Record (message, id, 0);
+        if (read->isOk () && read->getNi () == ni && read->getNj () == nj)
+            return read->getValues ()->get ();
+        file->report (GribFile::DAMAGED);
+        return GribValues::Block ();
+    }, ni, nj));
+    storeGrib1Record (std::move (record));
 }
 //---------------------------------------------------------------------------------
 // DWD ICON native grid helpers.
@@ -596,7 +616,11 @@ Field getField (unsigned char *message, int n, bool withValues)
     gribfield *field = nullptr;
     const g2int error = g2_getfld (message, n, withValues, 1, &field);
     Field result (field);
-    if (error || (withValues && field->fld == nullptr))
+    if (error || field == nullptr || (withValues && field->fld == nullptr))
+        return {};
+    // (a damaged message can be without its date: the section has another number)
+    if (field->idsect == nullptr || field->idsectlen < 13
+            || field->igdtmpl == nullptr || field->ipdtmpl == nullptr)
         return {};
     // a damaged message can have fewer values than points
     const bool hasBitmap = withValues ? field->expanded && field->bmap != nullptr
@@ -663,22 +687,17 @@ class GribHeaderReader
 
 namespace {
 
-int64_t bigEndian (const unsigned char *bytes, int count)
-{
-    int64_t value = 0;
-    for (int k = 0; k < count; k++)
-        value = value << 8 | bytes [k];
-    return value;
-}
-
-// Length of the message that begins here, 0: it does not.
-int64_t messageLength (GribHeaderReader &header, int64_t position)
+// Length of the message that begins here, and its edition. 0: it does not.
+int64_t messageLength (GribHeaderReader &header, int64_t position, int &edition)
 {
     const unsigned char *start = header.at (position, 16);
-    if (start == nullptr || memcmp (start, "GRIB", 4) != 0 || start [7] != 2)
+    if (start == nullptr || memcmp (start, "GRIB", 4) != 0)
         return 0;
-    const int64_t length = bigEndian (start+8, 8);
-    if (length < 100 || length > INT32_MAX)
+    edition = start [7];
+    if (edition != 1 && edition != 2)
+        return 0;
+    const int64_t length = edition == 1 ? bigEndian (start+4, 3) : bigEndian (start+8, 8);
+    if (length < 16 || length > INT32_MAX)
         return 0;
     const unsigned char *end = header.at (position + length - 4, 4);
     return end != nullptr && memcmp (end, "7777", 4) == 0 ? length : 0;
@@ -764,13 +783,10 @@ void GribReader::storeGrib2Record (std::unique_ptr<GribRecord> record)
 //---------------------------------------------------------------------------------
 // With its values, that stay in memory.
 //---------------------------------------------------------------------------------
-void GribReader::readGrib2Record(g2int lgrib)
+void GribReader::readGrib2Message (std::vector<unsigned char> &message)
 {
     g2int  listsec0[3],listsec1[13],numlocal=0,numfields=0;
-    if (lgrib < 100)        // the sections alone are longer than this
-        return;
-    std::vector<unsigned char> message (lgrib);
-    if (zu_read (file, message.data (), lgrib) != lgrib
+    if (message.size () < 100       // the sections alone are longer than this
             || g2_info (message.data (), listsec0, listsec1, &numfields, &numlocal) != 0)
         return;
     IconGrid &iconGrid = gribFile->iconGrid;
@@ -858,8 +874,8 @@ void GribReader::indexFile ()
     int64_t position = 0;
     while (continueDownload) {
         // Usually a message begins where the previous one ends.
-        int64_t length = messageLength (header, position);
-        int version = 2;
+        int version = 0;
+        int64_t length = messageLength (header, position, version);
         if (length == 0) {
             g2int lskip = 0, lgrib = 0;
             version = seekgb_zu (file, position, 64*1024, &lskip, &lgrib);
@@ -870,11 +886,9 @@ void GribReader::indexFile ()
         }
         id ++;
         if (version == 1) {
-            if (zu_seek (file, position, SEEK_SET))
-                break;
-            readGribRecord (id);
+            indexGrib1Message (id, position, length);
         }
-        else {
+        else if (length >= 100) {
             indexGrib2Message (header, position, length);
         }
         position += length;
@@ -886,44 +900,116 @@ void GribReader::indexFile ()
     }
 }
 //---------------------------------------------------------------------------------
+// The messages of a compressed file, one after the other and only forwards: to go back means
+// to decompress it again from the beginning.
+//---------------------------------------------------------------------------------
+namespace {
+
+class GribMessageStream
+{
+    public:
+        explicit GribMessageStream (ZUFILE *f) : file (f) {}
+        // The edition of the next message that is whole, 0: there are no others.
+        int next (std::vector<unsigned char> &message)
+        {
+            while (const unsigned char *start = at (0, 16)) {
+                const int edition = start [7];
+                if (memcmp (start, "GRIB", 4) == 0) {
+                    const size_t length = edition == 1 ? lengthOfEdition1 ()
+                                        : edition == 2 ? lengthOfEdition2 () : 0;
+                    if (length > 0) {
+                        start = at (0, length);
+                        message.assign (start, start + length);
+                        done += length;
+                        return edition;
+                    }
+                    done += 4;
+                    continue;
+                }
+                const void *g = memchr (start + 1, 'G', bytes.size () - done - 1);
+                done = g ? static_cast<const unsigned char *> (g) - bytes.data () : bytes.size ();
+            }
+            return 0;
+        }
+    private:
+        // Bytes that follow the ones already used, nullptr: the file ends before.
+        const unsigned char *at (size_t offset, size_t count)
+        {
+            if (bytes.size () < done + offset + count) {
+                bytes.erase (bytes.begin (), bytes.begin () + done);
+                done = 0;
+                while (bytes.size () < offset + count) {
+                    const size_t before = bytes.size ();
+                    bytes.resize (std::max<size_t> (offset + count, before + 256*1024));
+                    const int read = zu_read (file, bytes.data () + before, bytes.size () - before);
+                    bytes.resize (before + read);
+                    if (read == 0)
+                        return nullptr;
+                }
+            }
+            return bytes.data () + done + offset;
+        }
+        bool endsAt (size_t offset)
+        {
+            const unsigned char *end = at (offset, 4);
+            return end != nullptr && memcmp (end, "7777", 4) == 0;
+        }
+        size_t lengthOfEdition1 ()
+        {
+            const size_t length = bigEndian (at (0, 16) + 4, 3);
+            return length >= 16 && endsAt (length - 4) ? length : 0;
+        }
+        // One section after the other: with a length that is wrong the rest of the file is
+        // not read into memory.
+        size_t lengthOfEdition2 ()
+        {
+            const int64_t length = bigEndian (at (0, 16) + 8, 8);
+            if (length < 100 || length > INT32_MAX)
+                return 0;
+            int64_t position = 16;
+            while (position < length - 4) {
+                const unsigned char *section = at (position, 5);
+                if (section == nullptr)
+                    return 0;
+                const int64_t size = bigEndian (section, 4);
+                if (size < 5 || section [4] < 1 || section [4] > 7)
+                    return 0;
+                position += size;
+            }
+            return position == length - 4 && endsAt (position) ? length : 0;
+        }
+
+        ZUFILE *file;
+        std::vector<unsigned char> bytes;
+        size_t done = 0;            // of these bytes
+};
+
+} // namespace
+
+//---------------------------------------------------------------------------------
 // To read one map of a compressed file means to read all that comes before it: the values
 // stay in memory, with a coarser grid when they are more than the computer can keep.
 //---------------------------------------------------------------------------------
 void GribReader::readCompressedFile (int nbrecs)
 {
-    int id = 0;
-    bool end;
-    g2int lskip=0,lgrib=0,iseek=0;
-
     maxCells = nbrecs > 0
                     ? Util::memoryForData () / sizeof (data_t) / nbrecs : 0;
-    if (file->type == ZU_COMPRESS_BZIP) {
-        do{
-            if (id%4 == 1)
-                emit valueChanged ((int)(100.0*id/nbrecs));
-            id ++;
-            end = readGribRecord(id);
-        } while (continueDownload && !end);
-    }
-    else while (continueDownload) {
-        int version = seekgb_zu (file, iseek, 64*1024, &lskip, &lgrib);
-        if (id%4 == 1)
-            emit valueChanged ((int)(100.0*id/nbrecs));
-
-        if (lgrib == 0)
-            break;    // end loop at EOF or problem
-        iseek = lskip + lgrib;
-        if (zu_seek (file, lskip, SEEK_SET) )
+    GribMessageStream stream (file);
+    std::vector<unsigned char> message;
+    int id = 0;
+    while (continueDownload) {
+        const int edition = stream.next (message);
+        if (edition == 0)
             break;
-
+        if (id%4 == 1)
+            emit valueChanged (std::min (100, int (100.0*id/nbrecs)));
         id ++;
-        if (version == 1)
-            readGribRecord(id);     // a damaged one does not hide the next ones
+        if (edition == 1)
+            storeGrib1Record (makeGrib1Record (message, id, maxCells));
         else
-            readGrib2Record(lgrib);
+            readGrib2Message (message);
     }
 }
-
 //---------------------------------------------------------------------------------
 void  GribReader::computeAccumulationRecords (DataCode dtc)
 {
@@ -1617,7 +1703,7 @@ void GribReader::openFilePriv (const QString& fname, int nbrecs)
     //--------------------------------------------------------
     // Ouverture du fichier
     //--------------------------------------------------------
-    file = zu_open (qPrintable(fname), "rb", ZU_COMPRESS_AUTO);
+    file = zu_open (fname);
     if (file == nullptr) {
         erreur("Can't open file: %s", qPrintable(fname));
         return;
@@ -1808,7 +1894,7 @@ void GribReader::analyseRecords ()
     if (!hasData(dtcx) || !hasData(dtcy))
         return;
 
-    for (long date : setAllDates)
+    for (time_t date : setAllDates)
     {
             GribRecord *recx = getRecord (dtcx, date);
             GribRecord *recy = getRecord (dtcy, date);
@@ -1820,7 +1906,6 @@ void GribReader::analyseRecords ()
                     return sqrt(vx*vx+vy*vy);
                 });
                 storeRecordInMap (recGust);
-                //recGust->print("recGust");
             }
     }
 }

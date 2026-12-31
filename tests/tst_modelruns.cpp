@@ -412,17 +412,22 @@ void TestModelRuns::currentsAreForTheSameHours_data ()
     QTest::addColumn<int> ("first");                // hours of the run of ECMWF
     QTest::addColumn<int> ("last");
     QTest::addColumn<int> ("steps");
-    QTest::newRow ("older run") << "ICON-EU" << 3 << 3 << at (28, 12) << at (28, 6)
+    // Runs are looked for in the last three days.
+    const auto at = [] (int hour) {
+        return QDateTime (QDateTime::currentDateTimeUtc ().date ().addDays (-1), QTime (hour, 0),
+                          QTimeZone::utc ());
+    };
+    QTest::newRow ("older run") << "ICON-EU" << 3 << 3 << at (12) << at (6)
                                 << 6 << 78 << 25;
-    QTest::newRow ("every hour") << "ICON-EU" << 1 << 1 << at (28, 12) << at (28, 6)
+    QTest::newRow ("every hour") << "ICON-EU" << 1 << 1 << at (12) << at (6)
                                 << 6 << 30 << 9;
-    QTest::newRow ("every 12 h") << "GFS" << 4 << 12 << at (28, 12) << at (28, 6)
+    QTest::newRow ("every 12 h") << "GFS" << 4 << 12 << at (12) << at (6)
                                 << 6 << 102 << 9;
-    QTest::newRow ("newer run") << "GFS" << 1 << 3 << at (28, 0) << at (28, 6)
+    QTest::newRow ("newer run") << "GFS" << 1 << 3 << at (0) << at (6)
                                 << 0 << 18 << 7;
-    QTest::newRow ("short run") << "ICON-D2" << 2 << 3 << at (28, 9) << at (28, 6)
+    QTest::newRow ("short run") << "ICON-D2" << 2 << 3 << at (9) << at (6)
                                 << 3 << 51 << 17;
-    QTest::newRow ("beyond the end") << "GFS" << 10 << 6 << at (28, 6) << at (28, 6)
+    QTest::newRow ("beyond the end") << "GFS" << 10 << 6 << at (6) << at (6)
                                 << 0 << 144 << 25;
 }
 

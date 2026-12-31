@@ -89,36 +89,36 @@ class LogbookPanel : public QDockWidget
         std::optional<double> edited;       // time of the fix being changed
 
         // Fix
-        AngleSpinBox   *sbLat, *sbLon;
-        QPushButton    *btPick;
-        QDateTimeEdit  *edTime;
-        QLabel         *lbTimeZone;
-        QPushButton    *btNow;
-        QCheckBox      *chkStart;
-        QSpinBox       *sbHeading;
-        QDoubleSpinBox *sbCorrection;
-        QComboBox      *cbLog;
-        QDoubleSpinBox *sbLog;
-        QCheckBox      *chkEngine;
-        QCheckBox      *chkWind;
-        QSpinBox       *sbWindFrom;
-        QSpinBox       *sbWindSpeed;
-        QLineEdit      *edNote;
-        QPushButton    *btSave;
-        QPushButton    *btCancel;
-        QLabel         *lbMessage;
+        AngleSpinBox   *sbLat{}, *sbLon{};
+        QPushButton    *btPick{};
+        QDateTimeEdit  *edTime{};
+        QLabel         *lbTimeZone{};
+        QPushButton    *btNow{};
+        QCheckBox      *chkStart{};
+        QSpinBox       *sbHeading{};
+        QDoubleSpinBox *sbCorrection{};
+        QComboBox      *cbLog{};
+        QDoubleSpinBox *sbLog{};
+        QCheckBox      *chkEngine{};
+        QCheckBox      *chkWind{};
+        QSpinBox       *sbWindFrom{};
+        QSpinBox       *sbWindSpeed{};
+        QLineEdit      *edNote{};
+        QPushButton    *btSave{};
+        QPushButton    *btCancel{};
+        QLabel         *lbMessage{};
         // Destination
-        AngleSpinBox   *sbToLat, *sbToLon;
-        QPushButton    *btPickTo;
-        QPushButton    *btOfRoute;
-        QDoubleSpinBox *sbSpeed;
+        AngleSpinBox   *sbToLat{}, *sbToLon{};
+        QPushButton    *btPickTo{};
+        QPushButton    *btOfRoute{};
+        QDoubleSpinBox *sbSpeed{};
         // Results
-        QLabel         *lbResult;
-        QPushButton    *btRoute;
-        QTableWidget   *table;
-        QPushButton    *btEdit;
-        QPushButton    *btDelete;
-        QPushButton    *btExport;
+        QLabel         *lbResult{};
+        QPushButton    *btRoute{};
+        QTableWidget   *table{};
+        QPushButton    *btEdit{};
+        QPushButton    *btDelete{};
+        QPushButton    *btExport{};
 
         QGroupBox *createFixBox ();
         QGroupBox *createDestinationBox ();

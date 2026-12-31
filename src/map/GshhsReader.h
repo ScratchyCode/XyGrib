@@ -67,21 +67,24 @@ class GshhsPolygon
         
         int  getLevel()     {return flag&255;}
         bool  isGreenwich()  {return greenwich;}
-        bool isAntarctic()  {return antarctic;}
+        bool isAntarctic() const {return antarctic;}
         bool isOk()         {return ok;}
         //----------------------
-        int id;				/* Unique polygon id number, starting at 0 */
-        int n;				/* Number of points in this polygon */
-        int flag;			/* level + version << 8 + greenwich << 16 + source << 24 */
-        double west, east, south, north;	/* min/max extent in DEGREES */
-        int area;			/* Area of polygon in 1/10 km^2 */
+        int id{};				/* Unique polygon id number, starting at 0 */
+        int n{};				/* Number of points in this polygon */
+        int flag{};			/* level + version << 8 + greenwich << 16 + source << 24 */
+        double west{}, east{}, south{}, north{};	/* min/max extent in DEGREES */
+        int area{};			/* Area of polygon in 1/10 km^2 */
         //----------------------
-        std::vector <GshhsPoint *> lsPoints;
+        std::vector <GshhsPoint> lsPoints;
+        // Extent of the points: the one of the header is not always theirs.
+        double lonMin {0}, lonMax {0}, latMin {0}, latMax {0};
 
     protected:
-        ZUFILE *file;
-        bool ok;
-        bool greenwich, antarctic;
+        void readPoints (bool isBigEndian);
+        ZUFILE *file{};
+        bool ok{};
+        bool greenwich{}, antarctic{};
         inline virtual int readInt4();
         inline virtual int readInt2();
 };
@@ -94,8 +97,8 @@ class GshhsPolygon_WDB : public GshhsPolygon
     public:
         GshhsPolygon_WDB(ZUFILE *file);
         virtual ~GshhsPolygon_WDB() {}
-        inline virtual int readInt4();
-        inline virtual int readInt2();
+        inline virtual int readInt4() override;
+        inline virtual int readInt2() override;
 };
 
 //==========================================================
@@ -103,7 +106,8 @@ class GshhsReader
 {
     public:
         GshhsReader (const QString& fpath, int quality);
-        GshhsReader (const GshhsReader &model);
+        GshhsReader (const GshhsReader &) = delete;
+        GshhsReader &operator= (const GshhsReader &) = delete;
 
         bool  usesRangsReader () const {return isUsingRangsReader;}
         // Public wrapper: pick the coastline detail level for a projection
@@ -112,6 +116,9 @@ class GshhsReader
                 {selectBestQuality (proj, allowRangs);}
         // Effective coastline detail level (after selectQualityFor).
         int   getQuality () const {return quality;}
+        // Changes when the polygons of a level are deleted: the ones read before are not
+        // there any more.
+        int   getGeneration () const {return generation;}
         std::vector <GshhsPolygon*> &polygonsBoundaries ()
                                             {return getList_boundaries ();}
         std::vector <GshhsPolygon*> &polygonsRivers ()
@@ -135,7 +142,8 @@ class GshhsReader
         
     private:
         bool filesFound [5] = {};           // looked for at every drawing: only once
-        int quality, userPreferredQuality;  // 5 levels: 0=low ... 4=full
+        int quality{}, userPreferredQuality;  // 5 levels: 0=low ... 4=full
+        int generation = 0;
         void setQuality (int quality);
         void selectBestQuality (Projection *proj, bool allowRangs = true);
 
@@ -158,13 +166,12 @@ class GshhsReader
         // Listes de polygones
         // Pour chaque type, une liste par niveau de qualité,
         // pour éviter les relectures de fichier (pb mémoire ?)
-        bool  isListCreator;
-        std::vector <GshhsPolygon*> * lsPoly_level1  [5];
-        std::vector <GshhsPolygon*> * lsPoly_level2  [5];
-        std::vector <GshhsPolygon*> * lsPoly_level3  [5];
-        std::vector <GshhsPolygon*> * lsPoly_level4  [5];
-        std::vector <GshhsPolygon*> * lsPoly_boundaries [5];
-        std::vector <GshhsPolygon*> * lsPoly_rivers  [5];
+        std::vector <GshhsPolygon*> * lsPoly_level1  [5]{};
+        std::vector <GshhsPolygon*> * lsPoly_level2  [5]{};
+        std::vector <GshhsPolygon*> * lsPoly_level3  [5]{};
+        std::vector <GshhsPolygon*> * lsPoly_level4  [5]{};
+        std::vector <GshhsPolygon*> * lsPoly_boundaries [5]{};
+        std::vector <GshhsPolygon*> * lsPoly_rivers  [5]{};
 
         std::vector <GshhsPolygon*> & getList_level(int level);
         std::vector <GshhsPolygon*> & getList_boundaries();
@@ -181,8 +188,7 @@ class GshhsReader
                                 Projection *proj, bool isClosed
         );
         void clearLists();
-    
-
+        void clearLists (int quality);
 };
 
 //-------------------------------------------------

@@ -282,7 +282,7 @@ double Sounding::hpaMin ()
 //------------------------------------------------------
 SoundingPointWind Sounding::getWindByAlt (double hpa)
 {
-    for (auto pw : allSoundsWind) {
+    for (const auto &pw : allSoundsWind) {
         if (pw.hpa == hpa) {
             return pw;
         }

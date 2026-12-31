@@ -472,18 +472,18 @@ void GriddedPlotter::collectCoveredZone (const Projection *proj,
         proj->screenToUnits (k, l, &u1, &v1);
         const float fr = float (fillCol.redF ()),   fg = float (fillCol.greenF ());
         const float fb = float (fillCol.blueF ()),  fa = float (fillCol.alphaF ());
-        const float uv[4][2] = { { u0, v0 }, { u1, v0 }, { u0, v1 }, { u1, v1 } };
+        const double uv[4][2] = { { u0, v0 }, { u1, v0 }, { u0, v1 }, { u1, v1 } };
         const int tri[6] = { 0, 1, 2, 1, 3, 2 };
         for (int t = 0; t < 6; t++) {
-            fills.push_back (uv[tri[t]][0]);
-            fills.push_back (uv[tri[t]][1]);
+            fills.push_back (float (uv[tri[t]][0]));
+            fills.push_back (float (uv[tri[t]][1]));
             fills.push_back (fr); fills.push_back (fg);
             fills.push_back (fb); fills.push_back (fa);
         }
         const int edge[4][2] = { { 0, 1 }, { 1, 3 }, { 3, 2 }, { 2, 0 } };
         for (int e = 0; e < 4; e++) {
-            const float *a = uv[edge[e][0]];
-            const float *b = uv[edge[e][1]];
+            const double *a = uv[edge[e][0]];
+            const double *b = uv[edge[e][1]];
             segs.push_back (LineInstance { float (a[0]), float (a[1]),
                                            float (b[0]), float (b[1]),
                                            uint8_t (lineCol.red ()),
@@ -858,173 +858,53 @@ void GriddedPlotter::draw_DATA_MinMax (
     pnt.setFont (labelsFont);
     pnt.setPen  (labelsColor);
 
-    int i, j, Ni, Nj, pi,pj;
-    double x, y, v;
-    double q1savLv = 9999999.9;
-    double q2savLv = 9999999.9;
-    double q3savLv = 9999999.9;
-    double q4savLv = 9999999.9;
+    // The lowest and the highest point of each quarter of the grid
+    struct Extreme { double value, x, y; bool found; };
+    Extreme lows [4], highs [4];
+    std::fill (lows, lows+4, Extreme {9999999.9, 0, 0, false});
+    std::fill (highs, highs+4, Extreme {0, 0, 0, false});
 
-    double q1savHv = 0.0;
-    double q2savHv = 0.0;
-    double q3savHv = 0.0;
-    double q4savHv = 0.0;
-
-    double q1savHx, q1savHy, q1savLx, q1savLy;
-    double q2savHx, q2savHy, q2savLx, q2savLy;
-    double q3savHx, q3savHy, q3savLx, q3savLy;
-    double q4savHx, q4savHy, q4savLx, q4savLy;
-
-    Ni = rec->getNi();
-    Nj = rec->getNj();
-
-    for (j=1; j<Nj-1; j++) {     // !!!! 1 to end-1
-        for (i=1; i<Ni-1; i++) {
-            v = rec->getValueOnRegularGrid (i, j );
-            if ( v <= meanValue
-                   && v < rec->getValueOnRegularGrid (i-1, j-1 )  // Minima local ?
-                   && v < rec->getValueOnRegularGrid (i-1, j   )
-                   && v < rec->getValueOnRegularGrid (i-1, j+1 )
-                   && v < rec->getValueOnRegularGrid (i  , j-1 )
-                   && v < rec->getValueOnRegularGrid (i  , j+1 )
-                   && v < rec->getValueOnRegularGrid (i+1, j-1 )
-                   && v < rec->getValueOnRegularGrid (i+1, j   )
-                   && v < rec->getValueOnRegularGrid (i+1, j+1 )
-            ) {
-                rec->getXY(i, j, &x, &y);
-
-                // in which quarter of the grid are we
-                if (i <= Ni/2 && j <= Nj/2) {
-                    // if we found a record low for the quarter - we save it
-                    if (v < q1savLv) {
-                        q1savLv = v;
-                        q1savLx = x;
-                        q1savLy = y;
-                    }
-                } else if (i <= Ni/2 && j > Nj/2) {
-                    // if we found a record low for the quarter - we save it
-                    if (v < q2savLv) {
-                        q2savLv = v;
-                        q2savLx = x;
-                        q2savLy = y;
-                    }
-                } else if (i > Ni/2 && j <= Nj/2) {
-                    // if we found a record low for the quarter - we save it
-                    if (v < q3savLv) {
-                        q3savLv = v;
-                        q3savLx = x;
-                        q3savLy = y;
-                    }
-                } else if (i > Ni/2 && j > Nj/2) {
-                    // if we found a record low for the quarter - we save it
-                    if (v < q4savLv) {
-                        q4savLv = v;
-                        q4savLx = x;
-                        q4savLy = y;
-                    }
+    const int Ni = rec->getNi ();
+    const int Nj = rec->getNj ();
+    for (int j=1; j<Nj-1; j++) {     // !!!! 1 to end-1
+        for (int i=1; i<Ni-1; i++) {
+            const double v = rec->getValueOnRegularGrid (i, j);
+            if (! GribDataIsDef (v))
+                continue;
+            const bool low = v <= meanValue;
+            Extreme &best = (low ? lows : highs) [(i > Ni/2 ? 2 : 0) + (j > Nj/2 ? 1 : 0)];
+            if (low ? v >= best.value : v <= best.value)
+                continue;
+            bool local = true;
+            for (int dj=-1; local && dj<=1; dj++) {
+                for (int di=-1; local && di<=1; di++) {
+                    if (di == 0 && dj == 0)
+                        continue;
+                    const double other = rec->getValueOnRegularGrid (i+di, j+dj);
+                    local = low ? v < other : v > other;
                 }
-
             }
-            else if ( v > meanValue
-                   && v > rec->getValueOnRegularGrid (i-1, j-1 )  // Maxima local ?
-                   && v > rec->getValueOnRegularGrid (i-1, j   )
-                   && v > rec->getValueOnRegularGrid (i-1, j+1 )
-                   && v > rec->getValueOnRegularGrid (i  , j-1 )
-                   && v > rec->getValueOnRegularGrid (i  , j+1 )
-                   && v > rec->getValueOnRegularGrid (i+1, j-1 )
-                   && v > rec->getValueOnRegularGrid (i+1, j   )
-                   && v > rec->getValueOnRegularGrid (i+1, j+1 )
-            ) {
-                rec->getXY(i, j, &x, &y);
-
-                // in which quarter of the grid are we
-                if (i <= Ni/2 && j <= Nj/2) {
-                    // if we found a record high for the quarter - we save it
-                    if (v > q1savHv) {
-                        q1savHv = v;
-                        q1savHx = x;
-                        q1savHy = y;
-                    }
-                } else if (i <= Ni/2 && j > Nj/2) {
-                    // if we found a record high for the quarter - we save it
-                    if (v > q2savHv) {
-                        q2savHv = v;
-                        q2savHx = x;
-                        q2savHy = y;
-                    }
-                } else if (i > Ni/2 && j <= Nj/2) {
-                    // if we found a record high for the quarter - we save it
-                    if (v > q3savHv) {
-                        q3savHv = v;
-                        q3savHx = x;
-                        q3savHy = y;
-                    }
-                } else if (i > Ni/2 && j > Nj/2) {
-                    // if we found a record high for the quarter - we save it
-                    if (v > q4savHv) {
-                        q4savHv = v;
-                        q4savHx = x;
-                        q4savHy = y;
-                    }
-                }
-
+            if (local) {
+                best.value = v;
+                rec->getXY (i, j, &best.x, &best.y);
+                best.found = true;
             }
         }
     }
-    // now display the maxima and minima for each quarter
-    if (q1savLv < 9999999.9) {
-        proj->map2screen(q1savLx, q1savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-        proj->map2screen(q1savLx-360.0,q1savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
+    const auto write = [&] (const Extreme &point, QChar letter, const QString &symbol) {
+        if (! point.found)
+            return;
+        for (const double lon : { point.x, point.x - 360.0 }) {
+            int pi, pj;
+            proj->map2screen (lon, point.y, &pi, &pj);
+            pnt.drawText (pi - fmet.horizontalAdvance (letter)/2, pj + fmet.ascent ()/2, symbol);
+        }
+    };
+    for (int quarter=0; quarter<4; quarter++) {
+        write (lows [quarter], 'L', minSymbol);
+        write (highs [quarter], 'H', maxSymbol);
     }
-    if (q1savHv > 0.0) {
-        proj->map2screen(q1savHx, q1savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-        proj->map2screen(q1savHx-360.0,q1savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-    }
-    // next quarter
-    if (q2savLv < 9999999.9) {
-        proj->map2screen(q2savLx, q2savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-        proj->map2screen(q2savLx-360.0,q2savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-    }
-    if (q2savHv > 0.0) {
-        proj->map2screen(q2savHx, q2savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-        proj->map2screen(q2savHx-360.0,q2savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-    }
-    // next quarter
-    if (q3savLv < 9999999.9) {
-        proj->map2screen(q3savLx, q3savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-        proj->map2screen(q3savLx-360.0,q3savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-    }
-    if (q3savHv > 0.0) {
-        proj->map2screen(q3savHx, q3savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-        proj->map2screen(q3savHx-360.0,q3savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-    }
-    // last quarter
-    if (q4savLv < 9999999.9) {
-        proj->map2screen(q4savLx, q4savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-        proj->map2screen(q4savLx-360.0,q4savLy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('L')/2, pj+fmet.ascent()/2, minSymbol);;
-    }
-    if (q4savHv > 0.0) {
-        proj->map2screen(q4savHx, q4savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-        proj->map2screen(q4savHx-360.0,q4savHy, &pi, &pj);
-        pnt.drawText(pi-fmet.horizontalAdvance('H')/2, pj+fmet.ascent()/2, maxSymbol);
-    }
-
- }
+}
 
 //------------------------------------------------------------
 void GriddedPlotter::setCurrentDateClosestFromNow ()

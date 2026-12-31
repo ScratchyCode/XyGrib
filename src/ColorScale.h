@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define COLORSCALE_H
 
 #include <QColor>
-#include <locale.h>
 
 #include "DataDefines.h"
 #include "Util.h"

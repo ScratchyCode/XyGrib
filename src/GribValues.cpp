@@ -45,6 +45,8 @@ GribValues::~GribValues ()
 {
     if (store && block)
         store->removed (this);
+    if (store && windowsUsed != 0)
+        store->windowsChanged (this, 0);
 }
 //---------------------------------------------------------------------------
 std::shared_ptr<GribValues> GribValues::fixed (Block block, int ni, int nj)
@@ -117,10 +119,12 @@ data_t GribValues::valueNotReady (int index) const
         std::lock_guard<std::mutex> lock (mutex);
         if (block)                          // made by another thread just now
             return block [index];
-        if (window) {
+        for (auto window = windows.rbegin (); window != windows.rend (); ++window) {
             const int place = placeIn (*window, index % ni, index / ni, ni);
-            if (place >= 0)
+            if (place >= 0) {
+                windowsUsed = clock.load ();
                 return window->values [place];
+            }
         }
     }
     const auto self = const_cast<GribValues *> (this)->shared_from_this ();
@@ -148,13 +152,14 @@ int GribValues::placeIn (const Window &window, int i, int j, int columns)
 // The interpolation needs the nearest points on every side.
 bool GribValues::isKept (int i, int j) const
 {
-    if (! window)
-        return false;
-    for (int row : { std::clamp (j-1, 0, nj-1), std::clamp (j+2, 0, nj-1) })
-        for (int column : { i-1, i+2 })
-            if (placeIn (*window, ((column % ni) + ni) % ni, row, ni) < 0)
-                return false;
-    return true;
+    const auto hasAll = [&] (const Window &window) {
+        for (int row : { std::clamp (j-1, 0, nj-1), std::clamp (j+2, 0, nj-1) })
+            for (int column : { i-1, i+2 })
+                if (placeIn (window, ((column % ni) + ni) % ni, row, ni) < 0)
+                    return false;
+        return true;
+    };
+    return std::any_of (windows.begin (), windows.end (), hasAll);
 }
 bool GribValues::isKeptAround (int i, int j) const
 {
@@ -163,56 +168,81 @@ bool GribValues::isKeptAround (int i, int j) const
     std::lock_guard<std::mutex> lock (mutex);
     return isKept (i, j);
 }
+double GribValues::bytesOfWindows () const
+{
+    double bytes = 0;
+    for (const Window &window : windows)
+        bytes += double (window.values.size ()) * sizeof (data_t);
+    return bytes;
+}
+void GribValues::forgetWindows ()
+{
+    std::vector<Window> old;
+    std::lock_guard<std::mutex> lock (mutex);
+    old.swap (windows);
+}
 //---------------------------------------------------------------------------
-void GribValues::keepAround (int i, int j)
+void GribValues::keepAround (int i, int j, int margin)
 {
     if (isFixed () || lost)
         return;
-    std::lock_guard<std::mutex> lock (mutex);
-    if (isKept (i, j))
-        return;
-    // Not put among the maps in memory: it would take the place of others.
-    const Block values = block ? block : make ();
-    if (! values) {
-        lost = true;
-        return;
-    }
-    i = ((i % ni) + ni) % ni;
-    j = std::clamp (j, 0, nj-1);
-    // A wide area, wider when it was not enough: a route asks for points farther and farther.
-    int margin = 40;
-    int west = i, east = i, south = j, north = j;
-    if (window) {
-        margin = std::max (margin, std::max (window->ni, window->nj) / 2);
-        const int last = window->i0 + window->ni - 1;
-        const int distance = i < window->i0 ? std::min (window->i0 - i, i + ni - last)
-                                            : std::min (i - window->i0, std::abs (i - last));
-        if (distance < ni/4) {              // (otherwise it is another place)
-            const int shift = i < window->i0 && i + ni - last < window->i0 - i ? ni : 0;
-            west  = std::min (window->i0, i + shift);
-            east  = std::max (last, i + shift);
-            south = std::min (window->j0, j);
-            north = std::max (window->j0 + window->nj - 1, j);
+    double bytesNow = 0;
+    {
+        std::lock_guard<std::mutex> lock (mutex);
+        windowsUsed = nextMoment ();
+        if (isKept (i, j))
+            return;
+        // Not put among the maps in memory: it would take the place of others.
+        const Block values = block ? block : make ();
+        if (! values) {
+            lost = true;
+            return;
         }
+        i = ((i % ni) + ni) % ni;
+        j = std::clamp (j, 0, nj-1);
+        Window kept;
+        const auto cover = [&] (int west, int east, int south, int north, int margin) {
+            west -= margin;
+            east += margin + 1;
+            if (east - west + 1 >= ni) {
+                west = 0;
+                east = ni - 1;
+            }
+            kept.i0 = ((west % ni) + ni) % ni;
+            kept.ni = east - west + 1;
+            kept.j0 = std::max (0, south - margin);
+            kept.nj = std::min (nj - 1, north + margin + 1) - kept.j0 + 1;
+        };
+        // The area around another place grows, if this one is near: a route asks for points
+        // farther and farther. Too large, it is another place.
+        auto near = windows.end ();
+        while (near != windows.begin ()) {
+            const Window &window = *std::prev (near);
+            const int last = window.i0 + window.ni - 1;
+            const int shift = i < window.i0 && i + ni - last < window.i0 - i ? ni : 0;
+            cover (std::min (window.i0, i + shift), std::max (last, i + shift),
+                   std::min (window.j0, j), std::max (window.j0 + window.nj - 1, j),
+                   std::max (margin, std::max (window.ni, window.nj) / 2));
+            --near;
+            if (double (kept.ni) * kept.nj <= MAX_VALUES)
+                break;
+            kept.ni = 0;
+        }
+        if (kept.ni > 0)
+            windows.erase (near);
+        else {
+            cover (i, i, j, j, margin);
+            if (windows.size () >= MAX_WINDOWS)
+                windows.erase (windows.begin ());
+        }
+        kept.values.reserve (size_t (kept.ni) * kept.nj);
+        for (int row = kept.j0; row < kept.j0 + kept.nj; row++)
+            for (int k = 0; k < kept.ni; k++)
+                kept.values.push_back (values [size_t (row)*ni + (kept.i0 + k) % ni]);
+        windows.push_back (std::move (kept));
+        bytesNow = bytesOfWindows ();
     }
-    west -= margin;
-    east += margin + 1;
-    if (east - west + 1 >= ni) {
-        west = 0;
-        east = ni - 1;
-    }
-    south = std::max (0, south - margin);
-    north = std::min (nj - 1, north + margin + 1);
-    auto wider = std::make_unique<Window> ();
-    wider->i0 = ((west % ni) + ni) % ni;
-    wider->ni = east - west + 1;
-    wider->j0 = south;
-    wider->nj = north - south + 1;
-    wider->values.reserve (size_t (wider->ni) * wider->nj);
-    for (int row = south; row <= north; row++)
-        for (int k = 0; k < wider->ni; k++)
-            wider->values.push_back (values [size_t (row)*ni + (wider->i0 + k) % ni]);
-    window = std::move (wider);
+    store->windowsChanged (this, bytesNow);
 }
 
 //===========================================================================
@@ -270,12 +300,13 @@ bool GribStore::isMyThread () const
 void GribStore::setLimit (double bytes_)
 {
     limit = bytes_ > 0 ? bytes_ : usualLimit ();
+    forgetWindows (nullptr);
     forgetOldest ();
 }
 double GribStore::bytesInMemory () const
 {
     std::lock_guard<std::mutex> lock (mutex);
-    return bytes;
+    return bytes + windowBytes;
 }
 //---------------------------------------------------------------------------
 void GribStore::added (GribValues *values)
@@ -298,6 +329,48 @@ void GribStore::removed (GribValues *values)
     }
 }
 //---------------------------------------------------------------------------
+void GribStore::windowsChanged (GribValues *values, double bytesNow)
+{
+    {
+        std::lock_guard<std::mutex> lock (mutex);
+        double &counted = withWindows [values];
+        windowBytes += bytesNow - counted;
+        counted = bytesNow;
+        if (bytesNow <= 0)
+            withWindows.erase (values);
+    }
+    forgetWindows (values);
+}
+//---------------------------------------------------------------------------
+// All those of a map together, and some more than what is needed
+//---------------------------------------------------------------------------
+void GribStore::forgetWindows (const GribValues *except)
+{
+    std::vector<std::shared_ptr<GribValues>> old;
+    {
+        std::lock_guard<std::mutex> lock (mutex);
+        if (windowBytes <= limit/4)
+            return;
+        std::vector<std::pair<uint32_t, GribValues *>> all;
+        for (const auto &map : withWindows)
+            if (map.first != except)
+                all.push_back ({ map.first->windowsUsed.load (), map.first });
+        std::sort (all.begin (), all.end ());
+        for (const auto &map : all) {
+            if (windowBytes <= 0.9 * limit/4)
+                break;
+            if (auto shared = map.second->weak_from_this ().lock ()) {
+                const auto it = withWindows.find (map.second);
+                windowBytes -= it->second;
+                withWindows.erase (it);
+                old.push_back (std::move (shared));
+            }
+        }
+    }
+    for (const auto &map : old)
+        map->forgetWindows ();
+}
+//---------------------------------------------------------------------------
 void GribStore::forgetOldest ()
 {
     if (keepAll > 0)
@@ -305,7 +378,7 @@ void GribStore::forgetOldest ()
     std::vector<std::shared_ptr<GribValues>> old;
     {
         std::lock_guard<std::mutex> lock (mutex);
-        if (bytes <= limit)
+        if (bytes + windowBytes <= limit)
             return;
         // (some more than what is needed, not to be here again for every map)
         const auto lastTime = [] (const GribValues *values) {
@@ -315,7 +388,7 @@ void GribStore::forgetOldest ()
             return lastTime (a) > lastTime (b);
         });
         // The last one is what somebody is asking for now.
-        while (bytes > 0.95*limit && inMemory.size () > 1) {
+        while (bytes + windowBytes > 0.95*limit && inMemory.size () > 1) {
             GribValues *last = inMemory.back ();
             inMemory.pop_back ();
             bytes -= last->bytes ();

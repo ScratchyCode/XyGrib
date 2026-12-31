@@ -93,7 +93,7 @@ class DialogMeteotableOptions
         void createDataLists ();
         //void addItemInDataList (QString name, int code, bool isVisible, int position);
         
-        int  currentItemCode;
+        int  currentItemCode{};
         void addData (const QString &title,
                     uchar grbtype, uchar leveltype, uint level,
                     bool defaultvis, int defaultpos );

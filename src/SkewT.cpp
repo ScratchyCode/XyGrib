@@ -5,16 +5,12 @@
 #include <QRegularExpression>
 
 //------------------------------------------------------
-SkewT::SkewT (int W, int H, QWidget *parent) : QWidget (parent)
+SkewT::SkewT (int width, int height, QWidget *parent)
+    : QWidget (parent),
+      W (width >= 0 ? width : Util::getSetting ("skewt_sizeW", 800).toInt ()),
+      H (height >= 0 ? height : Util::getSetting ("skewt_sizeH", 800).toInt ())
 {
     setFocusPolicy(Qt::StrongFocus);
-    if (W < 0)
-        W = Util::getSetting ("skewt_sizeW", 800).toDouble();
-    if (H < 0)
-        H = Util::getSetting ("skewt_sizeH", 800).toDouble();
-    
-    this->W = W;
-    this->H = H;
     setFixedSize (W, H);
     globalPixmap = nullptr;
     reader = nullptr;
@@ -48,6 +44,7 @@ SkewT::SkewT (int W, int H, QWidget *parent) : QWidget (parent)
 SkewT::~SkewT ()
 {
     Util::cleanMapPointers (mapSaturatedAdiabats);
+    delete globalPixmap;
 }
 //------------------------------------------------------
 void SkewT::paintGlobalImage (QPainter &pnt)

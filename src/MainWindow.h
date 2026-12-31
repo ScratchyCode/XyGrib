@@ -67,7 +67,6 @@ class MainWindow: public QMainWindow
                                      time_t date = 0
                                     );
         void checkUpdates();       
-        QString getMTLocation();
 
 public slots:
         void slotDownloadMaps ();
@@ -147,8 +146,6 @@ public slots:
         void slotSelectToggle();    // toolbar slot
 
         void slotCheckForUpdates();
-        void slotRunMaintenanceTool();
-        void slotNetworkError(QNetworkReply::NetworkError);
         void slotFinished();
 
     signals:
@@ -190,11 +187,8 @@ public slots:
         DateChooser  *dateChooser{};
         ColorScaleWidget *colorScaleWidget{};
 
-        QString errorMessage;
         QNetworkReply *reply{};
-        bool downloadError = false;
         bool startCheckUpdateFlag = false;
-        QString maintenanceToolLocation = "";
 
 
         QMenu    *menuPopupBtRight{};
@@ -243,13 +237,12 @@ public slots:
         bool selectToggled = false; // true - select mode, false - pan mode
         void setSelectPanToggle(bool isSelect);
 
-        void closeEvent (QCloseEvent *event);
-        void moveEvent  (QMoveEvent *event);
-        void resizeEvent(QResizeEvent *event);
+        void closeEvent (QCloseEvent *event) override;
+        void moveEvent  (QMoveEvent *event) override;
+        void resizeEvent(QResizeEvent *event) override;
         void createToolBar ();
         void autoClose ();
         int versionCompare(QString v1, QString v2);
-        QString findMaintenanceTool();
         // In the order of MenuBar::cbModelRect
         const double modelRectangles[7][4] = {{-8, 38, 12, 53 },                // Arome 0.025
                                         {-25.5, 24.8, 64.0, 71.7 },             // ICON-EU Nest

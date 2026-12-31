@@ -52,14 +52,14 @@ class DialogProxy : public DialogBoxBase
         QPushButton *btOK;
         QPushButton *btCancel;
         
-        QRadioButton *btUseProxy;
-        QRadioButton *btDontUseProxy;
+        QRadioButton *btUseProxy{};
+        QRadioButton *btDontUseProxy{};
         
-        QComboBox    *cbProxyType;
-        QLineEdit    *lineProxyHostname;
-        QLineEdit    *lineProxyPort;
-        QLineEdit    *lineProxyUserName;
-        QLineEdit    *lineProxyUserPassword;
+        QComboBox    *cbProxyType{};
+        QLineEdit    *lineProxyHostname{};
+        QLineEdit    *lineProxyPort{};
+        QLineEdit    *lineProxyUserName{};
+        QLineEdit    *lineProxyUserPassword{};
         
 //        QRadioButton *btStandardDownload;
 //        QRadioButton *btStrictHttpDownload;

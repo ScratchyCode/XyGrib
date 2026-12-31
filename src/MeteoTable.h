@@ -47,14 +47,14 @@ class MeteoTableDialog : public QWidget
         double   lon, lat;
         QString  locationName;
         
-        MeteoTableWidget 		*meteoTableWidget;
+        MeteoTableWidget 		*meteoTableWidget{};
         DialogMeteotableOptions *optionsDialog;
-        QScrollArea 			*scrollArea;
+        QScrollArea 			*scrollArea{};
         QWidget                 *createDataTable ();
         QWidget * dataTable;
         QVBoxLayout *mainLayout;
         
-        QScrollArea *hdrscroll;
+        QScrollArea *hdrscroll{};
         
         QPushButton *btClose;
         QPushButton *btOptions;
@@ -73,7 +73,7 @@ class MeteoTableDialog : public QWidget
 
 
 
-        void closeEvent(QCloseEvent *) {deleteLater();};
+        void closeEvent(QCloseEvent *) override {deleteLater();};
         
         int  SYLK_addData_gen   (SylkFile &slk, int lig,int col, DataCode dtc);
         int  SYLK_addData_wind  (SylkFile &slk, int lig,int col, DataCode dtc);

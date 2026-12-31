@@ -2,6 +2,40 @@
 
 In Italian, and shorter: [MODIFICHE.md](MODIFICHE.md).
 
+Changes in version 1.9.4
+- The map starts in the Mercator projection. Who has already chosen another projection keeps it, and the place of the last
+  time is the same. A map in Mercator centred beyond 67 degrees went back to the equator at the next start, and a file of
+  the whole Earth was shown small, with half of the window for the poles.
+- OpenGL with the "full" maps: only the coasts in the view are prepared, and the points of the optional maps are freed when
+  the detail changes. From 31 s and 7.2 GB to 1.3 s and 0.6 GB; back to 0.26 GB when zooming out.
+- OpenGL: borders and rivers are drawn again after moving the map far away.
+- GRIB 1 files are read on demand too: a file of 930 MB opens at once with 27 MB of memory (3.8 s and 1.8 GB before).
+- Compressed files are read once from the beginning to the end: 906 MB of .gz in 10 s (more than 100 s before). The .bz2 files
+  made of several streams are read whole.
+- Weather tables in places far from one another: the pieces of maps kept for them count in the limit of memory.
+- The windows of the SkewT and of the angle converter, and the calendar behind the images with the bar of the dates, are
+  deleted when they are closed. The images of an animation are kept compressed (a quarter of the memory).
+- Damaged GRIB files: a message without some of its sections closed the program; a message that declares too many points is
+  refused before asking for the memory. About 40,000 files with one wrong byte were opened with memory checks.
+- GRIB 1 grids written from east to west were in the wrong place; accumulations with missing values were scaled wrongly in
+  files without increments; missing values are missing in the calculated data too.
+- Windows: files with any letter in their name or folder; a downloaded file is moved instead of copied; dates after 2038.
+  The tests run on Windows for every release.
+- Six options of the map (interpolation, arrows on the grid, missing records) closed the program when no file was open.
+- The cursor of the mouse did not change over a point of interest, and stayed an arrow after leaving the map.
+- Deleting a point of interest while an animation was being prepared closed the program; after an animation, or after
+  saving all the images, the map jumped to the last hour at the next movement.
+- Projection "Central cylindric": the poles were too far for an integer, and the rectangle of the file was not drawn.
+- Grids in Lambert and polar stereographic projection: the step was cut to the metre, up to some hundreds of metres of error
+  at the far side of a map.
+- Sun and moon: the day is that of the time zone chosen in "Units", not that of the computer.
+- Table exported to a spreadsheet: the directions of wind and current were up to one degree too high. Negative geopotential
+  heights were rounded to the wrong side. In the projection "ZyGrib" the map was up to one pixel away from its data.
+- Windows: no more menu entry for a maintenance program that this version does not have.
+- The whole code was checked with the warnings of two compilers, two static analysers and random use with memory checks:
+  every field has an initial value, replaced functions are marked `override`, and leftover code is gone.
+- README, guide and page: a part for meteorology, which the program is made for first of all.
+
 Changes in version 1.9.3
 - New menu "Ensemble". "Comparison of models": the forecasts of ECMWF, GFS and ICON-EU at a point, one line for each
   model and a thicker one for the mean: pressure, temperature at 850 hPa, geopotential at 500 hPa, precipitation

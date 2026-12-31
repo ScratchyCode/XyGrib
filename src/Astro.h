@@ -44,7 +44,6 @@ class Astro
     public:
         static Almanac getSunMoonAlmanac (time_t t, double lat, double lon);
         
-        static time_t timestampSetHour (int h, int m, int s);
     
 };
 

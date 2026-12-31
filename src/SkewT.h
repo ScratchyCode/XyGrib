@@ -98,21 +98,21 @@ class SkewT : public QWidget
     protected :
         GriddedReader *reader;
         int W, H;
-        int DX1, DY1;
-        int DX2, DY2;
+        int DX1{}, DY1{};
+        int DX2{}, DY2{};
         QRect clipRect;
         QRect getDiagramRectangle () const;
         
         Sounding sounding;
         double hpa0max, hpa0min;   // convective levels base
         
-        double tempCMax;     // temperature in the bottom right corner
-        double deltaTemp;    // temperature gradient in degree/pixel
-        double hpaMin, hpaMax;
-        double altmMin, altmMax;
-        double surfaceHpa;
+        double tempCMax{};     // temperature in the bottom right corner
+        double deltaTemp{};    // temperature gradient in degree/pixel
+        double hpaMin{}, hpaMax{};
+        double altmMin{}, altmMax{};
+        double surfaceHpa{};
         QString location, reference, curdate;
-        time_t  dateref, date;
+        time_t  dateref{}, date{};
         QString datacenter;
         double ModelCAPE, ModelCIN;
         
@@ -151,10 +151,10 @@ class SkewT : public QWidget
         
         bool   showConvArea;
         
-        double mainFontSize;
+        double mainFontSize{};
         QFont  mainFont;
         
-        void paintEvent (QPaintEvent *);
+        void paintEvent (QPaintEvent *) override;
         QPixmap *globalPixmap;
         bool printerRendering;
         void paintGlobalImage (QPainter &pnt);
@@ -166,7 +166,7 @@ class MiniSkewT : public SkewT
         MiniSkewT (int W=60, int H=60, QWidget *parent=NULL);
         QPixmap createPixmap ();
     private :
-        void paintEvent (QPaintEvent *);
+        void paintEvent (QPaintEvent *) override;
         void paintPixmap (QPainter &pnt);
 };
 
@@ -183,9 +183,9 @@ class SkewTWindow : public QMainWindow
     private :
         SkewT *skewt;
         
-        QAction *acExit, *acPrint, *acSaveImage, *acExportData;
-        QComboBox *cbTempMax, *cbHpaMin, *cbSizeH, *cbSizeW, *cbConvBase;
-        QCheckBox *chkShowConv;
+        QAction *acExit{}, *acPrint{}, *acSaveImage{}, *acExportData{};
+        QComboBox *cbTempMax{}, *cbHpaMin{}, *cbSizeH{}, *cbSizeW{}, *cbConvBase{};
+        QCheckBox *chkShowConv{};
 
         QString stStyleSheet =
                 "QMainWindow, QFrame, QDialog, QScrollBar {color: #ffffff; background: #666666}"
@@ -196,8 +196,7 @@ class SkewTWindow : public QMainWindow
 
         
         void createToolBar ();
-        void resizeEvent (QResizeEvent *);
-        void closeEvent (QCloseEvent *);
+        void resizeEvent (QResizeEvent *) override;
         void saveFileSYLK (SylkFile &slk);
 };
 

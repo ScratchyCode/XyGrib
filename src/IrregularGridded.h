@@ -39,7 +39,7 @@ class IrregularGridRecord : public GriddedRecord
     public:
         IrregularGridRecord () {};
         virtual ~IrregularGridRecord () {};
-        virtual bool isRegularGrid () const 	{ return false; }
+        bool isRegularGrid () const override 	{ return false; }
 };
 
 //===============================================================
@@ -57,7 +57,7 @@ class IrregularGridPlot : public GriddedPlotter
         IrregularGridPlot ();
         virtual ~IrregularGridPlot() {};
 
-        virtual void  setCurrentDate (time_t t);
+        void  setCurrentDate (time_t t) override;
 
 
     protected:

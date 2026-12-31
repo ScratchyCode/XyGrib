@@ -86,7 +86,7 @@ class GribCropper
         };
         enum Outcome { KEEP, CROP, DROP, UNREADABLE };
 
-        GeoArea    area;
+        GeoArea    area{};
         IconGrid   nativeGrid;
         QByteArray coordinates;     // the messages with CLAT and CLON
         int        kept = 0, cropped = 0, outside = 0, unreadable = 0;

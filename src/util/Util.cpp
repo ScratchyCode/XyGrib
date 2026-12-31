@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QStandardPaths>
 #include <QStringList>
 
+#include <QTemporaryFile>
 #include <QUrl>
 #include <QNetworkProxy>
 #include <QNetworkProxyQuery>
@@ -258,23 +259,8 @@ bool Util::isDirWritable (const QDir &dir)
     if (! dir.exists())
         return false;
         
-    // try yo write a file
-    FILE *fd;
-    QString tmpfname = dir.absolutePath() + "/jgj13642hygg54hjgiouhg43.tmp";
-    fd = fopen( qPrintable(tmpfname), "w");
-    if (fd == nullptr)
-        return false;
-
-    if ( fwrite(&tmpfname,1,1,fd)==1 )
-    {
-        fclose(fd);
-        unlink( qPrintable(tmpfname) );
-        return true;
-    }
-    fclose(fd);
-    // shouldn't happen so don't unlink file, race?
-
-    return false;
+    QTemporaryFile file (dir.absoluteFilePath ("xygrib-XXXXXX.tmp"));
+    return file.open () && file.write ("x") == 1 && file.flush ();
 }
     
 //======================================================================
@@ -364,7 +350,7 @@ QString Util::formatDirection (float angle, bool withUnit)
 {
     QString unite = tr("°");
     QString r;
-    r = QString::asprintf("%d", qRound(angle +0.5f));
+    r = QString::asprintf("%d", qRound (angle));
     return (withUnit) ? r+unite : r;
 }
 //----------------------------------------------------------------
@@ -561,7 +547,7 @@ QString Util::formatIsotherm0HGT (float meter, bool withUnit)
 {
     QString unite = Util::getDataUnit (DataCode(GRB_GEOPOT_HGT,LV_ISOTHERM0,0));
     double  coef  = Util::getDataCoef (DataCode(GRB_GEOPOT_HGT,LV_ISOTHERM0,0));
-    int d = (int) (meter*coef +0.5);
+    int d = qRound (meter*coef);
     QString r;
     r = QString::asprintf("%d", d);
     return (withUnit) ? r+" "+unite : r;
@@ -571,7 +557,7 @@ QString Util::formatGeopotAltitude (float meter, bool withUnit)
 {
     QString unite = Util::getDataUnit (DataCode(GRB_GEOPOT_HGT,LV_ISOBARIC,0));
     double  coef  = Util::getDataCoef (DataCode(GRB_GEOPOT_HGT,LV_ISOBARIC,0));
-    int d = (int) (meter*coef +0.5);
+    int d = qRound (meter*coef);
     QString r;
     r = QString::asprintf("%d", d);
     return (withUnit) ? r+" "+unite : r;
@@ -956,14 +942,9 @@ double Util::roundMultiple (double x, double mul)
     return sg * ((int)floor(x/mul+0.5))*mul;
 }
 //----------------------------------------------------------------
-time_t Util::timestampSetHour (time_t t, int hour, int min, int sec)
+time_t Util::startOfDay (time_t t)
 {
-    struct tm dt;
-    memcpy (&dt, gmtime(&t), sizeof(struct tm)); // no gmtime_r in windows mingw
-    dt.tm_hour = hour;
-    dt.tm_min = min;
-    dt.tm_sec = sec;
-    return mktime (&dt);
+    return t - QTime (0, 0).secsTo (applyTimeZone (t).time ());
 }
 //------------------------------------
 void Util::dumpchars (const unsigned char *buf, size_t offset, size_t len)

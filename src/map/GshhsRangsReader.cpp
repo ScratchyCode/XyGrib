@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "GshhsRangsReader.h"
+#include "zuFile.h"
 #include <QFile>
 
 //------------------------------------------------------------------------
@@ -72,8 +73,8 @@ bool GshhsRangsCell::readPolygonList()
 int GshhsRangsCell::readSegmentLoop()
 {
     //printf("============  readSegmentLoop ==========\n");
-    int i,x, y, SegmentByte, PolygonId;
-    int DataType, Clockwise, Interior;
+    int i,x, y, SegmentByte;
+    int DataType, Interior;
     int RimAddress, RimLength;
     
     GshhsRangsPolygon * newPolygon;
@@ -83,7 +84,7 @@ int GshhsRangsCell::readSegmentLoop()
     assert(newPolygon);
     lsPolygons.push_back(newPolygon);
     
-    PolygonId = readInt4(fcel);
+    readInt4(fcel);              // number of the polygon
     DataType = 1;
     
     // if ((x0cell==x0debug && y0cell==y0debug)) printf("\n");
@@ -91,7 +92,6 @@ int GshhsRangsCell::readSegmentLoop()
     {
         SegmentByte = readInt1(fcel);
         DataType  =  SegmentByte & 7;
-        Clockwise =  (SegmentByte>>3) & 1;
         Interior  =  (SegmentByte>>4) & 7;
         // if ((x0cell==x0debug && y0cell==y0debug)) printf("CEL DataType=%d Clockwise=%d Interior=%d\n", DataType,Clockwise, Interior);
         if (DataType != 0) {
@@ -336,9 +336,9 @@ void GshhsRangsReader::setQuality(int quality)  // 5 levels: 0=low ... 4=full
         if (frim)
             fclose(frim);
         
-        fcat = fopen( qPrintable(resolveFile(QString("rangs_")+txtn+".cat")), "rb");
-        fcel = fopen( qPrintable(resolveFile(QString("rangs_")+txtn+".cel")), "rb");
-        frim = fopen( qPrintable(resolveFile(QString("gshhs_")+txtn+".rim")), "rb");
+        fcat = zu_fopen (resolveFile(QString("rangs_")+txtn+".cat"), "rb");
+        fcel = zu_fopen (resolveFile(QString("rangs_")+txtn+".cel"), "rb");
+        frim = zu_fopen (resolveFile(QString("gshhs_")+txtn+".rim"), "rb");
         
         for (auto & allCell : allCells) {
             for (auto & j : allCell) {

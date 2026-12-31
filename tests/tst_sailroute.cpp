@@ -1251,7 +1251,7 @@ void TestSailRoute::landLikeThatOfTheMap ()
             for (double x : {lon - 360, lon, lon + 360}) {
                 bool inside = false;
                 for (size_t i = 0, j = p->lsPoints.size () - 1; i < p->lsPoints.size (); j = i++) {
-                    const GshhsPoint &a = *p->lsPoints [i], &b = *p->lsPoints [j];
+                    const GshhsPoint &a = p->lsPoints [i], &b = p->lsPoints [j];
                     if ((a.lat > lat) != (b.lat > lat)
                             && x < (b.lon - a.lon) * (lat - a.lat) / (b.lat - a.lat) + a.lon)
                         inside = ! inside;

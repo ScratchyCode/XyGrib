@@ -420,6 +420,17 @@ static g2int getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand
               ierr=10;
               return(ierr);
             }
+            // The grids that say their number of columns and rows: the points
+            // are not many more, or one of these numbers is damaged.
+            if ((lgfld->igdtnum <= 5 || lgfld->igdtnum == 10 || lgfld->igdtnum == 20
+                   || lgfld->igdtnum == 30 || (lgfld->igdtnum >= 40 && lgfld->igdtnum <= 43))
+                && lgfld->igdtlen > 8 && lgfld->igdtmpl[7] > 0 && lgfld->igdtmpl[8] > 0
+                && lgfld->igdtmpl[7] < G2_MAX_POINTS && lgfld->igdtmpl[8] < G2_MAX_POINTS
+                && lgfld->ngrdpts > 2*lgfld->igdtmpl[7]*lgfld->igdtmpl[8]) {
+              printf("g2_getfld: more points than those of the grid.\n");
+              ierr=10;
+              return(ierr);
+            }
           }
           else {
             ierr=10;
@@ -481,6 +492,11 @@ static g2int getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand
               ierr=13;
               return(ierr);
             }
+            if (cgrib[ipos+5] == 0 && (lensec-6)*8 < npts) {
+              printf("g2_getfld: the bitmap is shorter than the grid.\n");
+              ierr=13;
+              return(ierr);
+            }
             jerr=g2_unpack6(cgrib,&iofst,lgfld->ngrdpts,&lgfld->ibmap,
                          &lgfld->bmap);
             if (jerr == 0) {
@@ -517,6 +533,11 @@ static g2int getfld(unsigned char *cgrib,g2int ifldnum,g2int unpack,g2int expand
           iofst=iofst-40;       // reset offset to beginning of section
           if (! (have3 && have5 && have6) || (nbmp!=lgfld->ngrdpts && lgfld->bmap!=0)) {
             printf("g2_getfld: the data section comes before the others.\n");
+            ierr=14;
+            return(ierr);
+          }
+          if (lgfld->ibmap == 255 && lgfld->ndpts < lgfld->ngrdpts) {
+            printf("g2_getfld: fewer values than points.\n");
             ierr=14;
             return(ierr);
           }

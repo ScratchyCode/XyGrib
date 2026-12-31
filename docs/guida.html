@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guida a XyGrib per chi va a vela</title>
-<meta name="description" content="Scaricare le previsioni, scegliere il modello, il routing meteo e tarare la stima sulla propria barca.">
-<meta property="og:title" content="Guida a XyGrib per chi va a vela">
+<title>Guida a XyGrib</title>
+<meta name="description" content="Scaricare le previsioni, scegliere e confrontare i modelli, i dati in quota, il routing meteo e tarare la stima sulla propria barca.">
+<meta property="og:title" content="Guida a XyGrib">
 <meta property="og:image" content="https://scratchycode.github.io/XyGrib/immagini/rotta-tirreno.jpg">
 <link rel="icon" href="immagini/icona.png">
 <link rel="stylesheet" href="stile.css">
@@ -15,13 +15,14 @@
 
 <section class="inizio">
   <p class="nome"><a href="./">XyGrib</a></p>
-  <h1>Guida per chi va a vela</h1>
-  <p>Dal primo avvio al routing meteo. Le parole tra virgolette sono quelle
+  <h1>Guida</h1>
+  <p>Dal primo avvio alle mappe in quota e al routing meteo. Le parole tra virgolette sono quelle
   che leggi nel programma.</p>
   <ul class="indice">
     <li><a href="#avvio">Il primo avvio</a></li>
     <li><a href="#previsioni">Scaricare le previsioni</a></li>
     <li><a href="#confronto">Confrontare i modelli</a></li>
+    <li><a href="#meteorologia">Per chi fa meteorologia</a></li>
     <li><a href="#rotta">Il routing meteo</a></li>
     <li><a href="#risultato">Leggere il risultato</a></li>
     <li><a href="#terra">Terra e secche</a></li>
@@ -106,6 +107,21 @@
     <figcaption>La stessa previsione su tutta l'Europa: i modelli si separano tra le Baleari e la Sardegna, e il chi² cresce dal
     quarto giorno.</figcaption>
   </figure>
+</section>
+
+<section id="meteorologia">
+  <h2>Per chi fa meteorologia</h2>
+  <dl>
+    <dt>Scaricare i livelli</dt><dd>Nella finestra di download, «Dati in quota»: dieci livelli, da 1000 a 200 hPa, e «SkewT» per i
+    sondaggi. CAPE, CIN e i campi per i temporali sono nelle altre schede.</dd>
+    <dt>La mappa</dt><dd>«Mappa meteo» sceglie che cosa colorare, «Altitudine» a quale livello. In «Isolinee» ci sono isobare,
+    geopotenziali, isoterme e theta-e. La carta è in proiezione di Mercatore: le altre sono in «Planisfero»,
+    «Proiezione».</dd>
+    <dt>Un punto</dt><dd>Con il tasto destro sulla mappa: «Diagramma SkewT-LogP» per il sondaggio, «Tabella meteo» per tutti gli
+    orari.</dd>
+    <dt>File scaricati altrove</dt><dd>Apre i GRIB 1 e 2. Se sono di molti GB meglio non compressi: si aprono subito e con tutto il
+    dettaglio.</dd>
+  </dl>
 </section>
 
 <section id="rotta">

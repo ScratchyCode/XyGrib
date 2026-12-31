@@ -6,6 +6,7 @@
 SkewTWindow::SkewTWindow (SkewT *skewt)
 {
     this->skewt = skewt;
+    setAttribute (Qt::WA_DeleteOnClose);        // (nobody else has it)
     //dark skin?
     if (Util::isDarkSkin ())
         this->setStyleSheet(stStyleSheet);
@@ -33,16 +34,7 @@ SkewTWindow::SkewTWindow (SkewT *skewt)
 
 }
 //------------------------------------------------------
-SkewTWindow::~SkewTWindow ()
-{
-    delete skewt;
-}
-//------------------------------------------------------
-void SkewTWindow::closeEvent (QCloseEvent *)
-{
-    delete skewt;
-    skewt = nullptr;
-}
+SkewTWindow::~SkewTWindow () = default;         // (the diagram is in the window)
 //------------------------------------------------------
 void SkewTWindow::resizeEvent (QResizeEvent *)
 {
@@ -158,17 +150,13 @@ void SkewTWindow::createToolBar ()
 //---------------------------------------------------------------	
 void SkewTWindow::actionsCommonSlot ()
 {
-    setCursor (Qt::WaitCursor);
     QObject *send = sender ();
     if (send == acExit) {
-        this->hide ();
-        this->destroy ();
-        if (skewt) {
-            delete skewt;
-            skewt = nullptr;
-        }
-    }	
-    else if (send == cbTempMax) {
+        close ();
+        return;
+    }
+    setCursor (Qt::WaitCursor);
+    if (send == cbTempMax) {
         int v = cbTempMax->itemData (cbTempMax->currentIndex()).toInt();
         Util::setSetting ("skewt_tempCMax", v);
         skewt->setTempPressLimits (v, skewt->getHpaMin());
@@ -203,10 +191,10 @@ void SkewTWindow::actionsCommonSlot ()
         printer.setOutputFormat (QPrinter::PdfFormat);
         printer.setResolution (150);
 
-        QPrintDialog *dialog = new QPrintDialog(&printer, this);
-        dialog->setWindowTitle (tr("Print Document"));
+        QPrintDialog dialog (&printer, this);
+        dialog.setWindowTitle (tr("Print Document"));
         
-        if (dialog->exec() == QDialog::Accepted) 
+        if (dialog.exec() == QDialog::Accepted) 
         {
             QPainter painter;
             painter.begin(&printer);
@@ -274,10 +262,6 @@ void SkewTWindow::saveFileSYLK (SylkFile &slk)
     int lig, col;
     lig = 1;
     slk.addCell (lig++, 1, "XyGrib - SkewT data");
-    if (! skewt) {
-        slk.addCell (lig++, 1, "No data");
-        return;
-    }
     Sounding * snd = skewt->getSounding ();
     if (! snd) {
         slk.addCell (lig++, 1, "No data");

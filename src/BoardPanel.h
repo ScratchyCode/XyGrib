@@ -43,7 +43,7 @@ class BoardPanelCell : public QFrame
         BoardPanelCell (QWidget *parent, QLayout *lay);
         
         // Shown when the user wants it and the file has data for it.
-        void setVisible (bool b)   {wanted=b; QFrame::setVisible(isVisible());}
+        void setVisible (bool b) override   {wanted=b; QFrame::setVisible(isVisible());}
         void setAvailable (bool b) {available=b; QFrame::setVisible(isVisible());}
         bool isVisible ()          {return wanted && available;}
         
@@ -78,7 +78,7 @@ class BoardPanel : public QDockWidget
         void     createInterface ();
         void     addWidget (QWidget *widget);
         
-        void mouseReleaseEvent (QMouseEvent *);
+        void mouseReleaseEvent (QMouseEvent *) override;
         void createMenuPopup ();
         void addAction (const QString& title,	const QString& settingName, 
                             BoardPanelCell *cell);
@@ -93,31 +93,31 @@ class BoardPanel : public QDockWidget
         QHBoxLayout * newQHBoxLayout ();
         QVBoxLayout * newQVBoxLayout ();
         
-        QWidget    *mainFrame;
-        QVBoxLayout *mainFrameLay;
-        QScrollArea *scrollarea;
+        QWidget    *mainFrame{};
+        QVBoxLayout *mainFrameLay{};
+        QScrollArea *scrollarea{};
         
-        BoardPanelCell *cellPosition;
-        BoardPanelCell *cellWind;
-        BoardPanelCell *cellCurrent;
-        BoardPanelCell *cellGust;
-        BoardPanelCell *cellPressure;
-        BoardPanelCell *cellTemp;
-        BoardPanelCell *cellDewPoint;
-        BoardPanelCell *cellTempMinMax;
-        BoardPanelCell *cellRain;
-        BoardPanelCell *cellClouds;
-        BoardPanelCell *cellCloudLayers;
-        BoardPanelCell *cellHumidRel;
-        BoardPanelCell *cellIsotherm0;
-        BoardPanelCell *cellSnowDepth;
-        BoardPanelCell *cellCAPECIN;
+        BoardPanelCell *cellPosition{};
+        BoardPanelCell *cellWind{};
+        BoardPanelCell *cellCurrent{};
+        BoardPanelCell *cellGust{};
+        BoardPanelCell *cellPressure{};
+        BoardPanelCell *cellTemp{};
+        BoardPanelCell *cellDewPoint{};
+        BoardPanelCell *cellTempMinMax{};
+        BoardPanelCell *cellRain{};
+        BoardPanelCell *cellClouds{};
+        BoardPanelCell *cellCloudLayers{};
+        BoardPanelCell *cellHumidRel{};
+        BoardPanelCell *cellIsotherm0{};
+        BoardPanelCell *cellSnowDepth{};
+        BoardPanelCell *cellCAPECIN{};
         // added by david
-        BoardPanelCell *cellReflect;
-        BoardPanelCell *cellAltitude;
+        BoardPanelCell *cellReflect{};
+        BoardPanelCell *cellAltitude{};
 
-        BoardPanelCell *cellWaterTemp;
-        BoardPanelCell *cellWaves;
+        BoardPanelCell *cellWaterTemp{};
+        BoardPanelCell *cellWaves{};
 
         // One row for each field of ForecastFields with a place in the panel.
         struct FieldRow {
@@ -127,7 +127,7 @@ class BoardPanel : public QDockWidget
         };
         std::vector<FieldRow> fieldRows;
 
-        QMenu    *menuPopup;
+        QMenu    *menuPopup{};
         
         QLabel     lbLon;
         QLabel     lbLat;

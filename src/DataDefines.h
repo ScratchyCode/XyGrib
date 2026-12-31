@@ -265,9 +265,9 @@ class DataCode
             
         DataCode (uint32_t v)   { fromInt32 (v); }
             
-        int dataType;
-        int levelType;
-        int levelValue;
+        int dataType{};
+        int levelType{};
+        int levelValue{};
         
         // int32 = #aabbccdd    aabb=levelValue cc=levelType dd=dataCode
         uint32_t toInt32 () const {

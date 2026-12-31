@@ -1,10 +1,12 @@
 #include <QApplication>
 #include <QtTest>
 #include <cmath>
+#include <functional>
 
 #include "DepthLayer.h"
 #include "FakeNetwork.h"
 #include "Font.h"
+#include "GribAnimator.h"
 #include "GribPlot.h"
 #include "GshhsReader.h"
 #include "IsoLine.h"
@@ -13,7 +15,9 @@
 #include "MapDrawer.h"
 #include "MapGLCanvas.h"
 #include "MapStyle.h"
+#include "MenuBar.h"
 #include "MeteoTable.h"
+#include "POI.h"
 #include "Projection.h"
 #include "Settings.h"
 #include "Terrain.h"
@@ -80,7 +84,8 @@ TestRendering::~TestRendering () = default;
 void TestRendering::initTestCase ()
 {
     Settings::initializeSettingsDir ();
-    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME")),
+    QVERIFY2 (Settings::getSettingsDir ().startsWith (qEnvironmentVariable ("XDG_CONFIG_HOME"))
+                || qEnvironmentVariableIsSet ("CI"),        // a computer without a user
               "the tests must not touch the settings of the user");
     Settings::setUserSetting ("appDataDir", QStringLiteral (XYGRIB_SOURCE_DIR));
     QVERIFY (Settings::findAppDataDir ());
@@ -183,6 +188,13 @@ void TestRendering::projectionsPlacePoints ()
     proj->map2screen (-180, 0, &west, &j);
     proj->map2screen (180, 0, &east, &j);
     QVERIFY (std::abs (east - west - 360*20) < 40);
+
+    // The poles are above and below, also where they are too far for an int.
+    int north, south, i;
+    proj->map2screen (12, 90, &i, &north);
+    proj->map2screen (12, -90, &i, &south);
+    QVERIFY2 (north < 0 && south > mapSize.height () && south - north > 0,
+              qPrintable (QString ("%1 %2").arg (north).arg (south)));
 }
 
 //-------------------------------------------------------------------------------
@@ -302,6 +314,49 @@ void TestRendering::placeIsWrittenWhenTheMapStops ()
 }
 
 //-------------------------------------------------------------------------------
+// The first projection is that of Mercator. Until 1.9.3 it was "ZyGrib": who had not chosen
+// another one finds the same place.
+//-------------------------------------------------------------------------------
+void TestRendering::startsWithTheMapOfTheLastTime_data ()
+{
+    QTest::addColumn<int> ("written");
+    QTest::addColumn<double> ("cy");
+    QTest::addColumn<int> ("projection");
+    QTest::addColumn<double> ("lat");
+
+    const int none = -1, mercator = Projection::PROJ_MERCATOR, zygrib = Projection::PROJ_ZYGRIB;
+    QTest::newRow ("nothing chosen, before 1.9.4") << none << 42.0 << mercator << 42.0;
+    QTest::newRow ("ZyGrib chosen") << zygrib << 42.0 << zygrib << 42.0;
+    QTest::newRow ("Mercator, Rome") << mercator << 45.9 << mercator << 41.9;
+    QTest::newRow ("Mercator, northern Norway") << mercator << 99.2 << mercator << 70.0;
+    QTest::newRow ("far from the Earth") << zygrib << -4000.0 << zygrib << 0.0;
+    QTest::newRow ("unknown") << 77 << 45.9 << mercator << 41.9;
+}
+
+void TestRendering::startsWithTheMapOfTheLastTime ()
+{
+    QFETCH (int, written);
+    QFETCH (double, cy);
+    QFETCH (int, projection);
+    QFETCH (double, lat);
+
+    Util::setSetting ("gshhsExtraMapsPrompted", true);
+    Util::setSettings ({{"projectionId", written}, {"projectionCX", 12.5},
+                        {"projectionCY", cy}, {"projectionScale", 60}});
+    MainWindow window (mapSize.width (), mapSize.height ());
+    const Projection *shown = window.findChild<Terrain *> ()->getProjection ();
+    double x, y;
+    shown->screen2map (shown->getW ()/2, shown->getH ()/2, &x, &y);
+    QVERIFY2 (std::fabs (x - 12.5) < 0.1 && std::fabs (y - lat) < 0.1,
+              qPrintable (QString ("%1 %2").arg (x).arg (y)));
+    QCOMPARE (dynamic_cast<const Projection_ZYGRIB *> (shown) != nullptr,
+              projection == Projection::PROJ_ZYGRIB);
+    if (written == -1)
+        QCOMPARE (Util::getSetting ("projectionId", -1).toInt (), projection);
+    Util::setSetting ("projectionId", -1);
+}
+
+//-------------------------------------------------------------------------------
 void TestRendering::areaIsShownWhole_data ()
 {
     QTest::addColumn<int> ("id");
@@ -330,6 +385,9 @@ void TestRendering::areaIsShownWhole ()
     QVERIFY (y0 <= std::max (area.top (), -71.0) + 0.1);
     QVERIFY (std::abs (std::remainder ((x0 + x1)/2 - area.center ().x (), 360)) < 1);
     QVERIFY (proj->getScale () > 1);
+    // The world is not repeated beside itself when Mercator makes the poles very high.
+    if (id == Projection::PROJ_MERCATOR)
+        QVERIFY (x1 - x0 < 1.2*area.width ());
 }
 
 //-------------------------------------------------------------------------------
@@ -667,5 +725,60 @@ void TestRendering::tableClosesWithItsFile ()
     else
         QVERIFY (QMetaObject::invokeMethod (&window, "slotFile_Close"));
     QCOMPARE (tables (), 0);
+}
+
+//-------------------------------------------------------------------------------
+// While the pictures are drawn a point of interest is deleted, and the dates of the file change.
+// At the end the map still shows its own time.
+void TestRendering::animationIsNotDisturbed ()
+{
+    QCOMPARE (map->loadMeteoDataFile (QStringLiteral (XYGRIB_SOURCE_DIR "/tests/data/storm.grb"), false),
+              DATATYPE_GRIB);
+    GriddedPlotter *plotter = map->getGriddedPlotter ();
+    const std::set<time_t> dates = *plotter->getListDates ();
+    QVERIFY (dates.size () > 2);
+    const time_t shown = *std::next (dates.begin ());
+    map->setCurrentDate (shown);
+
+    QPointer<POI> poi = new POI (1, "here", 12, 42, proj.get (), map.get (), map.get ());
+    QTimer::singleShot (0, map.get (), [&] {
+        delete poi;
+        plotter->duplicateMissingWaveRecords (true);
+    });
+    QPointer<GribAnimator> animator = new GribAnimator (map.get ());
+    QVERIFY (poi == nullptr);
+    QCOMPARE (map->getCurrentDate (), shown);
+    animator->close ();
+    QCoreApplication::sendPostedEvents (nullptr, QEvent::DeferredDelete);
+    QVERIFY (animator == nullptr);
+}
+
+//-------------------------------------------------------------------------------
+// The first thing done with the program can be a click in a menu.
+//-------------------------------------------------------------------------------
+void TestRendering::optionsOfTheMapWithoutAFile ()
+{
+    Util::setSetting ("gshhsExtraMapsPrompted", true);
+    MainWindow window (mapSize.width (), mapSize.height ());
+    window.show ();
+    MenuBar *bar = window.findChild<MenuBar *> ();
+    QVERIFY (bar != nullptr);
+    QList<QAction *> found;
+    const std::function<void (const QMenu *)> look = [&] (const QMenu *menu) {
+        for (QAction *action : menu->actions ()) {
+            if (action->menu () != nullptr)
+                look (action->menu ());
+            else if (action->isCheckable () && action->isEnabled ())
+                found << action;
+        }
+    };
+    for (const QMenu *menu : { bar->menuColorMap, bar->menuAltitude, bar->menuIsolines })
+        look (menu);
+    QVERIFY (found.contains (bar->acView_WindArrowsOnGribGrid));
+    for (QAction *action : std::as_const (found)) {
+        action->trigger ();
+        QCoreApplication::processEvents ();
+        action->trigger ();
+    }
 }
 

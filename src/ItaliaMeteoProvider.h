@@ -71,7 +71,7 @@ class ItaliaMeteoProvider : public GribProvider
         struct ParamSpec
         {
             QString name;       // parameter directory, e.g. "T_2M"
-            int     levelHpa;   // pressure level in hPa, 0 for surface fields
+            int     levelHpa{};   // pressure level in hPa, 0 for surface fields
             QString fileTag;    // filename suffix after <run>_
         };
 

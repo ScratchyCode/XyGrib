@@ -28,7 +28,7 @@ class RegularGridRecord : public GriddedRecord
     public:
         RegularGridRecord () = default;
         virtual ~RegularGridRecord () = default;
-        virtual bool isRegularGrid () const 	{ return true; }
+        bool isRegularGrid () const override 	{ return true; }
 };
 
 //===============================================================

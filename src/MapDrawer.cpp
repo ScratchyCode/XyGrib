@@ -48,7 +48,7 @@ MapDrawer::MapDrawer(std::shared_ptr<GshhsReader> gshhsReader)
     updateGraphicsParameters();
 }
 //---------------------------------------------------------------------
-MapDrawer::MapDrawer(const MapDrawer &model)
+MapDrawer::MapDrawer(const MapDrawer &model) : QObject ()
 {
     imgEarth = nullptr;
     imgAll   = nullptr;
@@ -1032,8 +1032,11 @@ QPixmap * MapDrawer::createPixmap_GriddedData (
     pnt.begin (pixmap);
     
         if (plotter) {
+            // The plotter is that of the map, which stays at its own date.
+            const time_t shown = plotter->getCurrentDate ();
             plotter->setCurrentDate (date);
             this->draw_GSHHS_and_GriddedData (pnt, true, isEarthMapValid, proj, plotter);
+            plotter->setCurrentDate (shown);
         }
         else {
             this->draw_GSHHS (pnt, true, isEarthMapValid, proj);

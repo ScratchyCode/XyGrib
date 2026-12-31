@@ -55,7 +55,7 @@ class DialogSelectMetar : public DialogBoxBase
         QMap <QString, QString> mapCountries;
         QMap <QPair <QString,QString>, QString> mapStates;
         
-        QTreeWidget *treeWidget;
+        QTreeWidget *treeWidget{};
         
         void make_metar_tree ();
 

@@ -36,8 +36,8 @@ class Airport {
     public:
         QString icao;
         QString country, state;
-        float   lon, lat;
-        float   altitude;
+        float   lon{}, lat{};
+        float   altitude{};
         QString name;
         
         bool operator < (const Airport &o) const;
@@ -63,10 +63,10 @@ class MetarWidget : public QLabel
         // Events
         QCursor   enterCursor;
         
-        void  enterEvent (QEvent * e);
-        void  leaveEvent (QEvent * e);
-        void  mousePressEvent(QMouseEvent * e);
-        void  mouseReleaseEvent(QMouseEvent * e);
+        void  enterEvent (QEnterEvent *e) override;
+        void  leaveEvent (QEvent *e) override;
+        void  mousePressEvent(QMouseEvent * e) override;
+        void  mouseReleaseEvent(QMouseEvent * e) override;
         
 };
 

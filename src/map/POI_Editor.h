@@ -61,7 +61,7 @@ Q_OBJECT
         void updateInterface();
     
     private slots:
-        void reject();
+        void reject() override;
         
         void btOkClicked();
         void btCancelClicked();

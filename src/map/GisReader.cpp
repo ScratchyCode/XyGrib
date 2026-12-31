@@ -72,7 +72,7 @@ GisReader::GisReader()
     fname = (lang == "fr") ?
              Util::pathGis()+"countries_fr.txt.gz" : Util::pathGis()+"countries_en.txt.gz";
             
-    f = zu_open (qPrintable(fname), "rb");
+    f = zu_open (fname);
     if (f != nullptr) {
         long sz = zu_read(f, buf, szmax);
         QByteArray barr(buf, sz);
@@ -107,7 +107,7 @@ GisReader::GisReader()
         fname = fileInfo.fileName();
         if (fname.indexOf ("cities",0,Qt::CaseInsensitive) == 0) {
             // DBGQS(fname);
-            f = zu_open( qPrintable(Util::pathGis()+fname), "rb");
+            f = zu_open (Util::pathGis()+fname);
             if (f != nullptr) {
                 long sz = zu_read(f, buf, szmax);
                 QByteArray barr(buf, sz);

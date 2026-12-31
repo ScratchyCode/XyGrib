@@ -51,14 +51,14 @@ class LongitudeEditor : public DegreeMinuteEditor
 {
     public:
         LongitudeEditor(double val, QWidget *parent);
-        double getValue();
+        double getValue() override;
 };
 //-------------------------------------------------------------------
 class LatitudeEditor : public DegreeMinuteEditor
 {
     public:
         LatitudeEditor(double val, QWidget *parent);
-        double getValue();
+        double getValue() override;
 };
 
 

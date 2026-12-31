@@ -136,14 +136,14 @@ void Projection_libproj::map2screen(double x, double y, int *i, int *j) const
     data.v =  y * DEG_TO_RAD;
     data.u =  x * DEG_TO_RAD;
     res = pj_fwd(data, libProj);
-    *i =  (int) (W/2.0 + scale * (res.u/111319.0-CX) + 0.5);
-    *j =  (int) (H/2.0 - scale * (res.v/111319.0-CY) + 0.5);
+    *i =  toPixel (W/2.0 + scale * (res.u/111319.0-CX));
+    *j =  toPixel (H/2.0 - scale * (res.v/111319.0-CY));
 #else
     // proj_create() works in radians, like the old API did.
     data = proj_coord (proj_torad (x), proj_torad (y), 0, 0);
     res = proj_trans(libProj, PJ_FWD, data);
-    *i =  (int) (W/2.0 + scale * (res.uv.u/111319.0-CX) + 0.5);
-    *j =  (int) (H/2.0 - scale * (res.uv.v/111319.0-CY) + 0.5);
+    *i =  toPixel (W/2.0 + scale * (res.uv.u/111319.0-CX));
+    *j =  toPixel (H/2.0 - scale * (res.uv.v/111319.0-CY));
 #endif
     //printf("PROJ   map2screen (%f %f) -> (%3d %3d)\n", x,y, *i,*j);
 }
@@ -243,7 +243,8 @@ void Projection_libproj::setVisibleArea(double x0, double y0, double x1, double 
     // is shown up to the last latitude that makes sense there.
     double limit = 89.9;
     if (currentProj == PROJ_MERCATOR)
-        limit = 85;
+        // For the whole Earth up to 85 degrees, half of the window would be Antarctica and Arctic.
+        limit = y0 < -75 && y1 > 75 ? 75 : 85;
     else if (currentProj == PROJ_CENTRAL_CYL)
         limit = 72;
     if (y0 < limit && y1 > limit)

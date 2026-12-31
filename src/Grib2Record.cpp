@@ -39,9 +39,7 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
 //        ok = false;
 //        return;
 //	}
-    double laD;
-    double loV;
-    double latin1, latin2;
+    double laD = 0, loV = 0, latin1 = 0, latin2 = 0;       // of the grid, when it has them
 
     if (gfld->igdtnum == 0) {
         // regular lat/long
@@ -85,8 +83,8 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
         ymax = ymin;
         xmax = xmin;
         loV = gfld->igdtmpl[13]/1000000.;
-        Di = gfld->igdtmpl[14]/1000;
-        Dj = gfld->igdtmpl[15]/1000;
+        Di = gfld->igdtmpl[14]/1000.;
+        Dj = gfld->igdtmpl[15]/1000.;
         scanFlags = gfld->igdtmpl[17];
     }
     else if( gfld->igdtnum == 30 ) {
@@ -98,8 +96,8 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
         ymax = ymin;
         xmax = xmin;
         loV = gfld->igdtmpl[13]/1000000.;
-        Di = gfld->igdtmpl[14]/1000;
-        Dj = gfld->igdtmpl[15]/1000;
+        Di = gfld->igdtmpl[14]/1000.;
+        Dj = gfld->igdtmpl[15]/1000.;
         scanFlags = gfld->igdtmpl[17];
         latin1 = gfld->igdtmpl[18]/1000000.;
         latin2 = gfld->igdtmpl[19]/1000000.;
@@ -120,7 +118,6 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
     this->idCenter = idCenter;
     this->refDate = refDate;
     this->idGrid = gfld->griddef;
-    sprintf(strRefDate, "%s", qPrintable(QDateTime::fromSecsSinceEpoch(refDate).toTimeZone(QTimeZone::utc()).toString("yyyy-MM-dd HH:mm")));
     ok = true;
     waveData = false;  // TODO
     verticalOrientationIsAmbiguous = false;
@@ -301,19 +298,6 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
             }
         }
     }
-#if 0
-    // don't keep BMS around nothing is using it (GRIB_NOTDEF)
-    if (ok && hasBMS) { // replace the BMS bits table with a faster bool table
-        boolBMStab = new bool [Ni*Nj];
-        assert (boolBMStab);
-        for (int j=0; j<Nj; j++) {
-            for (int i=0; i<Ni; i++) {
-                int ind = j*Ni+i;
-                boolBMStab [ind] = gfld->bmap[ind];
-            }
-        }
-    }
-#endif
     //----------------------------------------
     // end
     //----------------------------------------
@@ -321,11 +305,10 @@ Grib2Record::Grib2Record (gribfield  *gfld, int id, int idCenter, time_t refDate
         editionNumber = 2;
         translateDataType ();
         setDataType (dataType);
-        entireWorldInLongitude = (fabs(xmax-xmin)>=360.0)||(fabs(xmax-360.0+Di-xmin) < fabs(Di/20));
+        entireWorldInLongitude = isAroundTheWorld ();
         //DBG("%g %g %g %g entireWorldInLongitude=%d ", xmin, xmax, Di, fabs(xmax-360.0+Di-xmin),(int)entireWorldInLongitude);
     }
     //========================
-    // this->print("");
     //========================
 }
 //---------------------------------------------------------------
@@ -450,7 +433,6 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
             return;
         }
     }
-    sprintf(strCurDate, "%s", qPrintable(QDateTime::fromSecsSinceEpoch(curDate).toTimeZone(QTimeZone::utc()).toString("yyyy-MM-dd HH:mm")));
     //-------------------------
     // Altitude
     //-------------------------
@@ -466,7 +448,6 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
         ok = false;
         return;
     }
-    //this->print("");
 
     //-------------------------
     // Product type
@@ -524,7 +505,6 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
 // 			id==373
 // 		// || id==311 || id==384 || id==397
 // 	) {
-// 		print("");
 // 	}
 }
 //----------------------------------------------
@@ -954,27 +934,4 @@ int Grib2Record::analyseProductType ()
 // 				qPrintable(AltitudeStr::toStringShort(Altitude(levelType,levelValue)))
 // 			);
     return GRB_TYPE_NOT_DEFINED;
-}
-//---------------------------------------------
-void Grib2Record::print (const char *title)
-{
-    if (ok) {
-        fprintf(stderr,"====== Grib2Record %d : %s\n", id, title);
-        fprintf(stderr,"idCenter=%d idModel=%d idGrid=%d\n", idCenter,idModel,idGrid);
-        fprintf(stderr,"scanFlags= 0x%x\n", scanFlags);
-        fprintf(stderr,"data=%s alt=%s\n", qPrintable(DataCodeStr::toString_name(dataType)), qPrintable(AltitudeStr::toStringShort(Altitude(levelType,levelValue))) );
-        fprintf(stderr,"dataType=%d levelType=%d levelValue=%d\n", dataType, levelType,levelValue);
-        fprintf(stderr,"hour=%02g  cur=%s  ref=%s\n", (curDate-refDate)/3600.0,strCurDate,strRefDate);
-// 		fprintf(stderr,"sav   xmin=%f xmax=%f    ymin=%f ymax=%f\n", savXmin,savXmax,savYmin,savYmax);
-        fprintf(stderr,"final xmin=%f xmax=%f    ymin=%f ymax=%f\n", xmin,xmax,ymin,ymax);
-        fprintf(stderr,"hasDiDj=%d Ni=%d Nj=%d    entireWorldInLongitude=%d\n", hasDiDj, Ni,Nj, (int)entireWorldInLongitude);
-// 		fprintf(stderr,"savDi,savDj=(%f %f)\n", hasDiDj, savDi,savDj);
-        fprintf(stderr,"final     Di,Dj=(%f %f)\n", Di,Dj);
-        fprintf(stderr,"scanFlags=0x%x\n", scanFlags);
-        fprintf(stderr,"hasBMS=%d isScanIpositive=%d isScanJpositive=%d isAdjacentI=%d\n",
-                            hasBMS, isScanIpositive,isScanJpositive,isAdjacentI );
-    }
-    else {
-        fprintf(stderr,"====== ERROR : GribRecord %d : %s\n", id, title);
-    }
 }

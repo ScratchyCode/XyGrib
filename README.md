@@ -1,11 +1,12 @@
 # XyGrib
 
-**Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib per
-preparare la navigazione a vela con un approccio "venimo facenno".
+**Vento, correnti e rotta sulla stessa mappa.** Programma gratuito e open source basato sul vecchio XyGrib: nasce per la
+meteorologia e aiuta a preparare la navigazione a vela, con un approccio "venimo facenno".
 
-**Versione 1.9.3 del 30 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge il routing
+**Versione 1.9.4 del 31 dicembre 2026** ([novità](MODIFICHE.md)). Rispetto agli altri XyGrib aggiunge il routing
 meteo, il confronto tra modelli, le correnti marine, i fondali, l'avviso se la rotta tocca terra, il logbook e la
-guida in italiano. Non navighi? C'è una parte [per chi fa meteorologia](#per-chi-fa-meteorologia).
+guida in italiano. Livelli in quota, sondaggi e confronto dei modelli sono nella parte
+[per chi fa meteorologia](#per-chi-fa-meteorologia).
 
 **[Presentazione](https://scratchycode.github.io/XyGrib/)** ·
 **[Guida](https://scratchycode.github.io/XyGrib/guida.html)** ·
@@ -56,8 +57,8 @@ La [guida](https://scratchycode.github.io/XyGrib/guida.html) spiega come si usa,
 
 ## Per chi fa meteorologia
 
-La nautica si può ignorare: XyGrib è anche un visualizzatore di modelli. I dati pubblici arrivano dai server dei centri
-meteo, **senza abbonamento e senza intermediari**.
+I dati pubblici arrivano dai server dei centri meteo, **senza abbonamento e senza intermediari**. La guida dice
+[come si usano](https://scratchycode.github.io/XyGrib/guida.html#meteorologia).
 
 - **Modelli:** ICON globale, ICON-EU, ICON-D2, ICON-2I, ECMWF e GFS. «Disponibilità» dice quali corse sono complete.
 - **In quota:** vento, temperatura, umidità e geopotenziale sui livelli di pressione, theta-e e diagramma SkewT-LogP in
@@ -95,6 +96,6 @@ Licenza GNU GPL v3, senza alcuna garanzia. Questa versione è sviluppata da Piet
 [XyGrib di tizbac](https://github.com/tizbac/XyGrib), da [XyGrib di OpenGribs](https://github.com/opengribs/XyGrib) e
 da zyGrib 8.0.1 di Jacques Zaninetti.
 
-*In English: a free weather GRIB viewer for sailors, with direct downloads from the weather services,
-model comparison, sea currents, depths and weather routing along the route you choose. The new parts are in Italian and English; the
+*In English: a free weather GRIB viewer, made for meteorology and useful for sailing, with direct downloads from the
+weather services, model comparison, sea currents, depths and weather routing along the route you choose. The new parts are in Italian and English; the
 rest is translated, more or less completely, into 12 more languages.*

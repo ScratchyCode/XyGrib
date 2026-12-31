@@ -23,8 +23,8 @@ class LineTestZone : public QWidget
                     {lineWidth=w; update();}
         
     private slots:
-        void   paintEvent(QPaintEvent *);
-        void   mouseReleaseEvent(QMouseEvent *);
+        void   paintEvent(QPaintEvent *) override;
+        void   mouseReleaseEvent(QMouseEvent *) override;
     
     private:
         QColor lineColor;

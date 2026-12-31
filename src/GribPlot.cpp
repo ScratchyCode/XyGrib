@@ -424,7 +424,7 @@ void GribPlot::draw_ColoredMapPlain (
                     break;
                 }
             }
-            // fall through
+            [[fallthrough]];
         case GRB_WTMP :
         case GRB_TEMP :
         case GRB_CLOUD_TOT : 
@@ -501,7 +501,6 @@ void GribPlot::draw_WAVES_Arrows (
 {
     if (!isReaderOk() || dtc.dataType == GRB_TYPE_NOT_DEFINED)
         return;
-    QColor waveArrowColor (0,0,0);
     GribRecord *recPer, *recHt;
     GribRecord *recDir = waveDirRecord (dtc, recPer, recHt);
 //    if (recDir==NULL || recPer==NULL)

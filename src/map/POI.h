@@ -88,40 +88,37 @@ class POI : public QWidget
         bool	 valid;
         unsigned int code;
         QString      name;
-        double       lon, lat;	 // Position in world map (degrees)
-        int       	 pi, pj;	 // Position in screen (pixels)
-        int			 hpx, hpy;	 // Hot point offset in widget (pixels)
-        int			 xLabel;
+        double       lon{}, lat{};	 // Position in world map (degrees)
+        int       	 pi{}, pj{};	 // Position in screen (pixels)
+        int			 hpx{}, hpy{};	 // Hot point offset in widget (pixels)
+        int			 xLabel{};
         
-        Projection   *proj;
+        Projection   *proj{};
         QCursor   enterCursor;
-        QWidget   *parent;
+        QWidget   *parent{};
         
         QColor    markColor;
         QColor    labelBgColor, labelTextColor, labelBgColorMarkedPOI; // need backup var for selected POIs bg-color, TH20110103
         QFont 	  labelFont;
         
-        int		  textHeight;
-        QWidget	  *widgetFocus;
+        int		  textHeight{};
         
-        bool	showLabel;
-        bool	isMovable, moveInCourse;
-        int		xMouse, yMouse; 	// Relative mouse  position when moving
-        double  lastLon, lastLat;	// old position when moving, for cancel move
+        bool	showLabel{};
+        bool	isMovable{}, moveInCourse{};
+        int		xMouse{}, yMouse{}; 	// Relative mouse  position when moving
+        double  lastLon{}, lastLat{};	// old position when moving, for cancel move
         
         void  createWidget(QWidget *ownerSlotsPOI);
         
-        void  paintEvent (QPaintEvent *event);
-        void  enterEvent (QEvent * e);
-        void  leaveEvent (QEvent * e);
+        void  paintEvent (QPaintEvent *event) override;
+        void  enterEvent (QEnterEvent *e) override;
+        void  leaveEvent (QEvent *e) override;
         
-        int   countClick;
-        void  mousePressEvent(QMouseEvent * e);
-        void  mouseReleaseEvent(QMouseEvent * e);
-        void  mouseMoveEvent(QMouseEvent * e);
+        int   countClick{};
+        void  mousePressEvent(QMouseEvent * e) override;
+        void  mouseReleaseEvent(QMouseEvent * e) override;
+        void  mouseMoveEvent(QMouseEvent * e) override;
 
-        void  keyPressEvent (QKeyEvent *e);
-        void  keyReleaseEvent (QKeyEvent *e);
 
         void  adjustGeometry();
 };

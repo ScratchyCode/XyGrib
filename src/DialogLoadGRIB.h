@@ -94,23 +94,23 @@ class DialogLoadGRIB : public DialogBoxBase
         QElapsedTimer timeLoad;
         QCursor  oldcursor;
         
-        QDoubleSpinBox *sbNorth;
-        QDoubleSpinBox *sbSouth;
-        QDoubleSpinBox *sbWest;
-        QDoubleSpinBox *sbEast;
-        QCheckBox      *chkCrop;    // for the servers which can't do it
+        QDoubleSpinBox *sbNorth{};
+        QDoubleSpinBox *sbSouth{};
+        QDoubleSpinBox *sbWest{};
+        QDoubleSpinBox *sbEast{};
+        QCheckBox      *chkCrop{};    // for the servers which can't do it
         bool            wholeDomain;    // what the file being downloaded holds
         
-        QComboBox *cbResolution;
-        QComboBox *cbModel;
-        QComboBox *cbWvModel;
-        QComboBox *cbInterval;
-        QComboBox *cbDays;
-        QComboBox *cbRunCycle;
+        QComboBox *cbResolution{};
+        QComboBox *cbModel{};
+        QComboBox *cbWvModel{};
+        QComboBox *cbInterval{};
+        QComboBox *cbDays{};
+        QComboBox *cbRunCycle{};
         // The choices of the user, kept while a model without them is selected
         QString    wantedResolution;
-        int        wantedInterval;
-        int        wantedDays;
+        int        wantedInterval{};
+        int        wantedDays{};
 
         // The data that can be selected, a box for each
         enum DataGroup { SURFACE, MORE, ALTITUDE, SOUNDING, WAVES, CURRENTS };
@@ -119,23 +119,23 @@ class DialogLoadGRIB : public DialogBoxBase
             DataGroup  group;       // the tab
             QString    code;
             QString    setting;
-            QCheckBox *box;
-            bool       wanted;      // the choice, as above
+            QCheckBox *box{};
+            bool       wanted{};      // the choice, as above
         };
         QList<DataBox> dataBoxes;
-        QCheckBox *chkAltitude_All;
-        QCheckBox *chkMoreData_All;
+        QCheckBox *chkAltitude_All{};
+        QCheckBox *chkMoreData_All{};
         
-        QPushButton *btOK;
-        QPushButton *btCancel;
-        QPushButton *btAvailability;
-        QPushButton *btProxy;
-        QPushButton *btApiKeys;
+        QPushButton *btOK{};
+        QPushButton *btCancel{};
+        QPushButton *btAvailability{};
+        QPushButton *btProxy{};
+        QPushButton *btApiKeys{};
 
-        QLabel       *lbSummary;            // run, size and notes
-        QProgressBar *progressBar;          // bytes of the file in flight
-        QProgressBar *progressBarOverall;  // files done out of files total
-        QLabel       *labelMsg;             // what the download is doing
+        QLabel       *lbSummary{};            // run, size and notes
+        QProgressBar *progressBar{};          // bytes of the file in flight
+        QProgressBar *progressBarOverall{};  // files done out of files total
+        QLabel       *labelMsg{};             // what the download is doing
         
         // Models chosen whose server always gives the whole domain
         QStringList modelsIgnoringArea () const;
@@ -155,8 +155,8 @@ class DialogLoadGRIB : public DialogBoxBase
         // Values of the window: see updateParameters()
         QString atmosphericModel;           // "None" when there is none
         QString waveModel;
-        double  xmin,ymin,xmax,ymax,resolution;
-        int     interval,days;
+        double  xmin{},ymin{},xmax{},ymax{},resolution{};
+        int     interval{},days{};
         QString cycle;
         
         void    updateParameters();
@@ -174,7 +174,7 @@ class DialogLoadGRIB : public DialogBoxBase
 
         void    addSeparator (QLayout *layout, char orientation);	// 'H' or 'V'
         QFrame *newSeparator (char orientation);	// 'H' or 'V'
-        void    closeEvent (QCloseEvent *event);
+        void    closeEvent (QCloseEvent *event) override;
 };
 
 

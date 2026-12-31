@@ -75,6 +75,14 @@ cd /tmp/xygrib-build/src && QT_QPA_PLATFORM=offscreen timeout 8 ./XyGrib 2>&1 \
 
 No output = connections resolved. (rc=124 is just the timeout killing the GUI.)
 
+### Before a release
+
+- Warnings: the build has `-Wall -Wsuggest-override` and gives none; also none with `-DCMAKE_CXX_FLAGS=-Wextra`.
+- Memory: a build with `-fsanitize=address,undefined` (`-DCMAKE_CXX_FLAGS=... -DCMAKE_C_FLAGS=...`), all the tests, and
+  the windows opened and closed, also with no GRIB file open.
+- Static analysis: `clang-tidy -p build` with `clang-analyzer-*,bugprone-*`, and `cppcheck --library=qt`. In
+  `GribPlot.cpp` cppcheck says that coordinates given by reference are not initialized: it is wrong.
+
 ## Architecture
 
 - `src/main.cpp` — app bootstrap; resolves the data dir, loads translations, starts the
@@ -116,7 +124,9 @@ the values of a map are read when somebody asks for them, and forgotten when the
 
 - `GribValues` are the values of one map: fixed, or made by a function (read from the file, or calculated from other
   maps: that is how the computed data, the sums and the interpolated times work). `GribStore` keeps the ones in memory
-  within a limit, 1 GB or half the memory available, and forgets the least used first.
+  within a limit and forgets the least used first. The limit is 1 GB, less on a small computer: at most a quarter
+  of the memory available and a sixth of all of it (`GribValues.cpp usualLimit`, `Util::memoryForData`).
+- The pieces of maps kept by `keepAround` count in it too: at most a quarter of the limit, then the oldest go.
 - **Threads.** There is a store for each thread, and only that thread forgets maps. `at ()` is for that thread, and for
   others only while it waits for them with `GribStore::KeepAll`. Any other thread takes the whole block with `get ()`.
   Work for several maps goes through `GribStore::inParallel`.
@@ -125,8 +135,10 @@ the values of a map are read when somebody asks for them, and forgotten when the
 - g2clib is called by several threads: no `static` variable in it that changes.
 - The file is opened again by `GribFile` for each reading, and it checks that size and date are the same. If not, the
   maps in memory stay and `MainWindow` tells it once.
-- Compressed files (.gz, .bz2) can not be read from the middle: they are read at once, with a coarser grid when
-  they are too big for the memory (`GribReader::readCompressedFile`).
+- GRIB 1 and GRIB 2 work in the same way. The declared number of points is limited (`GribRecord::MAX_POINTS`,
+  `G2_MAX_POINTS`) and compared with the size of the message before any memory is asked.
+- Compressed files (.gz, .bz2) can not be read from the middle: they are read at once, from the beginning to the end and
+  never going back, with a coarser grid when they are too big for the memory (`GribReader::readCompressedFile`).
 - `tests/tst_gribondemand.cpp` compares the values with the ones read at once. A change here must not change any value.
 
 ### Map rendering (GL canvas)
@@ -144,11 +156,13 @@ the values of a map are read when somebody asks for them, and forgotten when the
 - The GL path always uses the **vector GSHHS rings**; the RANGS raster map
   (`selectQualityFor(proj, allowRangs=false)`) is only for the software
   renderer, because a raster base map has to be re-rendered per view change.
-- Land is **never culled**: the whole ring set is uploaded and the GPU clips
-  it, because clipping a ring to the visible rect (Sutherland-Hodgman) cuts
+- A ring of land is **never cut**: those that touch the view (`Terrain::uploadGLGeometry`) are uploaded
+  whole and the GPU clips them, because clipping a ring to the visible rect (Sutherland-Hodgman) cuts
   straight across it when it leaves and re-enters the view, which left holes
   in the land fill at high zoom. Borders and rivers are culled per segment
-  (an exact test, they are not filled). Ring fills are tessellated once per
+  (an exact test, they are not filled). The two levels of the optional maps are hundreds
+  of MB: their points are freed when the detail changes, their fills when they are out of
+  the view. Ring fills are tessellated once per
   cache; `EarCut` uses a uniform vertex grid for the "is any vertex inside
   this ear" test, because the plain O(n^2) scan froze the UI for seconds on
   continent-sized rings (16k points).
@@ -162,6 +176,8 @@ the values of a map are read when somebody asks for them, and forgotten when the
 - Mouse and window change the view only through `Projection::pan`, `zoomAround` and
   `resizeFromTopLeft`: arithmetic on centre and scale, never through longitudes and latitudes.
   Every `PJ_COORD` given to PROJ needs all its four values (`proj_coord`).
+- The first projection is Mercator (`MainWindow::initProjection`). `projectionCX` and `projectionCY` are in the units of the
+  projection written in `projectionId`; as long as that is missing they are degrees.
 - Panning on cylindrical projections is a pure GPU operation: the textures
   sample at `uv + shift` (the shift accumulates the **negated** screen delta
   of a map point - sign error = dragging moves the map opposite to the
@@ -604,6 +620,11 @@ Who uses the program at sea may be without glasses, or dyslexic. Rules to keep:
 
 ## Conventions
 
+- File names are `QString` up to `zu_open` and `zu_fopen`, which open them on Windows too: there `fopen` knows only
+  the letters of one language. Times are `time_t`: `long` has 32 bits on Windows.
+- A window opened with `new` and `show ()` needs `Qt::WA_DeleteOnClose`, or it stays in memory with its data.
+- Every field of a class has an initial value where it is declared, and every function that replaces a virtual one is
+  marked `override`: when Qt changed the argument of `enterEvent`, ours was never called again and nothing said it.
 - C++17, Qt6. Prefer `QString::asprintf` over `QString::sprintf`;
   `QFontMetrics::horizontalAdvance` over `width`; `Qt::MiddleButton` over `MidButton`;
   `QNetworkReply::errorOccurred` over `error`; `QMouseEvent::position()` over `x()/y()`.
@@ -634,8 +655,9 @@ Who uses the program at sea may be without glasses, or dyslexic. Rules to keep:
   - `packaging/windows/portatile.nsi` (NSIS) makes one .exe of all that. It unpacks itself
     in `%LOCALAPPDATA%\XyGrib-portatile` the first time and when the build is another one;
     that directory is deleted by every update, so nothing of the user may go there.
-  - The smoke test starts the .exe with the main window and leaves a picture of the screen
-    among the artifacts of the run (`schermata-windows`).
+  - The smoke test starts the .exe with a GRIB file open and leaves a picture of the screen
+    among the artifacts of the run (`schermata-windows`). Then all the tests run on Windows: their
+    result is in `prove-windows`, and it does not stop the release.
 - `docs/` is the web site (GitHub Pages, branch `master`): `index.html`, and `guida.html`,
   which "Help" opens when the program is in Italian. Its words in quotes are those of
   `data/tr/xyGrib_it.ts`: change them together.

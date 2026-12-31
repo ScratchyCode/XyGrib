@@ -44,10 +44,16 @@ class GribRecord : public RegularGridRecord
 {
     public:
         GribRecord () = default;
-        GribRecord (ZUFILE* file, int id_);
+        // Without its values: the message is checked all the same, up to its end, and then
+        // setValues () has to say where they are.
+        GribRecord (ZUFILE* file, int id_, bool withValues=true);
         // The same values: they are in memory once.
         GribRecord (const GribRecord &rec);
-        ~GribRecord ();
+        GribRecord &operator= (const GribRecord &rec) = default;
+
+        // Keeps one point out of several, in both directions, when the grid has more than
+        // maxCells of them (0: no limit).
+        void   thin (double maxCells);
 
         void   addAllData(double k);
         void   multiplyAllData(double k);
@@ -170,15 +176,12 @@ class GribRecord : public RegularGridRecord
 
         // Date de référence (création du fichier)
         time_t getRecordRefDate () const override { return refDate; }
-        const char* getStrRecordRefDate () const  { return strRefDate; }
 
         // Date courante des prévisions
         time_t getRecordCurrentDate () const override { return curDate; }
-        const char* getStrRecordCurDate () const      { return strCurDate; }
-        void  setRecordCurrentDate (time_t t);
+        void  setRecordCurrentDate (time_t t)   { curDate = t; }
         
         bool  isEof () const   {return eof;};
-        virtual void  print (const char *title);
 
     protected:
         struct Between
@@ -192,6 +195,8 @@ class GribRecord : public RegularGridRecord
         bool    hasGridOf (const GribRecord &rec) const;
         template <class F> void changeAllData (F change);
         void    geopotentialToHeight ();
+        bool    isAroundTheWorld () const
+                    {return fabs(xmax-xmin)>=360.0 || fabs(xmax-360.0+Di-xmin) < fabs(Di/20);}
         std::shared_ptr<GridType> grid{};
         int    id{0};      // unique identifiant
         bool   ok{false};    // validité des données
@@ -200,9 +205,6 @@ class GribRecord : public RegularGridRecord
         
         bool   eof{false};   // fin de fichier atteinte lors de la lecture
         uint64_t dataKey{0};
-        char   strRefDate [32] {};
-        char   strCurDate [32] {};
-        bool   *boolBMStab{};
 
         //---------------------------------------------
         // SECTION 0: THE INDICATOR SECTION (IS)
@@ -249,7 +251,7 @@ class GribRecord : public RegularGridRecord
         // SECTION 3: BIT MAP SECTION (BMS)
         int64_t fileOffset3{0};
         zuint  sectionSize3{0};
-        zuchar *BMSbits{};
+        std::vector<zuchar> BMSbits;        // while it is read
         // SECTION 4: BINARY DATA SECTION (BDS)
         int64_t fileOffset4{0};
         zuint  sectionSize4{0};
@@ -272,7 +274,7 @@ class GribRecord : public RegularGridRecord
         bool readGribSection1_PDS(ZUFILE* file);
         bool readGribSection2_GDS(ZUFILE* file);
         bool readGribSection3_BMS(ZUFILE* file);
-        bool readGribSection4_BDS(ZUFILE* file);
+        bool readGribSection4_BDS(ZUFILE* file, bool withValues);
         bool readGribSection5_ES (ZUFILE* file);
 
         //---------------------------------------------
@@ -308,7 +310,6 @@ inline bool   GribRecord::hasValue (int i, int j) const
 {
     static_assert((double)GRIB_NOTDEF == (float)GRIB_NOTDEF, "float double GRIB_NOTDEF not the same");
     static_assert((int)GRIB_NOTDEF == (float)GRIB_NOTDEF, "float int GRIB_NOTDEF not the same");
-    // is data present in BMS ?
     if (entireWorldInLongitude) {
         while (i>=Ni)
             i -= Ni;
@@ -321,10 +322,7 @@ inline bool   GribRecord::hasValue (int i, int j) const
     if (i<0 || j<0 || i>=Ni || j>=Nj) {
         return false;
     }
-    if (boolBMStab == nullptr) {
-        return values->at (j*Ni+i) != GRIB_NOTDEF;
-    }
-    return boolBMStab [j*Ni+i];
+    return values->at (j*Ni+i) != GRIB_NOTDEF;
 }
 //-----------------------------------------------------------------
 inline bool   GribRecord::hasValueInBitBMS (int i, int j) const
@@ -339,7 +337,7 @@ inline bool   GribRecord::hasValueInBitBMS (int i, int j) const
     if (!ok) {
         return false;
     }
-    if (BMSbits == nullptr) {
+    if (BMSbits.empty ()) {
         return true;
     }
     int bit;

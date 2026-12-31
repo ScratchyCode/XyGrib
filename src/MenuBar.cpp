@@ -56,7 +56,7 @@ void ZeroOneActionGroup::setCheckedAction (QAction *act, bool val, bool emitSign
 }
 
 //===================================================================================
-MenuBar::MenuBar (QWidget *parent, bool mbe)
+MenuBar::MenuBar (QWidget *parent)
     : QMenuBar (parent)
 {
 
@@ -68,8 +68,6 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
     #endif
         setNativeMenuBar (native);    // bug with some versions of ubuntu
 #endif
-
-    this->maintenanceToolExists = mbe;
 
     //======================================================================
     menuFile = new QMenu(tr("File"));
@@ -464,10 +462,6 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         acHelp_APropos = addAction (menuHelp, tr("About XyGrib"),"","","");
         acCheckForUpdates = addAction (menuHelp, tr("Check for updates"),"","","");
 
-        if (maintenanceToolExists)
-            acRunMaintenanceTool = addAction (menuHelp, tr("Run XyGrib Maintenance Tool"),"",
-                                          tr("To add, update or remove XyGrib components"),"");
-
         acHelp_AProposQT = addAction (menuHelp, tr("About Qt"),"","","");
 
     //======================================================================
@@ -701,7 +695,7 @@ void MenuBar::updateListeDates(std::set<time_t> *setDates, time_t currentDate)
 {
     listGribDates.clear();
     // Construit un vector à partir du set (plus pratique)
-    if (setDates) for (long setDate : *setDates) {
+    if (setDates) for (time_t setDate : *setDates) {
         listGribDates.push_back(setDate);
     }
 
@@ -710,7 +704,7 @@ void MenuBar::updateListeDates(std::set<time_t> *setDates, time_t currentDate)
         cbDatesGrib->removeItem(0);
     }
     auto nbe_dates = listGribDates.size();
-    for (long tps : listGribDates) {
+    for (time_t tps : listGribDates) {
         QString str = Util::formatDateTimeLong(tps);
         //printf("%s\n", qPrintable(str));
         cbDatesGrib->addItem(str);
